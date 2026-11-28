@@ -8,17 +8,7 @@ struct GeneralPane: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                HStack(spacing: 16) {
-                    Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 48, height: 48)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(InterfaceText.prepared.text(model.preferences.language)).font(.system(size: 17, weight: .medium))
-                        Text((model.extensionEnabled ? InterfaceText.enabledFinder : .disabledFinder).text(model.preferences.language))
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }.mintSurface()
+            VStack(alignment: .leading, spacing: 20) {
                 if !model.extensionEnabled {
                     VStack(alignment: .leading, spacing: 12) {
                         Label(model.text(.finderExtension), systemImage: "puzzlepiece.extension")
@@ -49,15 +39,6 @@ struct GeneralPane: View {
                     Divider()
                     AccentColorSetting()
                     Divider()
-                    PreferenceRow(title: model.text(.interfaceLanguage)) {
-                        Picker(model.text(.interfaceLanguage), selection: $model.preferences.language) {
-                            ForEach(AppLanguage.allCases) { language in
-                                Text(language == .system ? model.text(.followSystem) : language.displayName).tag(language)
-                            }
-                        }.settingsMenu().accessibilityIdentifier("settings.language")
-                            .onChange(of: model.preferences.language) { _ in model.save() }
-                    }
-                    Divider()
                     PreferenceRow(title: model.text(.finderMenuIconStyle), detail: model.text(.finderMenuIconStyleHint)) {
                         FinderMenuIconStylePicker(selection: Binding(
                             get: { model.preferences.finderMenuIconStyle },
@@ -67,8 +48,17 @@ struct GeneralPane: View {
                                 if !model.save() { model.preferences.finderMenuIconStyle = previous }
                             }), language: model.preferences.language)
                     }
+                    Divider()
+                    PreferenceRow(title: model.text(.interfaceLanguage)) {
+                        Picker(model.text(.interfaceLanguage), selection: $model.preferences.language) {
+                            ForEach(AppLanguage.allCases) { language in
+                                Text(language == .system ? model.text(.followSystem) : language.displayName).tag(language)
+                            }
+                        }.settingsMenu().accessibilityIdentifier("settings.language")
+                            .onChange(of: model.preferences.language) { _ in model.save() }
+                    }
                 }
-                SettingsSection(title: model.text(.startupAndAccess)) {
+                SettingsSection(title: model.preferences.language.resolved() == .chinese ? "启动与更新" : "Startup & Updates") {
                     PreferenceRow(title: model.text(.launchAtLogin), detail: model.text(.launchAtLoginHint)) {
                         Toggle(model.text(.launchAtLogin), isOn: Binding(
                             get: { model.preferences.launchAtLogin },
@@ -94,10 +84,7 @@ struct GeneralPane: View {
                             get: { model.preferences.showMenuBar }, set: { model.setShowMenuBar($0) }
                         )).labelsHidden()
                     }
-                }
-                GlobalShortcutSettingsSection(controller: model.globalShortcuts, favorites: favorites,
-                                              searchController: searchController)
-                SettingsSection(title: model.text(.updates)) {
+                    Divider()
                     PreferenceRow(title: model.text(.automaticallyCheckForUpdates), detail: model.text(.automaticUpdateHint)) {
                         Toggle(model.text(.automaticallyCheckForUpdates), isOn: Binding(
                             get: { model.preferences.automaticallyChecksForUpdates },
@@ -106,6 +93,8 @@ struct GeneralPane: View {
                     }
                     Button(model.text(.viewUpdateSettings)) { model.selectedPane = .about }
                 }
+                GlobalShortcutSettingsSection(controller: model.globalShortcuts, favorites: favorites,
+                                              searchController: searchController)
             }.toggleStyle(SmallSettingsSwitchStyle()).padding(1)
         }
     }
@@ -215,7 +204,7 @@ struct CreationSettingsPane: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 20) {
                 FinderMenuSection(language: model.preferences.language) {
                     ForEach(CreationMenuAction.allCases, id: \.self) { action in
                         if action != CreationMenuAction.allCases.first { Divider() }

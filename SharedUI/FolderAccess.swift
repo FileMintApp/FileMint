@@ -5,6 +5,7 @@ import FileMintCore
 @MainActor
 enum FolderAccess {
     enum Selection: Equatable { case file, folder, item }
+    nonisolated static let diskRoot = URL(fileURLWithPath: "/", isDirectory: true)
 
     /// Legacy Finder bookmarks are still usable and individually removable.
     /// Scope applies to the requested directory, independently of the grant root.
@@ -13,6 +14,17 @@ enum FolderAccess {
                                              requiresFinderScope: Bool = true) -> [URL] {
         startLegacyAccess(to: directory, resolved: resolved, bookmarks: preferences.monitoredFolderBookmarks,
                           finderRoots: requiresFinderScope ? preferences.monitoredFolderURLs : nil)
+    }
+
+    /// File Access status and the drawer restore the same directory grants.
+    nonisolated static func startSavedDirectoryWriteAccess(to directory: URL, in preferences: FileMintPreferences,
+                                                            remembered: RememberedFileAccess) -> URL? {
+        if let scope = remembered.start(for: directory, folder: true, mode: .write, roots: nil).first {
+            return scope
+        }
+        let legacy = startSavedAccess(to: directory, in: preferences, requiresFinderScope: false)
+        legacy.dropFirst().forEach { $0.stopAccessingSecurityScopedResource() }
+        return legacy.first
     }
 
     nonisolated static func startLegacyAccess(to directory: URL, resolved: URL? = nil,
@@ -114,6 +126,30 @@ enum FolderAccess {
     static func directoryWritePanel(for target: URL? = nil, language: AppLanguage) -> NSOpenPanel {
         authorizationPanel(for: target, selection: .folder, language: language,
                            detail: FileMintStrings.text(.directoryWriteAuthorizationHint, language: language))
+    }
+
+    @MainActor final class DiskRootPicker: NSObject, NSOpenSavePanelDelegate {
+        let panel: NSOpenPanel
+        private let language: AppLanguage
+
+        init(language: AppLanguage) {
+            self.language = language
+            panel = FolderAccess.directoryWritePanel(for: FolderAccess.diskRoot, language: language)
+            super.init()
+            panel.title = FileMintStrings.text(.diskRootAccess, language: language)
+            panel.message = FileMintStrings.text(.diskRootSelectionRequired, language: language) + "\n"
+                + FileMintStrings.text(.diskRootAccessHint, language: language)
+            panel.delegate = self
+        }
+
+        func panel(_ sender: Any, validate url: URL) throws {
+            guard OpenWithPolicy.isLocalFileURL(url),
+                  url.resolvingSymlinksInPath().standardizedFileURL.path == FolderAccess.diskRoot.path else {
+                throw NSError(domain: "io.github.daigua.filemint.disk-root", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: FileMintStrings.text(.diskRootSelectionRequired, language: language)
+                ])
+            }
+        }
     }
 
     /// Saved grants only cover metadata preparation here. Create reacquires

@@ -95,7 +95,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         isRunning = false
         isCancelling = false
         generation = UUID()
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 900, height: 650),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 920, height: 640),
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         panel.title = tool.title(language)
         panel.contentMinSize = NSSize(width: 820, height: 560)

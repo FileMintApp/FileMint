@@ -25,8 +25,8 @@ final class PreferencesModel: ObservableObject {
     @Published var loginItemError: String?
     @Published var isUpdatingLoginItem = false
     @Published var isChoosingOpenWithApp = false
-    let drawerAccessChanged = PassthroughSubject<Void, Never>()
-    private var drawerGrantObserver: AnyCancellable?
+    let directoryAccessChanged = PassthroughSubject<Void, Never>()
+    private var directoryGrantObserver: AnyCancellable?
     private let loginItemService = LoginItemService()
     private let store: FileMintPreferencesStore
     private let quickCreationTickets: QuickCreationTicketStore
@@ -91,7 +91,7 @@ final class PreferencesModel: ObservableObject {
         if previous.fileDrawer.defaultDirectoryPath != preferences.fileDrawer.defaultDirectoryPath ||
             previous.fileDrawer.enabled != preferences.fileDrawer.enabled ||
             previous.monitoredFolderBookmarks != preferences.monitoredFolderBookmarks {
-            drawerAccessChanged.send()
+            directoryAccessChanged.send()
         }
         let search = preferences.globalShortcut
         let drawer = preferences.fileDrawer.effectiveShortcut
@@ -142,8 +142,8 @@ final class PreferencesModel: ObservableObject {
         preferences = loaded.preferences
         committedPreferences = loaded.preferences
         FileMintTheme.shared.apply(loaded.preferences)
-        drawerGrantObserver = NotificationCenter.default.publisher(for: RememberedFileAccess.directoryWritesChanged)
-            .sink { [weak self] _ in self?.drawerAccessChanged.send() }
+        directoryGrantObserver = NotificationCenter.default.publisher(for: RememberedFileAccess.directoryWritesChanged)
+            .sink { [weak self] _ in self?.directoryAccessChanged.send() }
         _ = reserveSearchKeys(loaded.preferences.globalShortcut)
         globalShortcuts.reloadSavedConfiguration(loaded.preferences.globalShortcut)
         drawerShortcuts.reloadSavedConfiguration(loaded.preferences.fileDrawer.effectiveShortcut)
@@ -282,41 +282,6 @@ final class PreferencesModel: ObservableObject {
             lastError = text(.directoryAccessChangeFailed)
             return false
         }
-    }
-
-    private static let drawerDiskRoot = URL(fileURLWithPath: "/", isDirectory: true)
-
-    func hasSavedDrawerRootAccess(at root: URL = PreferencesModel.drawerDiskRoot) async -> Bool {
-        let preferences = committedPreferences
-        let access = rememberedFileAccess
-        return await Task.detached(priority: .utility) {
-            FileDrawerGrant.restoreSavedAccess(to: root, preferences: preferences, access: access) != nil
-        }.value
-    }
-
-    func fileDrawerDiskRootPanel() -> NSOpenPanel {
-        let panel = FolderAccess.directoryWritePanel(for: Self.drawerDiskRoot, language: preferences.language)
-        let chinese = preferences.language.resolved() == .chinese
-        panel.title = chinese ? "授权磁盘根目录" : "Authorize Disk Root"
-        panel.message = chinese
-            ? "选择磁盘根目录（/），为 FileMint 保存此目录及其子目录的读写授权。实际访问仍受 macOS 权限限制。"
-            : "Choose the disk root (/) to save read and write access to it and its descendants, subject to macOS permissions."
-        return panel
-    }
-
-    @discardableResult
-    func authorizeFileDrawerDiskRoot(_ url: URL) -> Bool {
-        guard committedPreferences.fileDrawer.enabled else { return false }
-        do {
-            try rememberedFileAccess.rememberWriteDirectory(url, expected: Self.drawerDiskRoot)
-            lastError = nil
-            return true
-        } catch FileInfoError.invalidSelection {
-            lastError = text(.moveChooseExactFolder)
-        } catch {
-            lastError = text(.directoryAccessChangeFailed)
-        }
-        return false
     }
 
     func setShowMenuBar(_ visible: Bool) {
@@ -704,16 +669,36 @@ final class PreferencesModel: ObservableObject {
         guard save() else { preferences = previous; return }
     }
 
-    func chooseDirectoryWriteAccess(home: Bool) {
-        let expected = home ? DefaultFolders.resolvedUserHomeDirectory(fileManager: .default) : nil
-        let picker = FolderAccess.directoryWritePanel(for: expected, language: preferences.language)
+    func hasSavedDirectoryWriteAccess(at directory: URL = FolderAccess.diskRoot) async -> Bool {
+        let preferences = committedPreferences
+        let remembered = rememberedFileAccess
+        return await Task.detached(priority: .utility) {
+            guard let scope = FolderAccess.startSavedDirectoryWriteAccess(to: directory, in: preferences,
+                                                                         remembered: remembered) else { return false }
+            scope.stopAccessingSecurityScopedResource()
+            return true
+        }.value
+    }
+
+    func chooseDiskRootAccess() throws {
+        let picker = FolderAccess.DiskRootPicker(language: preferences.language)
+        let response = withExtendedLifetime(picker) { picker.panel.runModal() }
+        guard response == .OK, let chosen = picker.panel.url else { return }
+        try authorizeDiskRoot(chosen)
+    }
+
+    func authorizeDiskRoot(_ chosen: URL) throws {
+        guard OpenWithPolicy.isLocalFileURL(chosen) else { throw FileInfoError.invalidSelection }
+        try rememberedFileAccess.rememberWriteDirectory(chosen, expected: FolderAccess.diskRoot)
+    }
+
+    func chooseDirectoryWriteAccess() {
+        let picker = FolderAccess.directoryWritePanel(language: preferences.language)
         guard picker.runModal() == .OK, let chosen = picker.url else { return }
         defer { chosen.stopAccessingSecurityScopedResource() }
         do {
-            try rememberedFileAccess.rememberWriteDirectory(chosen, expected: expected)
+            try rememberedFileAccess.rememberWriteDirectory(chosen)
             lastError = nil
-        } catch FileInfoError.invalidSelection {
-            lastError = text(.moveChooseExactFolder)
         } catch { lastError = text(.directoryAccessChangeFailed) }
     }
 

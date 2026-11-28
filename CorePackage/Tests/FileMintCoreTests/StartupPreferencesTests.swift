@@ -346,7 +346,8 @@ struct StartupPreferencesTests {
                     .viewUpdateSettings, .quickCreation, .newFileMenuPosition, .newFileMenuPositionHint,
                     .quickCollisionHint,
                     .afterCreationHint, .manageTemplates, .finderExtension, .menuFolders, .enabledTypes,
-                    .fileAccess, .fileAccessHint, .directoryWriteAccess, .authorizeHomeDirectory,
+                    .fileAccess, .fileAccessHint, .directoryWriteAccess, .diskRootAccess, .diskRootAccessHint,
+                    .authorizeDiskRoot, .diskRootAuthorized, .diskRootSelectionRequired,
                     .authorizeOtherDirectory, .removeDirectoryAccess] {
             let english = FileMintStrings.text(key, language: .english)
             let chinese = FileMintStrings.text(key, language: .chinese)

@@ -274,7 +274,7 @@ final class BatchRenameController: NSObject, ObservableObject, NSWindowDelegate 
 
     private func showPanel() {
         let available = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1120, height: 800)
-        let size = NSSize(width: min(1120, available.width - 32), height: min(740, available.height - 64))
+        let size = NSSize(width: min(960, available.width - 32), height: min(650, available.height - 64))
         let panel = BatchRenamePanel(contentRect: NSRect(origin: .zero, size: size),
                             styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         panel.title = text(isUndo ? .undoLast : .title)

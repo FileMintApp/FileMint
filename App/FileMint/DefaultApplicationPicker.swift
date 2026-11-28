@@ -209,22 +209,13 @@ private struct DefaultApplicationView: View {
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(FileMintStyle.background)
+        .foregroundStyle(FileMintStyle.ink).background(FileMintStyle.surface)
     }
 
     private var header: some View {
         HStack(spacing: 12) {
-            Group {
-                if let suffix = model.type.preferredFilenameExtension, suffix.count <= 5 {
-                    Text(suffix.uppercased()).font(.system(size: 11, weight: .semibold))
-                } else {
-                    Image(systemName: "doc").font(.system(size: 17))
-                }
-            }
-            .frame(width: 42, height: 42)
-            .foregroundStyle(palette.strong)
-            .background(palette.selection, in: RoundedRectangle(cornerRadius: 10))
-            .accessibilityHidden(true)
+            Image(nsImage: FileMintStyle.documentGlyph(model.type.preferredFilenameExtension ?? ""))
+                .resizable().scaledToFit().frame(width: 38, height: 43).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(model.text(.title)).font(.system(size: 20, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)

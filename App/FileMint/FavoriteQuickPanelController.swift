@@ -35,6 +35,7 @@ final class FavoriteQuickPanelController: NSObject, NSWindowDelegate {
 
 private struct FavoriteQuickView: View {
     @Environment(\.fileMintPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var favorites: FavoriteLocationsModel
     @ObservedObject var settings: PreferencesModel
     @State private var query = ""
@@ -47,13 +48,18 @@ private struct FavoriteQuickView: View {
         let ids = Set(quick.map(\.id))
         return quick + favorites.catalog.items.filter { !ids.contains($0.id) }
     }
+    private var selected: FavoriteLocation? {
+        let visible = items
+        return visible.indices.contains(selectedIndex) ? visible[selectedIndex] : visible.first
+    }
 
     var body: some View {
         let visibleItems = items
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "star").foregroundStyle(palette.accent)
-                Text(FavoriteText.title.text(language)).font(.headline)
+                Image(systemName: "star").foregroundStyle(palette.strong).accessibilityHidden(true)
+                Text(FavoriteText.title.text(language)).font(.system(size: 17, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { FavoriteQuickPanelController.shared.close() } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
@@ -65,7 +71,7 @@ private struct FavoriteQuickView: View {
                     move: { offset in
                         guard !visibleItems.isEmpty else { return }
                         selectedIndex = max(0, min(visibleItems.count - 1, selectedIndex + offset))
-                        withAnimation(.easeOut(duration: 0.15)) {
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
                             proxy.scrollTo(visibleItems[selectedIndex].id, anchor: .center)
                         }
                     }, submit: locateSelected,
@@ -77,13 +83,14 @@ private struct FavoriteQuickView: View {
                         ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
                             Button { locate(item.id) } label: {
                                 HStack(spacing: 11) {
-                                    Image(systemName: item.kind == .folder ? "folder" : "doc")
-                                        .frame(width: 20).foregroundStyle(palette.accent)
+                                    Image(nsImage: item.kind == .folder ? FileMintStyle.folderGlyph
+                                          : FileMintStyle.documentGlyph(item.url.pathExtension))
+                                        .resizable().scaledToFit().frame(width: 25, height: 25).accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(item.name).font(.system(size: 12, weight: .medium))
                                             .lineLimit(1).truncationMode(.middle)
-                                        Text(item.url.path).font(.system(size: 10))
-                                            .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                        Text((item.url.path as NSString).abbreviatingWithTildeInPath).font(.system(size: 11))
+                                            .foregroundStyle(FileMintStyle.muted).lineLimit(1).truncationMode(.middle)
                                     }
                                     Spacer()
                                     if favorites.unavailableIDs.contains(item.id) {
@@ -93,11 +100,9 @@ private struct FavoriteQuickView: View {
                                     if item.isPinned { Image(systemName: "star.fill").font(.caption).foregroundStyle(palette.accent) }
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 11).padding(.vertical, 8)
-                                    .background(index == selectedIndex ? palette.selection : Color.clear,
-                                                in: RoundedRectangle(cornerRadius: 7))
                             // Position changes during search; only the catalog
                             // identity can safely key both row reuse and scrolling.
-                            }.buttonStyle(.plain).id(item.id)
+                            }.buttonStyle(MintSelectionRowStyle(selected: index == selectedIndex)).id(item.id)
                                 .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])
                                 .contextMenu {
                                     Button(FavoriteText.relink.text(language)) {
@@ -105,31 +110,49 @@ private struct FavoriteQuickView: View {
                                     }
                                     if item.kind == .file {
                                         Button(FavoriteText.openFile.text(language)) {
-                                            Task {
-                                                do {
-                                                    try await favorites.openFile(item.id)
-                                                    FavoriteQuickPanelController.shared.close()
-                                                } catch { favorites.message = FavoriteText.locateFailed.text(language) }
-                                            }
+                                            openFile(item.id)
                                         }
                                     }
                                 }
                         }
                     }
+                    if visibleItems.isEmpty {
+                        Text(language.resolved() == .chinese ? "没有匹配的收藏" : "No matching favorites").font(.system(size: 12))
+                            .foregroundStyle(FileMintStyle.muted).frame(maxWidth: .infinity).padding(.vertical, 24)
+                    }
                 }
             }
             if let message = favorites.message {
-                Text(message).font(.caption).foregroundStyle(.secondary)
+                Text(message).font(.caption).foregroundStyle(FileMintStyle.muted)
                     .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text("↑↓  ·  ↩  ·  esc").font(.caption).foregroundStyle(.tertiary)
             }
-        }.padding(18).background(FileMintStyle.background)
+            Divider()
+            HStack(spacing: 8) {
+                Text("↑↓  ·  ↩  ·  esc").font(.caption.monospaced()).foregroundStyle(FileMintStyle.muted)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                if let selected, selected.kind == .file {
+                    Button(FavoriteText.openFile.text(language)) { openFile(selected.id) }
+                        .buttonStyle(MintButtonStyle()).disabled(favorites.isBusy)
+                }
+                Button(FavoriteText.locate.text(language), action: locateSelected)
+                    .buttonStyle(MintButtonStyle(primary: true)).disabled(selected == nil || favorites.isBusy)
+            }
+        }.padding(18).foregroundStyle(FileMintStyle.ink).background(FileMintStyle.surface)
     }
 
     private func locateSelected() {
-        guard items.indices.contains(selectedIndex) else { return }
-        locate(items[selectedIndex].id)
+        if let selected { locate(selected.id) }
+    }
+
+    private func openFile(_ id: UUID) {
+        guard !favorites.isBusy else { return }
+        Task {
+            do {
+                try await favorites.openFile(id)
+                FavoriteQuickPanelController.shared.close()
+            } catch { favorites.message = FavoriteText.locateFailed.text(language) }
+        }
     }
 
     private func locate(_ id: UUID) {

@@ -49,12 +49,7 @@ final class FileDrawerGrant: Sendable {
     }
 
     static func restoreSavedAccess(to target: URL, preferences: FileMintPreferences, access: RememberedFileAccess) -> FileDrawerGrant? {
-        var scope = access.start(for: target, folder: true, mode: .write, roots: nil).first
-        if scope == nil {
-            let legacy = FolderAccess.startSavedAccess(to: target, in: preferences, requiresFinderScope: false)
-            scope = legacy.first
-            for extra in legacy.dropFirst() { extra.stopAccessingSecurityScopedResource() }
-        }
+        let scope = FolderAccess.startSavedDirectoryWriteAccess(to: target, in: preferences, remembered: access)
         return scope.map { .init(url: target, started: $0, bookmark: nil, source: .remembered) }
     }
 
@@ -280,7 +275,7 @@ final class FileDrawerModel: ObservableObject {
         self.placeHome = placeHome.standardizedFileURL
         self.lastLocationKey = lastLocationKey
         order = SortOrder(settings.committedPreferences.fileDrawer)
-        rootObserver = settings.drawerAccessChanged.sink { [weak self] in
+        rootObserver = settings.directoryAccessChanged.sink { [weak self] in
             guard let self, self.presented else { return }
             self.rootChangePending = true
             self.applyRootChangeIfIdle()

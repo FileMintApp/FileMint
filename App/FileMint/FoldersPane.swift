@@ -2,6 +2,7 @@ import FileMintCore
 import SwiftUI
 
 struct FoldersPane: View {
+    var checkDiskRootAccess: @MainActor (PreferencesModel) async -> Bool = { await $0.hasSavedDirectoryWriteAccess() }
     @Environment(\.fileMintPalette) private var palette
     @EnvironmentObject private var model: PreferencesModel
     @State private var selection: URL?
@@ -24,6 +25,7 @@ struct FoldersPane: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                DiskRootAccessRow(checkAccess: checkDiskRootAccess).mintSurface()
                 VStack(alignment: .leading, spacing: 12) {
                     SettingsSectionTitle(title: model.text(.menuFolders))
                     Text(model.text(.folderHint)).font(.system(size: 11)).foregroundStyle(.secondary)

@@ -17,32 +17,20 @@ struct ContentView: View {
             sidebar
             Rectangle().fill(FileMintStyle.line).frame(width: 0.7)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 10) {
-                    Text(model.selectedPane.groupTitle(model.preferences.language))
-                    Text("/").foregroundStyle(.tertiary)
-                    Text(model.text(model.selectedPane.title))
-                    Spacer()
-                    Image(systemName: model.selectedPane.symbol).foregroundStyle(.tertiary)
-                }.font(.system(size: 11)).foregroundStyle(.secondary)
-                    .padding(.horizontal, 30).frame(height: 48)
-                Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(model.text(model.selectedPane.title)).font(.system(size: 25, weight: .semibold))
-                        .accessibilityAddTraits(.isHeader)
-                    Text(model.selectedPane.subtitleText(model.preferences.language))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 30).padding(.top, 28).padding(.bottom, 23)
+                if model.selectedPane != .fileTypes {
+                    SettingsPageHeader(pane: model.selectedPane, language: model.preferences.language) { EmptyView() }
+                }
                 page
-                    .padding(.horizontal, 30)
-                    .padding(.bottom, 30)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if let error = model.lastError {
                     Text(error).foregroundStyle(.red).font(.callout).textSelection(.enabled)
                         .padding([.horizontal, .bottom], 28)
                 }
-            }.background(FileMintStyle.background)
+            }
+            .padding(.horizontal, 28).padding(.top, 25).padding(.bottom, 30)
+            .background(FileMintStyle.background)
         }
+        .foregroundStyle(FileMintStyle.ink)
         .environment(\.finderMenuIconStyle, model.preferences.finderMenuIconStyle)
         .buttonStyle(MintButtonStyle())
         .ignoresSafeArea(.container, edges: .top)
@@ -53,25 +41,21 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
+            HStack(spacing: 9) {
                 Image(nsImage: NSApplication.shared.applicationIconImage)
-                    .resizable().frame(width: 40, height: 40).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("FileMint").font(.system(size: 18, weight: .semibold))
-                    Text(model.text(.productTagline)).font(.system(size: 10)).foregroundStyle(.secondary)
-                }
-            }.padding(.horizontal, 20).padding(.top, 54).padding(.bottom, 28)
+                    .resizable().frame(width: 37, height: 37).accessibilityHidden(true)
+                Text("FileMint").font(.system(size: 18, weight: .semibold)).tracking(-0.6)
+            }.padding(.horizontal, 17).padding(.top, 45).padding(.bottom, 13)
             GeometryReader { viewport in
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(spacing: 5) {
+                        VStack(spacing: 0) {
                             ForEach(PreferencesModel.Pane.allCases) { pane in
                                 if pane == .fileTypes || pane == .fileTools || pane == .general {
                                     Text(pane.groupTitle(model.preferences.language))
-                                        .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(FileMintStyle.muted)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 12).padding(.top, pane == .fileTypes ? 0 : 20)
-                                        .padding(.bottom, 4)
+                                        .padding(.horizontal, 9).padding(.top, 14).padding(.bottom, 4)
                                         .accessibilityAddTraits(.isHeader)
                                 }
                                 SettingsSidebarButton(title: model.text(pane.title), symbol: pane.symbol,
@@ -80,7 +64,7 @@ struct ContentView: View {
                                     model.selectedPane = pane
                                     sidebarFocused = true
                                 }
-                                .modifier(SidebarFocusEffect())
+                                .modifier(MintRowFocusEffect())
                                 .accessibilityIdentifier("settings.\(pane.rawValue)")
                                 .id(pane)
                                 .background(GeometryReader { row in
@@ -88,11 +72,11 @@ struct ContentView: View {
                                         value: [pane: row.frame(in: .named("settings-sidebar"))])
                                 })
                             }
-                        }.padding(.horizontal, 12).padding(.vertical, 4)
+                        }.padding(.horizontal, 10).padding(.bottom, 6)
                     }
                     .coordinateSpace(name: "settings-sidebar")
                     .focusable()
-                    .modifier(SidebarFocusEffect())
+                    .modifier(MintRowFocusEffect())
                     .focused($sidebarFocused)
                     .onPreferenceChange(SidebarRowFrames.self) { sidebarFrames = $0 }
                     .onMoveCommand { direction in
@@ -118,7 +102,8 @@ struct ContentView: View {
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: 14) {
+            Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
+            VStack(alignment: .leading, spacing: 8) {
                 if let update = updater.update, model.selectedPane != .about {
                     Button { model.selectedPane = .about } label: {
                         VStack(alignment: .leading, spacing: 5) {
@@ -133,16 +118,14 @@ struct ContentView: View {
                         .accessibilityIdentifier("update.openSummary")
                         .accessibilityLabel("\(model.text(.availableVersion)) \(update.version.description). \(update.releaseNotes?.summary(for: model.preferences.language)?.headline ?? "")")
                 }
-                Divider()
-                Text(model.preferences.language.resolved() == .chinese ? "快捷操作" : "Quick Actions")
-                    .font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 0) {
                     Button { model.newFile() } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "doc.badge.plus").accessibilityHidden(true)
                             Text(model.text(.customNewFile)).lineLimit(1)
                             Spacer(minLength: 2)
                             Text("⌘N").foregroundStyle(.secondary)
-                        }.font(.system(size: 11)).padding(.horizontal, 10).frame(height: 34)
+                        }.font(.system(size: 11, weight: .medium)).padding(.horizontal, 8).frame(height: 28)
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("settings.newFile")
                     Divider().frame(height: 18)
@@ -152,7 +135,7 @@ struct ContentView: View {
                     } label: {
                         Label(model.preferences.language.resolved() == .chinese ? "更多新建操作" : "More Creation Actions",
                             systemImage: "chevron.down").labelStyle(.iconOnly).font(.system(size: 10, weight: .semibold))
-                            .frame(width: 28, height: 34).contentShape(Rectangle())
+                            .frame(width: 26, height: 28).contentShape(Rectangle())
                     }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                         .accessibilityLabel(model.preferences.language.resolved() == .chinese ? "更多新建操作" : "More Creation Actions")
                         .accessibilityIdentifier("settings.moreCreation")
@@ -163,11 +146,11 @@ struct ContentView: View {
                     HStack(spacing: 6) {
                         Circle().fill(model.extensionEnabled ? palette.accent : Color.secondary).frame(width: 5, height: 5)
                         Text((model.extensionEnabled ? InterfaceText.enabledFinder : .disabledFinder).text(model.preferences.language))
-                            .font(.system(size: 10)).foregroundStyle(.secondary)
+                            .font(.system(size: 10)).foregroundStyle(FileMintStyle.muted)
                     }
                 }.buttonStyle(.plain)
-            }.padding(16)
-        }.frame(width: 202).background(.regularMaterial)
+            }.padding(.horizontal, 12).padding(.vertical, 10)
+        }.frame(width: 184).background(FileMintStyle.sidebar)
     }
 
     @ViewBuilder private var page: some View {
@@ -186,6 +169,28 @@ struct ContentView: View {
         case .favoriteLocations: FavoriteLocationsPane(favorites: favoriteLocations)
         case .about: AboutPane()
         }
+    }
+}
+
+struct SettingsPageHeader<Trailing: View>: View {
+    let pane: PreferencesModel.Pane
+    let language: AppLanguage
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(pane.groupTitle(language)).font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(FileMintStyle.muted).tracking(0.35)
+                Text(FileMintStrings.text(pane.title, language: language))
+                    .font(.system(size: 30, weight: .semibold)).tracking(-0.7)
+                    .accessibilityAddTraits(.isHeader)
+                Text(pane.subtitleText(language)).font(.system(size: 12)).foregroundStyle(FileMintStyle.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            trailing.fixedSize().padding(.top, 15)
+        }.padding(.bottom, 21)
     }
 }
 
@@ -208,39 +213,29 @@ private struct SettingsSidebarButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .medium))
-                    .frame(width: 20)
-                    .foregroundStyle(isSelected ? palette.accent : Color.secondary)
-                Text(title).font(.system(size: 12, weight: isSelected ? .medium : .regular))
-                    .foregroundStyle(isSelected ? palette.strong : Color.secondary)
+            HStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 13, weight: .medium))
+                    .frame(width: 16).foregroundStyle(isSelected ? palette.strong : FileMintStyle.muted)
+                Text(title).font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? palette.strong : FileMintStyle.ink)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 11).frame(height: 36)
+            .padding(.horizontal, 9).frame(height: 29)
             .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(isSelected ? palette.selection : isHovered ? FileMintStyle.soft : Color.clear)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .strokeBorder(palette.accent.opacity(isFocused ? 0.55 : isSelected ? 0.20 : 0),
                                   lineWidth: isFocused ? 1 : 0.5)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-private struct SidebarFocusEffect: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(macOS 14.0, *) {
-            content.focusEffectDisabled()
-        } else {
-            content
-        }
     }
 }
 
@@ -267,7 +262,7 @@ extension PreferencesModel.Pane {
         case .openWith: FileMintStrings.text(.openWithAppsHint, language: language)
         case .fileDrawer: FileMintStrings.text(.fileDrawerHint, language: language)
         case .favoriteLocations: FavoriteText.subtitle.text(language)
-        case .about: FileMintStrings.text(.productTagline, language: language)
+        case .about: language.resolved() == .chinese ? "查看应用信息、更新与使用指南。" : "App information, updates and the user guide."
         }
     }
     var title: FileMintTextKey {
@@ -307,13 +302,13 @@ extension PreferencesModel.Pane {
 
     var symbol: String {
         switch self {
-        case .general: "gearshape"
+        case .general: "slider.horizontal.3"
         case .shortcuts: "square.stack.3d.up"
-        case .launchers: "command"
+        case .launchers: "terminal"
         case .creation: "doc.badge.plus"
         case .fileTypes: "doc.on.doc"
         case .folders: "folder"
-        case .fileAccess: "lock.shield"
+        case .fileAccess: "lock"
         case .fileTools: "wrench.and.screwdriver"
         case .resourceTools: "photo.on.rectangle"
         case .openWith: FileToolAppearance.openWithSymbol

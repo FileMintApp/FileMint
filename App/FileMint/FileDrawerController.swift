@@ -167,8 +167,8 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
             backdrop.controls.addSubview(view)
         }
         NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: backdrop.controls.leadingAnchor, constant: 7),
-            content.trailingAnchor.constraint(equalTo: backdrop.controls.trailingAnchor, constant: -7),
+            content.leadingAnchor.constraint(equalTo: backdrop.controls.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: backdrop.controls.trailingAnchor),
             content.topAnchor.constraint(equalTo: backdrop.controls.topAnchor),
             content.bottomAnchor.constraint(equalTo: backdrop.controls.bottomAnchor),
             handle.widthAnchor.constraint(equalToConstant: 8),

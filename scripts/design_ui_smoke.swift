@@ -435,7 +435,7 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                     let footerRect = footer.convert(footer.bounds, to: content)
                     try require((18...28).contains(footerRect.minY),
                                 "\(language)/\(kind)/opening=\(opening): excessive footer gap \(footerRect.minY)")
-                    try require(abs(content.bounds.width - 560) < 1,
+                    try require(abs(content.bounds.width - 580) < 1,
                                 "Creation width changed while fitting visible content")
                     for control in views where !control.isHiddenOrHasHiddenAncestor &&
                         (control is NSControl || control is NSScrollView) {
@@ -451,6 +451,15 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                                     "Closing action controls left reserved space")
                     } else { closedHeight = content.bounds.height }
                     print("LAYOUT \(language)/\(kind) opening=\(opening) height=\(content.bounds.height) footerGap=\(footerRect.minY)")
+                }
+                guard let field = descendants(content).compactMap({ $0 as? NSTextField }).first(where: {
+                    $0.isEditable && !($0 is NSComboBox)
+                }), let editor = field.currentEditor() as? NSTextView else { throw ResourceError.failed }
+                let filename = field.stringValue as NSString
+                let suffix = kind == "document" ? document?.fileExtension ?? "" : kind == "image" ? "png" : "txt"
+                if filename.lowercased.hasSuffix("." + suffix) {
+                    try require(editor.selectedRange() == NSRange(location: 0, length: filename.length - suffix.utf16.count - 1),
+                                "Initial focus did not select only the filename stem")
                 }
                 guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { throw ResourceError.failed }
                 panel.display(); content.cacheDisplay(in: content.bounds, to: bitmap)
@@ -619,10 +628,22 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         try post(Array(repeating: 125, count: 12))
         try await Task.sleep(for: .milliseconds(150))
         try require(model.selectedPane == .about, "Down navigation did not reach the last page at minimum size")
-        try require(sidebar.contentView.bounds.origin.y > 0, "Offscreen settings row was not revealed")
         let last = accessible(content).first { attribute($0, "accessibilityIdentifier") as? String == "settings.about" }
         try require(last.flatMap { attribute($0, "accessibilitySelected") as? Bool } == true,
                     "Visible selected appearance/accessibility state lagged behind navigation")
+        // The compact sidebar fits at regular minimum size. Also model a screen
+        // whose visible height makes the production window clamp its minimum.
+        let minimum = window.contentMinSize
+        defer { window.contentMinSize = minimum; window.setContentSize(minimum) }
+        window.contentMinSize = NSSize(width: 960, height: 520)
+        window.setContentSize(window.contentMinSize)
+        try post(Array(repeating: 126, count: 12))
+        try await Task.sleep(for: .milliseconds(150))
+        try require(model.selectedPane == .fileTypes, "Could not return to the first row at reduced height")
+        try post(Array(repeating: 125, count: 12))
+        try await Task.sleep(for: .milliseconds(150))
+        try require(model.selectedPane == .about && sidebar.contentView.bounds.origin.y > 0,
+                    "Offscreen settings row was not revealed at reduced height")
     }
 
     private func checkWindowSize() async throws {
@@ -923,10 +944,27 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                     FileMintTheme.shared.accentColor == failedBefore.accentColor, "Failed controls did not roll back")
         model.preferences = original
         try require(model.save(), "Restore isolated preferences")
+        try await checkTemplateInspector(store: store)
         let output = root.appendingPathComponent("settings-review", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
+        var sample = try TemplateCatalog.customTemplate(name: "项目简报", fileExtension: "md",
+            content: "# 项目简报\n\n## 项目目标\n- 明确交付范围\n- 确认关键节点", id: "qa-project-brief",
+            in: original.templates, suggestedFileName: "项目简报.md")
+        sample.rank = 1
+        model.preferences.templates.insert(sample, at: 0)
+        model.preferences.templatePreviewEnabled = true
+        defer { model.preferences = original; _ = model.save() }
+        model.selectedPane = .general
+        try await Task.sleep(for: .milliseconds(100))
         for (language, appearance, width, height) in [(AppLanguage.chinese, AppAppearance.light, 1040.0, 720.0),
                                                      (.english, .dark, 960.0, 680.0)] {
+            if let i = model.preferences.templates.firstIndex(where: { $0.id == sample.id }) {
+                model.preferences.templates[i].displayName = language == .chinese ? "项目简报" : "Project Brief"
+                if language == .english {
+                    model.preferences.templates[i].content = "# Project Brief\n\n## Scope\n- Define deliverables\n- Confirm milestones"
+                    model.preferences.templates[i].suggestedFileName = "Project Brief.md"
+                }
+            }
             model.preferences.language = language
             try require(model.save(), "Save fixture language")
             model.setAppearance(appearance)
@@ -944,6 +982,57 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         }
         model.selectedPane = .fileTypes
         print("SETTINGS_REVIEW_CAPTURES \(output.path)")
+    }
+
+    private func checkTemplateInspector(store: FileMintPreferencesStore) async throws {
+        func check(_ condition: Bool, _ message: String) throws {
+            guard condition else { throw NSError(domain: "TemplateInspector", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: message]) }
+        }
+        func attribute(_ node: NSObject, _ key: String) -> Any? {
+            guard node.responds(to: NSSelectorFromString(key)) else { return nil }
+            return node.value(forKey: key)
+        }
+        func find(_ id: String, below node: NSObject, depth: Int = 0) -> NSObject? {
+            if attribute(node, "accessibilityIdentifier") as? String == id { return node }
+            guard depth < 30, let children = attribute(node, "accessibilityChildren") as? [NSObject] else { return nil }
+            return children.lazy.compactMap { find(id, below: $0, depth: depth + 1) }.first
+        }
+        guard let content = window.contentView, model.preferences.templates.count >= 2 else { throw ResourceError.failed }
+        let first = model.preferences.templates[0].id
+        let second = model.preferences.templates[1].id
+        let saved = store.load()
+        model.selectedPane = .fileTypes
+        try await Task.sleep(for: .milliseconds(200))
+        try check(find("templates.\(first).edit", below: content) != nil, "Initial template did not populate the inspector")
+        try check(find("templates.fullPreview", below: content) == nil, "Preview control shown with the feature off")
+        guard let row = find("templates.\(second).select", below: content),
+              let rect = (attribute(row, "accessibilityFrame") as? NSValue)?.rectValue else { throw ResourceError.failed }
+        let point = window.convertPoint(fromScreen: NSPoint(x: rect.midX, y: rect.midY))
+        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { throw ResourceError.failed }
+            NSApp.sendEvent(event)
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        try check(find("templates.\(first).edit", below: content) == nil, "Inspector still offered actions for the old selection")
+        try check(find("templates.\(second).placement", below: content) != nil &&
+                  find("templates.\(second).edit", below: content) != nil, "Inspector controls did not follow the selected template")
+        guard let up = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, characters: "\u{F700}", charactersIgnoringModifiers: "\u{F700}", isARepeat: false, keyCode: 126) else {
+            throw ResourceError.failed
+        }
+        NSApp.postEvent(up, atStart: false)
+        try await Task.sleep(for: .milliseconds(100))
+        try check(find("templates.\(first).edit", below: content) != nil, "The library lost arrow-key navigation after taking row focus")
+        try check(store.load() == saved, "Selecting a template changed preferences")
+        model.setCreationFeature(preview: true)
+        try await Task.sleep(for: .milliseconds(120))
+        try check(find("templates.fullPreview", below: content) != nil, "Enabling previews did not update the inspector")
+        model.setCreationFeature(preview: false)
+        print("PASS template inspector: selection-scoped edits and preview gating")
     }
 
     private func checkPreferenceFailureRollback(root: URL) async throws {

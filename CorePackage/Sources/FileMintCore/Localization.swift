@@ -54,7 +54,8 @@ public enum FileMintTextKey: String, CaseIterable, Sendable {
     case retry
     case folderAccessSaved
     case fileAccess, fileAccessHint, directoryWriteAccess, directoryWriteAuthorizationHint
-    case authorizeHomeDirectory, authorizeOtherDirectory, removeDirectoryAccess, directoryAccessRemovalHint
+    case diskRootAccess, diskRootAccessHint, authorizeDiskRoot, diskRootAuthorized, diskRootSelectionRequired
+    case authorizeOtherDirectory, removeDirectoryAccess, directoryAccessRemovalHint
     case noDirectoryWriteAccess, legacyDirectoryAccess, directoryAccessLoadFailed, directoryAccessChangeFailed
     case importSettings
 
@@ -486,7 +487,11 @@ public enum FileMintStrings {
         .fileAccessHint: ("Authorize folders and manage saved access.", "管理文件夹的读写授权。"),
         .directoryWriteAccess: ("Saved Folder Access", "已保存的目录授权"),
         .directoryWriteAuthorizationHint: ("FileMint will remember read and write access to the selected folder and its subfolders.", "FileMint 会记住所选文件夹及其子文件夹的读写授权。"),
-        .authorizeHomeDirectory: ("Authorize Home Folder…", "授权主文件夹…"),
+        .diskRootAccess: ("Disk Root Access", "磁盘根目录授权"),
+        .diskRootAccessHint: ("FileMint can remember read and write access to the disk root (/) and its subfolders. Access is subject to macOS permissions.", "FileMint 可以记住磁盘根目录（/）及其子文件夹的读写授权。实际访问受 macOS 权限限制。"),
+        .authorizeDiskRoot: ("Authorize Disk Root…", "授权根目录…"),
+        .diskRootAuthorized: ("Disk Root Authorized", "根目录已授权"),
+        .diskRootSelectionRequired: ("Select the disk root (/) in the folder picker.", "请在选择器中选择磁盘根目录（/）。"),
         .authorizeOtherDirectory: ("Authorize Other Folder…", "授权其他文件夹…"),
         .removeDirectoryAccess: ("Remove Access", "移除授权"),
         .directoryAccessRemovalHint: ("Removing a saved grant takes it out of use for future operations. Other grants and macOS permissions can still apply.", "移除后，后续操作会按其余授权重新判断访问权限。上级目录授权和 macOS 权限仍可能适用。"),

@@ -4,6 +4,7 @@ import FileMintCore
 @MainActor
 final class CustomFileSavePanelController: NSObject {
     static let shared = CustomFileSavePanelController()
+    private static let panelWidth: CGFloat = 580
 
     var hasActiveDraft: Bool { panel != nil || directoryPicker != nil || isCreating }
     var hasActiveWrite: Bool { isCreating }
@@ -33,6 +34,7 @@ final class CustomFileSavePanelController: NSObject {
     private var imagePreview: NSImage?
     private var hasEditedFileName = false
     private var selectedTemplateLabel: NSTextField?
+    private var formatGlyph: NSImageView?
     private var contentLabel: NSTextField?
     private var pasteButton: NSButton?
     private var contentHint: NSTextField?
@@ -152,9 +154,10 @@ final class CustomFileSavePanelController: NSObject {
     }
 
     private func applyAccentColor(_ preferences: FileMintPreferences) {
-        let accent = FileMintPalette.resolve(preferences.accentColor, customRGB: preferences.customAccentRGB).accentNS
-        createButton?.bezelColor = accent
-        contentTextView?.insertionPointColor = accent
+        let palette = FileMintPalette.resolve(preferences.accentColor, customRGB: preferences.customAccentRGB)
+        createButton?.bezelColor = palette.accentNS
+        (createButton as? CreationFooterButton)?.colors = (palette.strongNS, palette.onStrongNS)
+        contentTextView?.insertionPointColor = palette.accentNS
     }
 
     private func actionText(_ key: TemplateWorkflowText) -> String { key.text(language) }
@@ -185,7 +188,7 @@ final class CustomFileSavePanelController: NSObject {
         content.layoutSubtreeIfNeeded()
         // Hidden image/document hints and action controls must not reserve empty
         // space below the footer. Measure the visible form at its fixed width.
-        let size = NSSize(width: 560, height: ceil(contentStack.fittingSize.height) + 46)
+        let size = NSSize(width: Self.panelWidth, height: ceil(contentStack.fittingSize.height) + 46)
         guard abs(content.bounds.height - size.height) > 0.5 else { return }
         var frame = panel.frameRect(forContentRect: NSRect(origin: .zero, size: size))
         frame.origin = NSPoint(x: panel.frame.minX, y: panel.frame.maxY - frame.height)
@@ -325,7 +328,7 @@ final class CustomFileSavePanelController: NSObject {
 
     private func makePanel() -> NSPanel {
         let creationPanel = CreationPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: openingEnabled ? 620 : 570),
+            contentRect: NSRect(x: 0, y: 0, width: Self.panelWidth, height: openingEnabled ? 620 : 570),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -337,7 +340,7 @@ final class CustomFileSavePanelController: NSObject {
         creationPanel.title = FileMintStrings.text(externalPresentation != nil ? .customNewFile : imageData != nil ? .pasteImageFile :
             (draft.hasEditedContent ? .newFileFromClipboard : .customNewFile), language: language)
         creationPanel.titlebarAppearsTransparent = true
-        creationPanel.backgroundColor = FileMintStyle.backgroundNS
+        creationPanel.backgroundColor = FileMintStyle.surfaceNS
         creationPanel.isReleasedWhenClosed = false
         creationPanel.hidesOnDeactivate = false
         creationPanel.isFloatingPanel = true
@@ -361,7 +364,7 @@ final class CustomFileSavePanelController: NSObject {
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 14
+        stack.spacing = 12
         stack.detachesHiddenViews = true
         stack.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(stack)
@@ -369,11 +372,25 @@ final class CustomFileSavePanelController: NSObject {
 
         let heading = NSTextField(labelWithString: creationPanel.title)
         heading.font = .systemFont(ofSize: 23, weight: .semibold)
-
-        let subtitle = wrappingLabel(
-            FileMintStrings.text(imageData == nil ? .customPanelSubtitle : .clipboardImageHint, language: language),
-            maximumNumberOfLines: imageData == nil ? 1 : 2
-        )
+        heading.textColor = FileMintStyle.inkNS
+        let templateLabel = wrappingLabel(imageData == nil ? templateLabelText
+            : FileMintStrings.text(.clipboardImageHint, language: language), maximumNumberOfLines: 2)
+        templateLabel.font = .systemFont(ofSize: 12)
+        selectedTemplateLabel = templateLabel
+        let identityText = NSStackView(views: [heading, templateLabel])
+        identityText.orientation = .vertical
+        identityText.alignment = .leading
+        identityText.spacing = 4
+        let glyph = NSImageView(image: FileMintStyle.documentGlyph(imageData == nil ? draft.extensionInput : "png"))
+        glyph.imageScaling = .scaleProportionallyUpOrDown
+        glyph.setAccessibilityElement(false)
+        glyph.widthAnchor.constraint(equalToConstant: 42).isActive = true
+        glyph.heightAnchor.constraint(equalToConstant: 46).isActive = true
+        formatGlyph = glyph
+        let identity = NSStackView(views: [glyph, identityText])
+        identity.alignment = .centerY
+        identity.spacing = 12
+        templateLabel.widthAnchor.constraint(lessThanOrEqualTo: identityText.widthAnchor).isActive = true
 
         let nameField = NSTextField(string: selectedTemplate?.suggestedFileName ?? "Untitled.\(draft.extensionInput)")
         if let external = externalPresentation { nameField.stringValue = external.seed.fileName }
@@ -383,6 +400,7 @@ final class CustomFileSavePanelController: NSObject {
         nameField.setAccessibilityLabel(FileMintStrings.text(.fileName, language: language))
         nameField.font = .systemFont(ofSize: 15)
         nameField.bezelStyle = .roundedBezel
+        nameField.textColor = FileMintStyle.inkNS
         nameField.translatesAutoresizingMaskIntoConstraints = false
         nameField.delegate = self
         fileNameField = nameField
@@ -395,7 +413,7 @@ final class CustomFileSavePanelController: NSObject {
 
         let comboBox = CreationComboBox()
         comboBox.controlSize = .small
-        comboBox.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        comboBox.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         comboBox.isEditable = true
         comboBox.completes = false
         comboBox.setAccessibilityLabel(FileMintStrings.text(.fileFormat, language: language))
@@ -410,17 +428,12 @@ final class CustomFileSavePanelController: NSObject {
 
         let nameColumn = fieldColumn(.fileName, control: nameField)
         let formatColumn = fieldColumn(.fileFormat, control: comboBox)
-        formatColumn.widthAnchor.constraint(equalToConstant: 130).isActive = true
+        formatColumn.widthAnchor.constraint(equalToConstant: 106).isActive = true
         let firstRow = NSStackView(views: [nameColumn, formatColumn])
         firstRow.orientation = .horizontal
         firstRow.alignment = .top
         firstRow.spacing = 12
         nameColumn.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        let templateLabel = NSTextField(labelWithString: templateLabelText)
-        templateLabel.font = .systemFont(ofSize: 11)
-        templateLabel.textColor = .secondaryLabelColor
-        templateLabel.isHidden = imageData != nil
-        selectedTemplateLabel = templateLabel
         let actionPicker = CreationPopUpButton(frame: .zero, pullsDown: false)
         actionPicker.addItem(withTitle: actionText(.followTemplate))
         for kind in TemplateCreationAction.Kind.allCases { actionPicker.addItem(withTitle: actionText(kind.textKey)) }
@@ -440,10 +453,10 @@ final class CustomFileSavePanelController: NSObject {
         let actions = NSStackView(views: [actionPicker, chooseApp])
         actions.orientation = .horizontal; actions.spacing = 8; actions.detachesHiddenViews = true
         actions.isHidden = !openingEnabled; actionRow = actions
-        let form = NSStackView(views: [firstRow, templateLabel, fieldColumn(.saveLocation, control: destinationButton), actions])
+        let form = NSStackView(views: [firstRow, fieldColumn(.saveLocation, control: destinationButton), actions])
         form.orientation = .vertical
         form.alignment = .leading
-        form.spacing = 17
+        form.spacing = 15
         form.detachesHiddenViews = true
         for row in form.arrangedSubviews { row.widthAnchor.constraint(equalTo: form.widthAnchor).isActive = true }
         form.translatesAutoresizingMaskIntoConstraints = false
@@ -460,7 +473,7 @@ final class CustomFileSavePanelController: NSObject {
             labelWithString: FileMintStrings.text(.initialContent, language: language)
         )
         contentLabel.font = .systemFont(ofSize: 11, weight: .medium)
-        contentLabel.textColor = .secondaryLabelColor
+        contentLabel.textColor = FileMintStyle.inkNS
         contentLabel.translatesAutoresizingMaskIntoConstraints = false
         self.contentLabel = contentLabel
         let encodingLabel = CreationButton(title: FileMintStrings.text(.paste, language: language), target: self, action: #selector(pasteContent(_:)))
@@ -486,12 +499,12 @@ final class CustomFileSavePanelController: NSObject {
         }
 
         let scrollView = NSScrollView()
-        scrollView.borderType = .lineBorder
+        scrollView.borderType = .noBorder
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
         scrollView.drawsBackground = true
-        scrollView.backgroundColor = .textBackgroundColor
+        scrollView.backgroundColor = FileMintStyle.backgroundNS
         scrollView.translatesAutoresizingMaskIntoConstraints = false
 
         let textView = FileMintTextView(frame: NSRect(x: 0, y: 0, width: 500, height: 118))
@@ -506,8 +519,9 @@ final class CustomFileSavePanelController: NSObject {
         textView.isContinuousSpellCheckingEnabled = false
         textView.allowsUndo = true
         textView.drawsBackground = true
-        textView.backgroundColor = .textBackgroundColor
-        textView.textContainerInset = NSSize(width: 7, height: 6)
+        textView.backgroundColor = FileMintStyle.backgroundNS
+        textView.textColor = FileMintStyle.inkNS
+        textView.textContainerInset = NSSize(width: 10, height: 9)
         textView.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
         textView.string = draft.content
         textView.delegate = self
@@ -524,6 +538,9 @@ final class CustomFileSavePanelController: NSObject {
         contentTextView = textView
         textScrollView = scrollView
         let contentBox = NSView()
+        contentBox.wantsLayer = true
+        contentBox.layer?.cornerRadius = 7
+        contentBox.layer?.masksToBounds = true
         contentBox.translatesAutoresizingMaskIntoConstraints = false
         contentBox.addSubview(scrollView)
         NSLayoutConstraint.activate([
@@ -557,7 +574,7 @@ final class CustomFileSavePanelController: NSObject {
 
         let footer = NSView()
         footer.translatesAutoresizingMaskIntoConstraints = false
-        let cancelButton = CreationButton(
+        let cancelButton = CreationFooterButton(
             title: FileMintStrings.text(.cancel, language: language),
             target: self,
             action: #selector(cancelPanel(_:))
@@ -565,14 +582,13 @@ final class CustomFileSavePanelController: NSObject {
         self.cancelButton = cancelButton
         cancelButton.bezelStyle = .rounded
         cancelButton.keyEquivalent = "\u{1b}"
-        let createButton = CreationButton(
+        let createButton = CreationFooterButton(
             title: FileMintStrings.text(.create, language: language),
             target: self,
             action: #selector(createRequestedFile(_:))
         )
         self.createButton = createButton
         createButton.bezelStyle = .rounded
-        createButton.controlSize = .large
         createButton.keyEquivalent = "\r"
         let buttonStack = NSStackView(views: [cancelButton, createButton])
         buttonStack.orientation = .horizontal
@@ -599,10 +615,12 @@ final class CustomFileSavePanelController: NSObject {
         dismissNotice.controlSize = .small
         dismissNotice.isHidden = true
         dismissRequestNotice = dismissNotice
-        for view in [heading, subtitle, notice, dismissNotice, form, formatHint, contentHeader, contentArea, placeholderHint, separator, footer] {
+        for view in [identity, notice, dismissNotice, form, formatHint, contentHeader, contentArea, placeholderHint, separator, footer] {
             stack.addArrangedSubview(view)
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
+        stack.setCustomSpacing(20, after: identity)
+        stack.setCustomSpacing(5, after: contentHeader)
 
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 27),
@@ -636,8 +654,8 @@ final class CustomFileSavePanelController: NSObject {
 
     private func formLabel(_ key: FileMintTextKey) -> NSTextField {
         let label = NSTextField(labelWithString: FileMintStrings.text(key, language: language))
-        label.font = .systemFont(ofSize: 11, weight: .medium)
-        label.textColor = .secondaryLabelColor
+        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.textColor = FileMintStyle.inkNS
         label.alignment = .left
         return label
     }
@@ -673,7 +691,7 @@ final class CustomFileSavePanelController: NSObject {
     ) -> NSTextField {
         let label = NSTextField(wrappingLabelWithString: text)
         label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        label.textColor = .secondaryLabelColor
+        label.textColor = FileMintStyle.mutedNS
         label.maximumNumberOfLines = maximumNumberOfLines
         return label
     }
@@ -700,7 +718,7 @@ final class CustomFileSavePanelController: NSObject {
         if selectFileName, panel.attachedSheet == nil {
             panel.makeFirstResponder(fileNameField)
             fileNameField?.selectText(nil)
-            if externalPresentation != nil, let field = fileNameField,
+            if !appliedExtension.isEmpty, let field = fileNameField,
                let editor = field.currentEditor() as? NSTextView {
                 let suffix = "." + appliedExtension
                 if field.stringValue.lowercased().hasSuffix(suffix.lowercased()) {
@@ -725,6 +743,7 @@ final class CustomFileSavePanelController: NSObject {
             keyEquivalent: ""
         )
         currentItem.state = .on
+        currentItem.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
         menu.addItem(currentItem)
         menu.addItem(.separator())
 
@@ -1004,6 +1023,7 @@ final class CustomFileSavePanelController: NSObject {
 
     private func updateContentField() {
         selectedTemplateLabel?.stringValue = templateLabelText
+        formatGlyph?.image = FileMintStyle.documentGlyph(draft.extensionInput)
         let document = selectedTemplate?.document != nil
         contentLabel?.stringValue = FileMintStrings.text(document ? .documentTemplate : .initialContent, language: language)
         pasteButton?.isHidden = document
@@ -1013,7 +1033,7 @@ final class CustomFileSavePanelController: NSObject {
         formatComboBox?.isEditable = !document
         contentTextView?.isEditable = !document
         contentTextView?.font = document ? .systemFont(ofSize: 13) : .monospacedSystemFont(ofSize: 12.5, weight: .regular)
-        contentTextView?.textContainerInset = document ? NSSize(width: 12, height: 12) : NSSize(width: 7, height: 6)
+        contentTextView?.textContainerInset = document ? NSSize(width: 12, height: 12) : NSSize(width: 10, height: 9)
         contentTextView?.setAccessibilityLabel(FileMintStrings.text(document ? .documentTemplate : .initialContent, language: language))
         editContentButton?.isHidden = !previewEnabled || document
         editContentButton?.title = actionText(editingContent ? .resultPreview : .editContent)
@@ -1265,6 +1285,7 @@ extension CustomFileSavePanelController: NSWindowDelegate {
         imageData = nil
         imagePreview = nil
         selectedTemplateLabel = nil
+        formatGlyph = nil
         contentLabel = nil
         pasteButton = nil
         contentHint = nil
@@ -1333,8 +1354,34 @@ private final class CreationPanel: NSPanel {
 }
 
 @MainActor
-private final class CreationButton: NSButton {
+private class CreationButton: NSButton {
     override var acceptsFirstResponder: Bool { true }
+}
+
+@MainActor
+private final class CreationFooterButton: CreationButton {
+    var colors: (fill: NSColor, text: NSColor)? { didSet { needsDisplay = true } }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
+        let fill = colors?.fill ?? FileMintStyle.surfaceNS
+        fill.withAlphaComponent(isEnabled ? (isHighlighted ? 0.76 : 1) : 0.45).setFill()
+        shape.fill()
+        let focused = window?.firstResponder === self
+        if focused || colors == nil {
+            (focused ? bezelColor ?? NSColor.keyboardFocusIndicatorColor : FileMintStyle.lineNS).setStroke()
+            shape.lineWidth = focused ? 1.5 : 0.7
+            shape.stroke()
+        }
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+            .foregroundColor: (colors?.text ?? FileMintStyle.inkNS).withAlphaComponent(isEnabled ? 1 : 0.5)
+        ]
+        let label = title as NSString
+        let size = label.size(withAttributes: attributes)
+        label.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2),
+                   withAttributes: attributes)
+    }
 }
 
 @MainActor

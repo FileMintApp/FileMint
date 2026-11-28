@@ -24,29 +24,103 @@ enum FileMintStyle {
         }
     }
 
-    static let backgroundNS = adaptive(0xFBFBFA, 0x202221)
+    static let backgroundNS = adaptive(0xF8F9F5, 0x202521)
+    static let surfaceNS = adaptive(0xFFFEFA, 0x292E2A)
+    static let hoverNS = adaptive(0xE9EDE6, 0x343D36)
+    static let inkNS = adaptive(0x242B28, 0xECF0E9)
+    static let mutedNS = adaptive(0x58645E, 0xA5B1A8)
     static let background = Color(nsColor: backgroundNS)
-    static let surface = Color(nsColor: adaptive(0xFFFFFF, 0x2B302D))
-    static let soft = Color(nsColor: adaptive(0xF1F3EF, 0x252B27))
-    static let line = Color(nsColor: adaptive(0xE3E7E1, 0x3A413C))
-    static let radius: CGFloat = 12
+    static let surface = Color(nsColor: surfaceNS)
+    static let ink = Color(nsColor: inkNS)
+    static let muted = Color(nsColor: mutedNS)
+    static let sidebar = Color(nsColor: adaptive(0xF1F3ED, 0x252B27))
+    static let soft = Color(nsColor: hoverNS)
+    static let lineNS = adaptive(0xD9DFD9, 0x424942)
+    static let line = Color(nsColor: lineNS)
+    static let radius: CGFloat = 11
+
+    /// The same format mark is used in settings, search, the drawer and the native draft.
+    static func documentGlyph(_ suffix: String) -> NSImage {
+        let format = String(suffix.prefix(5)).uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        let colors: (badge: UInt32, paper: UInt32) = switch format {
+        case "MD", "TXT", "PAGES": (0x397560, 0xD6E8DA)
+        case "JS", "JSON", "YAML", "CSV", "HTML": (0x91662C, 0xF3E4C9)
+        case "PDF", "DOC", "DOCX": (0x9E5248, 0xF1D5CE)
+        case "PNG", "JPG", "JPEG", "HEIC", "WEBP": (0x696296, 0xE2DBED)
+        case "SWIFT", "CSS", "TS", "PY": (0x3B6C91, 0xD3E5EF)
+        default: (0x60717C, 0xDEE4E8)
+        }
+        return NSImage(size: NSSize(width: 32, height: 36), flipped: false) { _ in
+            let paper = NSBezierPath()
+            paper.move(to: .init(x: 3, y: 1.5))
+            paper.line(to: .init(x: 29, y: 1.5))
+            paper.line(to: .init(x: 29, y: 26))
+            paper.line(to: .init(x: 20, y: 34.5))
+            paper.line(to: .init(x: 3, y: 34.5))
+            paper.close()
+            let badge = srgbColor(colors.badge)
+            let tint = srgbColor(colors.paper)
+            NSGradient(starting: .white, ending: tint)?.draw(in: paper, angle: -55)
+            badge.withAlphaComponent(0.42).setStroke()
+            paper.lineWidth = 0.7
+            paper.stroke()
+            let fold = NSBezierPath()
+            fold.move(to: .init(x: 20, y: 34.5))
+            fold.line(to: .init(x: 20, y: 26))
+            fold.line(to: .init(x: 29, y: 26))
+            fold.close()
+            badge.blended(withFraction: 0.64, of: tint)?.setFill()
+            fold.fill()
+            if !format.isEmpty {
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.systemFont(ofSize: format.count <= 4 ? 7.5 : 6.5, weight: .bold),
+                    .foregroundColor: NSColor.white
+                ]
+                let label = format as NSString
+                let size = label.size(withAttributes: attributes)
+                let rect = NSRect(x: 16 - size.width / 2 - 2.5, y: 8, width: size.width + 5, height: 11)
+                badge.setFill()
+                NSBezierPath(roundedRect: rect, xRadius: 1.5, yRadius: 1.5).fill()
+                label.draw(at: .init(x: 16 - size.width / 2, y: rect.midY - size.height / 2), withAttributes: attributes)
+            }
+            return true
+        }
+    }
+
+    static let folderGlyph = NSImage(size: NSSize(width: 36, height: 28), flipped: false) { _ in
+        let tab = NSBezierPath()
+        tab.move(to: .init(x: 1, y: 2)); tab.line(to: .init(x: 1, y: 25))
+        tab.curve(to: .init(x: 3, y: 27), controlPoint1: .init(x: 1, y: 26), controlPoint2: .init(x: 2, y: 27))
+        tab.line(to: .init(x: 14, y: 27)); tab.line(to: .init(x: 17, y: 23))
+        tab.line(to: .init(x: 34, y: 23)); tab.line(to: .init(x: 35, y: 2)); tab.close()
+        srgbColor(0x779F89).setFill()
+        tab.fill()
+        let front = NSBezierPath(roundedRect: NSRect(x: 0.7, y: 1, width: 34.6, height: 20.5), xRadius: 2.8, yRadius: 2.8)
+        NSGradient(starting: srgbColor(0xB7D0BF), ending: srgbColor(0x88AD98))?.draw(in: front, angle: -65)
+        srgbColor(0x6F9681).withAlphaComponent(0.55).setStroke()
+        front.lineWidth = 0.7
+        front.stroke()
+        return true
+    }
 }
 
 struct FileMintPalette {
     let accentNS: NSColor
     let selectionNS: NSColor
-    let strong: Color
-    let onStrong: Color
+    let strongNS: NSColor
+    let onStrongNS: NSColor
 
     var accent: Color { Color(nsColor: accentNS) }
     var selection: Color { Color(nsColor: selectionNS) }
+    var strong: Color { Color(nsColor: strongNS) }
+    var onStrong: Color { Color(nsColor: onStrongNS) }
 
     private init(accent: (UInt32, UInt32), selection: (UInt32, UInt32),
                  strong: (UInt32, UInt32), onStrongDark: UInt32) {
         accentNS = FileMintStyle.adaptive(accent.0, accent.1)
         selectionNS = FileMintStyle.adaptive(selection.0, selection.1)
-        self.strong = Color(nsColor: FileMintStyle.adaptive(strong.0, strong.1))
-        onStrong = Color(nsColor: FileMintStyle.adaptive(0xFFFFFF, onStrongDark))
+        strongNS = FileMintStyle.adaptive(strong.0, strong.1)
+        onStrongNS = FileMintStyle.adaptive(0xFFFFFF, onStrongDark)
     }
 
     private init(rgb: UInt32) {
@@ -57,7 +131,7 @@ struct FileMintPalette {
     }
 
     static let mint = FileMintPalette(accent: (0x3A8067, 0x98CBB0), selection: (0xE1ECE4, 0x354B3E),
-                                    strong: (0x244D3B, 0xA9D2B6), onStrongDark: 0x1C3325)
+                                    strong: (0x244D3B, 0xB5DDC3), onStrongDark: 0x1C3325)
     private static let blue = FileMintPalette(accent: (0x285E9D, 0x9DBFEC), selection: (0xDFEAF8, 0x30445E),
                                              strong: (0x1D426D, 0xADC9EF), onStrongDark: 0x192E48)
     private static let purple = FileMintPalette(accent: (0x694898, 0xC9AFE9), selection: (0xEDE5F7, 0x463654),
@@ -136,9 +210,9 @@ struct MintButtonStyle: ButtonStyle {
     @Environment(\.isFocused) private var focused
     @State private var hovered = false
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 12, weight: primary ? .medium : .regular))
-            .padding(.horizontal, 13).padding(.vertical, 8)
-            .foregroundStyle(configuration.role == .destructive ? Color.red : primary ? palette.onStrong : Color.primary)
+        configuration.label.font(.system(size: 12, weight: .medium))
+            .padding(.horizontal, 11).padding(.vertical, 5).frame(minHeight: 28)
+            .foregroundStyle(configuration.role == .destructive ? Color.red : primary ? palette.onStrong : FileMintStyle.ink)
             .background(primary ? palette.strong : hovered && enabled ? FileMintStyle.soft : FileMintStyle.surface,
                         in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(
@@ -146,6 +220,35 @@ struct MintButtonStyle: ButtonStyle {
                 lineWidth: focused && enabled ? 1.5 : 0.7))
             .contentShape(RoundedRectangle(cornerRadius: 7))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
+            .onHover { hovered = $0 }
+    }
+}
+
+/// Settings lists render their focus indicator on the current row.
+struct MintRowFocusEffect: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(macOS 14.0, *) {
+            content.focusEffectDisabled()
+        } else {
+            content
+        }
+    }
+}
+
+struct MintSelectionRowStyle: ButtonStyle {
+    @Environment(\.fileMintPalette) private var palette
+    let selected: Bool
+    @Environment(\.isFocused) private var focused
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(selected ? palette.selection : hovered ? FileMintStyle.soft : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(
+                focused ? palette.accent : selected ? palette.accent.opacity(0.22) : Color.clear,
+                lineWidth: focused ? 1.5 : 0.7))
+            .opacity(configuration.isPressed ? 0.75 : 1)
             .onHover { hovered = $0 }
     }
 }
@@ -160,17 +263,41 @@ extension View {
             .fixedSize().frame(width: width, alignment: .trailing)
     }
 
-    func mintSurface(padding: CGFloat = 17) -> some View {
+    func mintSurface(padding: CGFloat = 14) -> some View {
         self.padding(padding).frame(maxWidth: .infinity, alignment: .leading)
             .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: FileMintStyle.radius))
             .overlay(RoundedRectangle(cornerRadius: FileMintStyle.radius).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
     }
 }
 
+struct MintPanelHeading: View {
+    let title: String
+    var subtitle: String? = nil
+    let symbol: String
+    @Environment(\.fileMintPalette) private var palette
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .medium))
+                .foregroundStyle(palette.strong).frame(width: 38, height: 38)
+                .background(palette.selection, in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 25, weight: .semibold)).tracking(-0.5)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle {
+                    Text(subtitle).font(.system(size: 12)).foregroundStyle(FileMintStyle.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+}
+
 struct SettingsSectionTitle: View {
     let title: String
     var body: some View {
-        Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+        Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(FileMintStyle.muted)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -196,9 +323,9 @@ struct SettingsSection<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 9) {
             SettingsSectionTitle(title: title)
-            VStack(alignment: .leading, spacing: 14) { content }.mintSurface()
+            VStack(alignment: .leading, spacing: 9) { content }.mintSurface(padding: 12)
         }
     }
 }
@@ -218,7 +345,7 @@ struct PreferenceRow<Control: View>: View {
         HStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).font(.system(size: 13))
-                if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted).fixedSize(horizontal: false, vertical: true) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             control
         }.padding(.vertical, 2)
@@ -282,12 +409,12 @@ enum InterfaceText {
         case .start: ("Process images", "处理图片")
         case .more: ("Details and limits", "更多说明与限制")
         case .chooseImages: ("Choose images to process", "选择要处理的图片")
-        case .resourceSubtitle: ("From selected images to finished work.", "从选中图片，到完成处理。")
-        case .generalSubtitle: ("Quietly at work, just the way you like.", "按你的习惯，安静地工作。")
-        case .creationSubtitle: ("A few thoughtful details for every new file.", "照顾每一次新建的小细节。")
-        case .typesSubtitle: ("Keep your everyday starting points close.", "把常用的起点，留在手边。")
+        case .resourceSubtitle: ("Process images and choose which tools appear in Finder.", "在本机处理图像，并选择 Finder 中可用的操作。")
+        case .generalSubtitle: ("Set the appearance, startup behavior and global shortcuts.", "设置外观、应用启动方式和全局快捷键。")
+        case .creationSubtitle: ("Choose creation actions, naming rules and what happens after creating.", "选择新建入口、命名规则和创建后的动作。")
+        case .typesSubtitle: ("Manage templates and their initial content for new files.", "管理新建文件时可用的模板与初始内容。")
         case .foldersSubtitle: ("Choose where FileMint appears in Finder.", "选择 FileMint 菜单在 Finder 中的显示位置。")
-        case .filesSubtitle: ("Just the tools you need in the context menu.", "让右键菜单，恰好够用。")
+        case .filesSubtitle: ("Configure Finder actions for selected files and folders.", "配置所选文件和文件夹的 Finder 操作。")
         case .interface: ("Interface", "界面")
         case .enabledFinder: ("Finder extension enabled", "Finder 扩展已启用")
         case .disabledFinder: ("Set up Finder extension", "设置 Finder 扩展")

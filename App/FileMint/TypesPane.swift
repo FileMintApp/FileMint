@@ -4,10 +4,28 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct TypesPane: View {
+    private enum Filter: String, CaseIterable {
+        case all, enabled, disabled
+        func title(chinese: Bool) -> String {
+            switch self {
+            case .all: chinese ? "全部模板" : "All Templates"
+            case .enabled: chinese ? "已启用" : "Enabled"
+            case .disabled: chinese ? "已停用" : "Disabled"
+            }
+        }
+
+        func includes(_ template: FileTemplate) -> Bool {
+            self == .all || template.isEnabled == (self == .enabled)
+        }
+    }
+
     @Environment(\.finderMenuIconStyle) private var iconStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.fileMintPalette) private var palette
     @EnvironmentObject private var model: PreferencesModel
+    @FocusState private var libraryFocused: Bool
     @State private var selection: String?
+    @State private var filter = Filter.all
     @State private var editor: TypeEditorDraft?
     @State private var preview: FileTemplate?
     @State private var exporting = false
@@ -16,190 +34,329 @@ struct TypesPane: View {
     @State private var draggedTemplateID: String?
     @State private var dropTargetID: String?
     private var dragAnimation: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.18) }
+    private var language: AppLanguage { model.preferences.language }
+    private var chinese: Bool { language.resolved() == .chinese }
+    private var selected: FileTemplate? { model.preferences.templates.first { $0.id == selection } }
 
     init(selectionID: String? = nil) { _selection = State(initialValue: selectionID) }
 
     var body: some View {
+        let templates = model.preferences.templates.filter(filter.includes)
+        let ids = templates.map(\.id)
         let defaultIDs = Set(TemplateCatalog.effectiveDefaultTemplateIDs(in: model.preferences.templates,
             defaults: model.preferences.defaultTemplateIDs).values)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Button(model.text(.addType)) { editor = TypeEditorDraft(reveal: model.preferences.revealAfterCreation) }
-                Menu(model.workflowText(.importMenu)) {
-                    Button(model.workflowText(.importPackage)) { model.importTemplatePackage() }
-                    Button(model.text(.importDocumentTemplate)) { model.importDocumentTemplate() }
-                }.disabled(!model.templateMutationAllowed)
-                Button(model.workflowText(.exportPackage)) { exporting = true }.disabled(!model.templateMutationAllowed)
-                if model.isMutatingTemplates { ProgressView().controlSize(.small) }
-                Spacer()
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsPageHeader(pane: .fileTypes, language: language) {
+                Button {
+                    editor = TypeEditorDraft(reveal: model.preferences.revealAfterCreation)
+                } label: {
+                    Label(chinese ? "新建模板" : "New Template", systemImage: "plus")
+                }
+                .buttonStyle(MintButtonStyle(primary: true))
+                .disabled(!model.templateMutationAllowed)
+                .accessibilityIdentifier("templates.add")
             }
             if let recovery = model.templateRecoveryError {
                 HStack {
                     Text(recovery).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Button(model.text(.retry)) { Task { await model.recoverTemplateTransactions() } }
+                }.padding(.bottom, 10)
+            }
+            GeometryReader { proxy in
+                HStack(spacing: 0) {
+                    library(templates, defaults: defaultIDs)
+                        .frame(width: proxy.size.width * 0.47)
+                    Rectangle().fill(FileMintStyle.line).frame(width: 0.7)
+                    ScrollView {
+                        if let selected {
+                            inspector(selected)
+                        } else {
+                            Text(chinese ? "选择一个模板以查看详情" : "Select a template to see its details")
+                                .foregroundStyle(FileMintStyle.muted).font(.system(size: 12))
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-            }
-            ScrollView {
-                LazyVStack(spacing: 1) {
-                    ForEach(model.preferences.templates) { template in
-                        templateRow(template, isDefault: defaultIDs.contains(template.id))
-                    }
-                }.padding(5)
-            }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: 12))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
-            HStack(spacing: 8) {
-                Button(model.text(.editType)) {
-                    if let selection { editTemplate(selection) }
-                }.disabled(selection == nil)
-                Button(model.workflowText(.copy)) {
-                    if let type = model.preferences.templates.first(where: { $0.id == selection }) {
-                        editor = TypeEditorDraft(type, placement: model.preferences.templateMenuPlacement(for: type.id), asCopy: true, copySuffix: model.workflowText(.copySuffix))
-                    }
-                }.disabled(selection == nil)
-                if model.preferences.templatePreviewEnabled {
-                    Button(model.workflowText(.preview)) {
-                        preview = model.preferences.templates.first { $0.id == selection }
-                    }.disabled(selection == nil)
-                }
-                Button(model.text(.remove)) { removing = true }
-                    .disabled(selection == nil)
-                Button(model.text(.makeDefaultTemplate)) {
-                    if let template = model.preferences.templates.first(where: { $0.id == selection }) {
-                        model.setDefaultTemplate(template)
-                    }
-                }.disabled(!model.preferences.templates.contains { $0.id == selection && $0.isEnabled && !model.isDefaultTemplate($0) })
-                Spacer()
-                Button(model.text(.moveUp)) { if let selection { withAnimation(dragAnimation) { model.moveTemplate(id: selection, by: -1) } } }
-                    .disabled(!model.canMoveTemplate(id: selection ?? "", by: -1))
-                Button(model.text(.moveDown)) { if let selection { withAnimation(dragAnimation) { model.moveTemplate(id: selection, by: 1) } } }
-                    .disabled(!model.canMoveTemplate(id: selection ?? "", by: 1))
-            }
-            if model.preferences.templatePreviewEnabled, let selected = model.preferences.templates.first(where: { $0.id == selection }) {
-                TemplatePreviewView(template: selected, assets: model.documentTemplates, language: model.preferences.language)
-                    .frame(height: 180)
-                Text(model.workflowText(.exampleContext)).font(.caption).foregroundStyle(.secondary)
-            }
-            HStack {
-                Text("\(model.enabledTemplates.count) / \(model.preferences.templates.count) \(model.text(.enabledTypes))")
-                    .font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button(model.text(.resetBuiltIns)) { restoring = true }.font(.callout)
+                .background(FileMintStyle.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 11))
+                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(FileMintStyle.line, lineWidth: 0.7)
+                    .allowsHitTesting(false))
             }
         }
-            .disabled(model.isMutatingTemplates)
-            .overlay(alignment: .topTrailing) {
-                if model.isValidatingPackage {
-                    Button(model.text(.cancel)) { model.cancelTemplatePackageValidation() }
-                        .disabled(false).accessibilityIdentifier("templates.cancelValidation")
-                }
+        .disabled(model.isMutatingTemplates)
+        .overlay(alignment: .topTrailing) {
+            if model.isValidatingPackage {
+                Button(model.text(.cancel)) { model.cancelTemplatePackageValidation() }
+                    .disabled(false).accessibilityIdentifier("templates.cancelValidation")
             }
-            .sheet(item: $model.packageReview) { review in TemplateImportReviewView(review: review).environmentObject(model) }
-            .sheet(isPresented: $exporting) { TemplateExportSelectionView(selectedID: selection).environmentObject(model) }
-            .sheet(item: $editor) { TypeEditor(draft: $0).environmentObject(model) }
-            .sheet(item: $preview) { template in
-                VStack(spacing: 12) {
-                    Text(model.templateDisplayName(for: template)).font(.title2)
-                    if model.preferences.templatePreviewEnabled {
-                        TemplatePreviewView(template: template, assets: model.documentTemplates, language: model.preferences.language)
-                    }
-                    Text(model.workflowText(.exampleContext)).font(.caption).foregroundStyle(.secondary)
+        }
+        .sheet(item: $model.packageReview) { review in TemplateImportReviewView(review: review).environmentObject(model) }
+        .sheet(isPresented: $exporting) { TemplateExportSelectionView(selectedID: selection).environmentObject(model) }
+        .sheet(item: $editor) { TypeEditor(draft: $0).environmentObject(model) }
+        .sheet(item: $preview) { template in
+            VStack(alignment: .leading, spacing: 12) {
+                Text(model.templateDisplayName(for: template)).font(.title2)
+                if model.preferences.templatePreviewEnabled {
+                    TemplatePreviewView(template: template, assets: model.documentTemplates, language: language)
+                }
+                Text(model.workflowText(.exampleContext)).font(.caption).foregroundStyle(FileMintStyle.muted)
+                HStack {
+                    Spacer()
                     Button(model.text(.cancel)) { preview = nil }.keyboardShortcut(.cancelAction)
-                }.padding(24).frame(width: 640, height: 520)
+                }
+            }.padding(24).frame(width: 640, height: 520).background(FileMintStyle.background)
+        }
+        .onChange(of: model.preferences.templatePreviewEnabled) { enabled in if !enabled { preview = nil } }
+        .alert(model.text(.restoreConfirm), isPresented: $restoring) {
+            Button(model.text(.cancel), role: .cancel) {}
+            Button(model.text(.restore)) { model.resetTemplates() }
+        }
+        .alert(model.text(.deleteTypeConfirm), isPresented: $removing) {
+            Button(model.text(.cancel), role: .cancel) {}
+            Button(model.text(.remove), role: .destructive) {
+                if let selection { model.removeType(selection) }
             }
-            .onChange(of: model.preferences.templatePreviewEnabled) { enabled in if !enabled { preview = nil } }
-            .alert(model.text(.restoreConfirm), isPresented: $restoring) {
-                Button(model.text(.cancel), role: .cancel) {}
-                Button(model.text(.restore)) { model.resetTemplates() }
-            }
-            .alert(model.text(.deleteTypeConfirm), isPresented: $removing) {
-                Button(model.text(.cancel), role: .cancel) {}
-                Button(model.text(.remove), role: .destructive) {
-                    if let selection { model.removeType(selection); self.selection = nil }
+        }
+        .onAppear { refreshSelection(in: ids) }
+        .onChange(of: ids) { refreshSelection(in: $0) }
+    }
+
+    private func refreshSelection(in ids: [String]) {
+        if let selection, ids.contains(selection) { return }
+        selection = ids.first
+    }
+
+    private func library(_ templates: [FileTemplate], defaults: Set<String>) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Picker(chinese ? "筛选模板" : "Filter Templates", selection: $filter) {
+                    ForEach(Filter.allCases, id: \.self) { Text($0.title(chinese: chinese)).tag($0) }
+                }.settingsMenu(width: nil).accessibilityIdentifier("templates.filter")
+                Spacer()
+                if model.isMutatingTemplates { ProgressView().controlSize(.small) }
+                Text(templates.count.formatted()).font(.system(size: 10, design: .monospaced))
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(FileMintStyle.soft, in: RoundedRectangle(cornerRadius: 4))
+            }.foregroundStyle(FileMintStyle.muted).padding(.horizontal, 13).frame(height: 39)
+            Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 1) {
+                        ForEach(templates) { template in
+                            templateRow(template, isDefault: defaults.contains(template.id)).id(template.id)
+                        }
+                    }.padding(5)
+                    if templates.isEmpty {
+                        Text(chinese ? "没有符合条件的模板" : "No matching templates")
+                            .font(.system(size: 12)).foregroundStyle(FileMintStyle.muted).padding(18)
+                    }
+                }
+                .focusable(!templates.isEmpty)
+                .modifier(MintRowFocusEffect())
+                .focused($libraryFocused)
+                .accessibilityIdentifier("templates.library")
+                .onMoveCommand { direction in
+                    guard !templates.isEmpty, direction == .up || direction == .down else { return }
+                    let current = templates.firstIndex { $0.id == selection } ?? 0
+                    let next = min(templates.count - 1, max(0, current + (direction == .up ? -1 : 1)))
+                    selection = templates[next].id
+                    proxy.scrollTo(templates[next].id)
                 }
             }
-            .onChange(of: model.preferences.templates.map(\.id)) { ids in
-                if let selection, !ids.contains(selection) { self.selection = nil }
+            Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
+            HStack {
+                Text("\(model.enabledTemplates.count) \(model.text(.enabledTypes))")
+                    .font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+                Spacer()
+                manageMenu
+            }.padding(.horizontal, 13).frame(height: 35)
+        }
+    }
+
+    private var manageMenu: some View {
+        let title = chinese ? "管理" : "Manage"
+        return Menu {
+            Button(model.text(.moveUp)) { moveSelected(by: -1) }
+                .disabled(!model.canMoveTemplate(id: selection ?? "", by: -1))
+            Button(model.text(.moveDown)) { moveSelected(by: 1) }
+                .disabled(!model.canMoveTemplate(id: selection ?? "", by: 1))
+            Button(model.text(.makeDefaultTemplate)) {
+                if let selected { model.setDefaultTemplate(selected) }
+            }.disabled(selected.map { !$0.isEnabled || model.isDefaultTemplate($0) } ?? true)
+            Button(model.text(.remove), role: .destructive) { removing = true }.disabled(selected == nil)
+            Divider()
+            Button(model.workflowText(.importPackage)) { model.importTemplatePackage() }
+            Button(model.text(.importDocumentTemplate)) { model.importDocumentTemplate() }
+            Button(model.workflowText(.exportPackage)) { exporting = true }
+            Divider()
+            Button(model.text(.resetBuiltIns)) { restoring = true }
+        } label: {
+            Label(title, systemImage: "ellipsis").font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+        }.menuStyle(.borderlessButton).fixedSize().disabled(!model.templateMutationAllowed)
+            .accessibilityIdentifier("templates.manage")
+    }
+
+    private func moveSelected(by offset: Int) {
+        guard let selection else { return }
+        withAnimation(dragAnimation) { model.moveTemplate(id: selection, by: offset) }
+    }
+
+    private func inspector(_ template: FileTemplate) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(template.document != nil ? (chinese ? "Office 文档模板" : "Office Document Template")
+                : (chinese ? "文本模板" : "Text Template"))
+                .font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+            Text(model.templateDisplayName(for: template))
+                .font(.system(size: 21, weight: .semibold)).tracking(-0.4)
+                .accessibilityAddTraits(.isHeader).padding(.top, 4).padding(.bottom, 15)
+                .accessibilityIdentifier("templates.inspectorTitle")
+            if model.preferences.templatePreviewEnabled {
+                HStack {
+                    Text(chinese ? "内容预览" : "Content Preview")
+                        .font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+                    Spacer()
+                    Button { preview = template } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 10))
+                            .frame(width: 20, height: 20).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(model.workflowText(.preview))
+                        .accessibilityLabel(model.workflowText(.preview))
+                        .accessibilityIdentifier("templates.fullPreview")
+                }
+                Group {
+                    if template.document == nil {
+                        Button { preview = template } label: { TemplatePaperPreview(template: template) }
+                            .buttonStyle(.plain).accessibilityLabel(model.workflowText(.preview))
+                    } else {
+                        TemplatePreviewView(template: template, assets: model.documentTemplates, language: language)
+                    }
+                }
+                .frame(height: 198)
+                .background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 6))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(FileMintStyle.line, lineWidth: 0.7)
+                    .allowsHitTesting(false))
+                .accessibilityIdentifier("templates.inlinePreview")
+                .padding(.bottom, 10)
             }
+            inspectorRow(model.text(.defaultFileName)) {
+                Text(verbatim: template.suggestedFileName)
+                    .font(.system(size: 11, design: .monospaced))
+                    .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+            }
+            Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
+            inspectorRow(chinese ? "Finder 菜单" : "Finder Menu") {
+                CreationPlacementPicker(selection: model.templatePlacementBinding(for: template.id), language: language,
+                    label: model.templateDisplayName(for: template) + " — " + model.text(.toolMenuPosition))
+                    .disabled(!template.isEnabled).accessibilityIdentifier("templates.\(template.id).placement")
+            }
+            Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
+            let enabled = chinese ? "启用模板" : "Enable Template"
+            inspectorRow(enabled) {
+                Toggle(enabled, isOn: Binding(
+                    get: { model.preferences.templates.first { $0.id == template.id }?.isEnabled ?? false },
+                    set: { value in
+                        guard model.templateMutationAllowed,
+                              let index = model.preferences.templates.firstIndex(where: { $0.id == template.id }) else { return }
+                        let previous = model.preferences
+                        model.preferences.templates[index].isEnabled = value
+                        if !model.save() { model.preferences = previous }
+                    }
+                )).labelsHidden().toggleStyle(SmallSettingsSwitchStyle())
+                    .accessibilityIdentifier("templates.\(template.id).enabled")
+            }
+            if model.preferences.creationOpeningEnabled, let action = template.afterCreation {
+                Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
+                inspectorRow(model.workflowText(.openingEnabled)) {
+                    Text(model.workflowText(action.kind.textKey) + (action.application.map { " · " + $0.displayName } ?? ""))
+                        .font(.system(size: 11)).multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
+            HStack(spacing: 7) {
+                Button { editTemplate(template.id) } label: {
+                    Label(chinese ? "编辑模板" : "Edit Template", systemImage: "pencil")
+                }.buttonStyle(MintButtonStyle(primary: true))
+                    .accessibilityIdentifier("templates.\(template.id).edit")
+                Button {
+                    editor = TypeEditorDraft(template, placement: model.preferences.templateMenuPlacement(for: template.id),
+                                             asCopy: true, copySuffix: model.workflowText(.copySuffix))
+                } label: {
+                    Label(model.workflowText(.copy), systemImage: "square.on.square")
+                }
+            }.padding(.top, 12)
+        }.padding(.horizontal, 20).padding(.vertical, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func inspectorRow<C: View>(_ title: String, @ViewBuilder control: () -> C) -> some View {
+        HStack(spacing: 10) {
+            Text(title).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+            Spacer(minLength: 0)
+            control()
+        }.frame(minHeight: 35)
     }
 
     private func editTemplate(_ id: String) {
-        guard editor == nil, let template = model.preferences.templates.first(where: { $0.id == id }) else { return }
+        guard editor == nil, model.templateMutationAllowed,
+              let template = model.preferences.templates.first(where: { $0.id == id }) else { return }
         selection = id
         editor = TypeEditorDraft(template, placement: model.preferences.templateMenuPlacement(for: id))
     }
 
     private func templateRow(_ template: FileTemplate, isDefault: Bool) -> some View {
-        HStack(spacing: 12) {
-            Toggle(model.templateDisplayName(for: template), isOn: Binding(
-                get: { model.preferences.templates.first(where: { $0.id == template.id })?.isEnabled ?? false },
-                set: { enabled in
-                    guard let index = model.preferences.templates.firstIndex(where: { $0.id == template.id }) else { return }
-                    let previous = model.preferences
-                    model.preferences.templates[index].isEnabled = enabled
-                    if !model.save() { model.preferences = previous }
-                }
-            )).labelsHidden().toggleStyle(.checkbox)
-                .accessibilityLabel(model.templateDisplayName(for: template))
-            Button { selection = template.id } label: {
-                HStack(spacing: 12) {
-                    if let icon = FileToolAppearance.image(for: template, size: 24, style: iconStyle) {
-                        Image(nsImage: icon).renderingMode(iconStyle == .systemMonochrome ? .template : .original)
-                            .resizable().interpolation(.high).foregroundStyle(.primary)
-                            .frame(width: 24, height: 24).accessibilityHidden(true)
-                    }
-                    Text(template.fileExtension.uppercased())
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .frame(width: 34, height: 38)
-                        .background(FileMintStyle.soft, in: RoundedRectangle(cornerRadius: 5))
-                        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
+        let name = model.templateDisplayName(for: template)
+        let enabled = Filter.enabled.title(chinese: chinese)
+        let disabled = Filter.disabled.title(chinese: chinese)
+        return TemplateLibraryRow(isSelected: selection == template.id, libraryFocused: libraryFocused) {
+            Button {
+                selection = template.id
+                libraryFocused = true
+            } label: {
+                HStack(spacing: 10) {
+                    templateIcon(template)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(model.templateDisplayName(for: template)).font(.system(size: 13))
-                        if model.preferences.creationOpeningEnabled, let action = template.afterCreation {
-                            Text(model.workflowText(action.kind.textKey) + (action.application.map { " · " + $0.displayName } ?? ""))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
+                        Text(name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                        Text(verbatim: "." + template.fileExtension)
+                            .font(.system(size: 10, design: .monospaced)).foregroundStyle(FileMintStyle.muted)
                     }
-                    Spacer(minLength: 8)
+                    Spacer(minLength: 4)
                     if isDefault {
-                        Text(model.text(.defaultTemplate)).font(.caption).foregroundStyle(.secondary)
+                        Text(model.text(.defaultTemplate)).font(.system(size: 10)).foregroundStyle(FileMintStyle.muted)
+                            .lineLimit(1)
                     }
-                    Text(template.suggestedFileName.replacingOccurrences(of: "Untitled", with: ""))
-                        .font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle)
+                    if template.isEnabled {
+                        Circle().fill(palette.accent).frame(width: 4, height: 4)
+                    } else {
+                        Text(disabled).font(.system(size: 10)).foregroundStyle(FileMintStyle.muted)
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
                 .contentShape(Rectangle())
-            }.buttonStyle(.plain)
-                .accessibilityAddTraits(selection == template.id ? .isSelected : [])
-                .accessibilityIdentifier("templates.\(template.id).select")
-                .simultaneousGesture(TapGesture(count: 2).onEnded { editTemplate(template.id) })
-            CreationPlacementPicker(selection: model.templatePlacementBinding(for: template.id),
-                language: model.preferences.language,
-                label: model.templateDisplayName(for: template) + " — " + model.text(.toolMenuPosition))
-                .disabled(!template.isEnabled).accessibilityIdentifier("templates.\(template.id).placement")
-            Button { editTemplate(template.id) } label: { Image(systemName: "pencil") }
-                .buttonStyle(.plain).accessibilityLabel(model.text(.editType) + " — " + model.templateDisplayName(for: template))
-                .accessibilityIdentifier("templates.\(template.id).edit")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel([name, template.fileExtension, template.isEnabled ? enabled : disabled,
+                isDefault ? model.text(.defaultTemplate) : nil].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityAddTraits(selection == template.id ? .isSelected : [])
+            .accessibilityIdentifier("templates.\(template.id).select")
+            .simultaneousGesture(TapGesture(count: 2).onEnded { editTemplate(template.id) })
+        } reorder: {
             Image(systemName: "line.3.horizontal")
-                .font(.system(size: 12)).foregroundStyle(.secondary)
-                .frame(width: 20, height: 30).contentShape(Rectangle())
+                .font(.system(size: 10)).foregroundStyle(FileMintStyle.muted)
+                .frame(width: 16, height: 30).contentShape(Rectangle())
                 .onDrag {
                     withAnimation(dragAnimation) { draggedTemplateID = template.id }
                     return NSItemProvider(object: template.id as NSString)
                 }
-                .help(model.text(.templateReorderHint))
-                .accessibilityHidden(true)
+                .help(model.text(.templateReorderHint)).accessibilityHidden(true)
         }
-        .padding(.horizontal, 13).padding(.vertical, 10)
-        .modifier(TemplateRowSurface(isSelected: selection == template.id))
         .overlay(alignment: .top) {
-            if isDropTarget(template.id, after: false) { SettingsInsertionIndicator().offset(y: -4) }
+            if isDropTarget(template.id, after: false) { SettingsInsertionIndicator().offset(y: -2) }
         }
         .overlay(alignment: .bottom) {
-            if isDropTarget(template.id, after: true) { SettingsInsertionIndicator().offset(y: 4) }
+            if isDropTarget(template.id, after: true) { SettingsInsertionIndicator().offset(y: 2) }
         }
         .zIndex(dropTargetID == template.id ? 1 : 0)
         .onDrop(of: [UTType.plainText.identifier], isTargeted: Binding(
@@ -211,6 +368,17 @@ struct TypesPane: View {
                 }
             }
         )) { providers in dropTemplate(providers, on: template.id) }
+    }
+
+    @ViewBuilder private func templateIcon(_ template: FileTemplate) -> some View {
+        if (template.customMenuIcon != nil || iconStyle == .systemMonochrome),
+           let icon = FileToolAppearance.image(for: template, size: 24, style: iconStyle) {
+            Image(nsImage: icon).renderingMode(iconStyle == .systemMonochrome ? .template : .original)
+                .resizable().scaledToFit().frame(width: 28, height: 32).accessibilityHidden(true)
+        } else {
+            Image(nsImage: FileMintStyle.documentGlyph(template.fileExtension))
+                .resizable().scaledToFit().frame(width: 29, height: 34).accessibilityHidden(true)
+        }
     }
 
     private func isDropTarget(_ targetID: String, after: Bool) -> Bool {
@@ -242,18 +410,80 @@ struct TypesPane: View {
         return true
     }
 }
-private struct TemplateRowSurface: ViewModifier {
+private struct TemplateLibraryRow<Title: View, Reorder: View>: View {
     @Environment(\.fileMintPalette) private var palette
+    @State private var hovering = false
     let isSelected: Bool
-    @State private var isHovered = false
+    let libraryFocused: Bool
+    @ViewBuilder var title: Title
+    @ViewBuilder var reorder: Reorder
 
-    func body(content: Content) -> some View {
-        content
-            .background(isSelected ? palette.selection : isHovered ? FileMintStyle.soft : Color.clear,
-                in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(
-                isSelected ? palette.accent.opacity(0.35) : Color.clear, lineWidth: 0.8))
-            .onHover { isHovered = $0 }
+    var body: some View {
+        HStack(spacing: 5) {
+            title
+            reorder.opacity(hovering ? 1 : 0).allowsHitTesting(hovering)
+        }
+        .padding(.leading, 9).padding(.trailing, 5)
+        .foregroundStyle(isSelected ? palette.strong : FileMintStyle.ink)
+        .background(isSelected ? palette.selection : hovering ? FileMintStyle.soft : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(
+            palette.accent.opacity(isSelected ? (libraryFocused ? 0.6 : 0.28) : 0), lineWidth: libraryFocused ? 1 : 0.7)
+            .allowsHitTesting(false))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+    }
+}
+
+private struct TemplatePaperPreview: View {
+    @Environment(\.fileMintPalette) private var palette
+    let template: FileTemplate
+
+    var body: some View {
+        let sample = CreationContentResolver.text(template: template, fileName: template.suggestedFileName,
+            mode: .template, capturedAt: CreationContentResolver.exampleDate)
+        let lines = String(sample.prefix(840)).split(separator: "\n", maxSplits: 5, omittingEmptySubsequences: false).prefix(5)
+        ZStack {
+            Canvas { context, size in
+                var dots = Path()
+                for x in stride(from: 4.0, to: size.width, by: 7) {
+                    for y in stride(from: 4.0, to: size.height, by: 7) {
+                        dots.addEllipse(in: CGRect(x: x, y: y, width: 1.3, height: 1.3))
+                    }
+                }
+                context.fill(dots, with: .color(palette.accent.opacity(0.21)))
+            }.background(palette.selection.opacity(0.65))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: template.fileExtension.uppercased()).font(.system(size: 8, weight: .semibold, design: .monospaced))
+                    .tracking(0.8).foregroundStyle(Color(nsColor: FileMintStyle.srgbColor(0x536B59)))
+                Rectangle().fill(Color(nsColor: FileMintStyle.srgbColor(0xC9D2C6))).frame(height: 0.7)
+                if sample.isEmpty {
+                    ForEach(0..<3) { index in
+                        Rectangle().fill(Color(nsColor: FileMintStyle.srgbColor(0xC9D2C6)))
+                            .frame(width: index == 2 ? 88 : 128, height: 0.7).padding(.top, 4)
+                    }
+                } else {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                        Text(verbatim: line.isEmpty ? " " : String(line))
+                            .font(.system(size: 10, weight: line.hasPrefix("#") ? .semibold : .regular, design: .monospaced))
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 13).frame(width: 186, height: 117, alignment: .topLeading)
+            .foregroundStyle(Color(nsColor: FileMintStyle.srgbColor(0x35453D)))
+            .background(LinearGradient(colors: [Color(nsColor: FileMintStyle.srgbColor(0xFFFEFA)),
+                Color(nsColor: FileMintStyle.srgbColor(0xF5F4ED))], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 2))
+            .overlay(alignment: .topTrailing) {
+                Path { fold in
+                    fold.move(to: .zero); fold.addLine(to: CGPoint(x: 16, y: 16))
+                    fold.addLine(to: CGPoint(x: 0, y: 16)); fold.closeSubpath()
+                }.fill(Color(nsColor: FileMintStyle.srgbColor(0xC8D8C9))).frame(width: 16, height: 16)
+            }
+            .rotationEffect(.degrees(-5)).shadow(color: .black.opacity(0.17), radius: 5, x: -2, y: 5)
+        }.accessibilityHidden(true)
     }
 }
 
@@ -300,20 +530,24 @@ private struct TypeEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(draft.copySourceID == nil ? model.text(draft.templateID == nil ? .addType : .editType) : model.workflowText(.copy)).font(.system(size: 21, weight: .semibold))
+            Text(draft.copySourceID == nil ? model.text(draft.templateID == nil ? .addType : .editType) : model.workflowText(.copy))
+                .font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 7) {
                         Text(model.text(.displayName)).font(.system(size: 11)).foregroundStyle(.secondary)
                         TextField(model.text(.displayName), text: $draft.name).focused($nameFocused)
                     }
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text(model.text(.extensionLabel)).font(.system(size: 11)).foregroundStyle(.secondary)
-                        TextField(model.text(.extensionLabel), text: $draft.suffix).disabled(draft.isDocument)
-                    }
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text(model.text(.defaultFileName)).font(.system(size: 11)).foregroundStyle(.secondary)
-                        TextField("Untitled.\(draft.suffix.isEmpty ? "txt" : draft.suffix)", text: $draft.suggestedFileName)
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 7) {
+                            Text(model.text(.extensionLabel)).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+                            TextField(model.text(.extensionLabel), text: $draft.suffix).disabled(draft.isDocument)
+                        }.frame(width: 106)
+                        VStack(alignment: .leading, spacing: 7) {
+                            Text(model.text(.defaultFileName)).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+                            TextField(model.text(.defaultFileName), text: $draft.suggestedFileName,
+                                prompt: Text("Untitled.\(draft.suffix.isEmpty ? "txt" : draft.suffix)"))
+                        }
                     }
                     PreferenceRow(title: model.text(.toolMenuPosition)) {
                         CreationPlacementPicker(selection: $draft.menuPlacement, language: model.preferences.language,

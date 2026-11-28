@@ -152,7 +152,7 @@ private final class DrawerLocationsMenuProbe: NSObject {
 }
 
 @MainActor
-private func checkFileDrawerRootAccess(settings: PreferencesModel, folder: URL) throws {
+private func checkFileDrawerRootAccess(settings: PreferencesModel, folder: URL) async throws {
     func require(_ condition: Bool, _ detail: String) throws {
         guard condition else { throw NSError(domain: "FileDrawerRootQA", code: 1, userInfo: [NSLocalizedDescriptionKey: detail]) }
     }
@@ -164,22 +164,37 @@ private func checkFileDrawerRootAccess(settings: PreferencesModel, folder: URL) 
                 && picker.title == defaultTitle
                 && picker.canChooseDirectories && !picker.canChooseFiles && !picker.allowsMultipleSelection,
                 "The default-location picker did not start at the home folder")
-    let rootPicker = settings.fileDrawerDiskRootPanel()
+    let rootSelection = FolderAccess.DiskRootPicker(language: settings.preferences.language)
+    let rootPicker = rootSelection.panel
     try require(rootPicker.directoryURL?.path == "/" && rootPicker.title != picker.title
                 && rootPicker.canChooseDirectories && !rootPicker.canChooseFiles && !rootPicker.allowsMultipleSelection,
                 "Root authorization did not use a separate native folder picker at /")
+    try rootSelection.panel(rootPicker, validate: URL(fileURLWithPath: "/", isDirectory: true))
+    do {
+        try rootSelection.panel(rootPicker, validate: folder)
+        try require(false, "The picker let a subfolder through as the disk root")
+    } catch {
+        try require(error.localizedDescription == settings.text(.diskRootSelectionRequired),
+                    "Wrong-selection feedback did not identify the disk root in the picker")
+    }
     try require(settings.setFileDrawerDefaultLocation(folder), "Could not choose the display location")
     let root = folder.resolvingSymlinksInPath().standardizedFileURL.path
     try require(settings.committedPreferences.fileDrawer.defaultDirectoryPath == root &&
                 (try settings.rememberedFileAccess.directoryWritePaths()) == originalGrants,
                 "Choosing the default display location saved a permission")
-    try require(!settings.authorizeFileDrawerDiskRoot(folder) &&
-                (try settings.rememberedFileAccess.directoryWritePaths()) == originalGrants,
-                "Root authorization accepted a fixture subfolder in place of /")
+    let previousError = settings.lastError
+    do {
+        try settings.authorizeDiskRoot(folder)
+        try require(false, "The save path accepted a fixture subfolder in place of /")
+    } catch FileInfoError.invalidSelection {}
+    try require(settings.lastError == previousError && (try settings.rememberedFileAccess.directoryWritePaths()) == originalGrants,
+                "Rejecting a root selection changed the grants or the global error")
     try settings.rememberedFileAccess.rememberWriteDirectory(folder, expected: folder)
     try require(settings.committedPreferences.fileDrawer.defaultDirectoryPath == root &&
                 settings.committedPreferences.monitoredFolderURLs == originalFinderScope,
                 "Authorizing a folder changed the default or Finder scope")
+    let hasDiskRoot = await settings.hasSavedDirectoryWriteAccess()
+    try require(!hasDiskRoot, "A subfolder grant was represented as disk root access")
 }
 
 @MainActor
@@ -411,7 +426,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try require(settings.forgetDirectoryWriteAccess(path: home.path, legacy: false), "Could not forget the synthetic home grant")
     try await wait("Revoked place access still allowed browsing") { model.directory == nil && !model.canBack }
     try require(settings.forgetDirectoryWriteAccess(path: downloads.path, legacy: false), "Could not forget the Downloads grant")
-    try checkFileDrawerRootAccess(settings: settings, folder: folder)
+    try await checkFileDrawerRootAccess(settings: settings, folder: folder)
     try await wait("Saved drawer root did not show the expected listing") {
         Set(model.entries.map(\.name)) == ["Notes.txt", "Large.txt", "Nested"]
     }
@@ -664,9 +679,14 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try require(window.isVisible && model.presented && draft.isVisible, "Draft focus or shortcut dismissed the unpinned drawer")
     let filename = "from-file-drawer.txt"
     let expectedContent = "Drawer-created text · 原生创建验收"
-    _ = draft.makeFirstResponder(editor)
+    try require(draft.makeFirstResponder(editor) && draft.firstResponder === editor, "The draft editor did not take focus")
     name.stringValue = filename
-    editor.insertText(expectedContent, replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
+    let contentRange = NSRange(location: 0, length: (editor.string as NSString).length)
+    guard let storage = editor.textStorage, editor.shouldChangeText(in: contentRange, replacementString: expectedContent) else {
+        throw failure("The draft editor declined the test edit")
+    }
+    storage.replaceCharacters(in: contentRange, with: expectedContent)
+    editor.didChangeText()
     try require(editor.string == expectedContent, "Draft text could not be entered")
     try require(try FileManager.default.contentsOfDirectory(atPath: nestedEntry.url.path).isEmpty,
                 "Presentation or editing wrote a file")
@@ -905,7 +925,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     }
     model.selection = [created.url]
     let firstPath = IndexPath(item: 0, section: 0)
-    for (character, code, mode, height) in [("1", 18, FileDrawerViewMode.icons, 100), ("3", 20, .compact, 29), ("2", 19, .list, 42)] {
+    for (character, code, mode, height) in [("1", 18, FileDrawerViewMode.icons, 100), ("3", 20, .compact, 28), ("2", 19, .list, 39)] {
         let event = try drawerKeyEvent(character, UInt16(code), [.command, .option])
         try require(currentList.performKeyEquivalent(with: event), "View shortcut did not reach focused file list")
         try await wait("View shortcut with hidden hints did not update the layout") {
@@ -1157,10 +1177,12 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         let owner = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 700, height: 640),
                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
         owner.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: FileDrawerSettingsPane(openDrawer: controller.show, checkDiskRootAccess: {
+        let checkFixtureGrant: @MainActor (PreferencesModel) async -> Bool = {
             // Resolve a real saved grant inside the fixture instead of requesting disk-wide consent.
-            await $0.hasSavedDrawerRootAccess(at: folder)
-        }).environmentObject(settings))
+            await $0.hasSavedDirectoryWriteAccess(at: folder)
+        }
+        let host = NSHostingView(rootView: FileDrawerSettingsPane(openDrawer: controller.show,
+            checkDiskRootAccess: checkFixtureGrant).environmentObject(settings))
         host.sizingOptions = []
         owner.contentView = host
         owner.makeKeyAndOrderFront(nil)
@@ -1175,6 +1197,42 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                   button.responds(to: NSSelectorFromString("isAccessibilityEnabled")) else { return false }
             return owner.isKeyWindow && button.value(forKey: "accessibilityEnabled") as? Bool == false
         }
+        let accessHost = NSHostingView(rootView: FileAccessPane(checkDiskRootAccess: checkFixtureGrant).environmentObject(settings))
+        let foldersHost = NSHostingView(rootView: FoldersPane(checkDiskRootAccess: checkFixtureGrant).environmentObject(settings))
+        accessHost.sizingOptions = []
+        foldersHost.sizingOptions = []
+        let accessPages: [NSView] = [accessHost, foldersHost]
+        let accessWindows = accessPages.map { page in
+            let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 700, height: 640),
+                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = page
+            window.orderBack(nil)
+            return window
+        }
+        do {
+            defer { accessWindows.forEach { $0.close() } }
+            let pages: [NSView] = [host] + accessPages
+            let buttonID = "diskRootAccess.authorize"
+            let statusID = "diskRootAccess.authorized"
+            try await wait("All three settings pages must offer disk root authorization when missing") {
+                pages.allSatisfy { axElement(buttonID, in: $0) != nil && axElement(statusID, in: $0) == nil }
+            }
+            let authButton = axElement(buttonID, in: host)
+            try require(authButton?.responds(to: NSSelectorFromString("isAccessibilityEnabled")) == true &&
+                        authButton?.value(forKey: "accessibilityEnabled") as? Bool == true,
+                        "Disabling the drawer disabled the global authorization action")
+            try settings.rememberedFileAccess.rememberWriteDirectory(folder, expected: folder)
+            try await wait("A saved grant did not replace the authorization action in all three pages") {
+                pages.allSatisfy { axElement(buttonID, in: $0) == nil && axElement(statusID, in: $0) != nil }
+            }
+            try require(settings.forgetDirectoryWriteAccess(path: folder.resolvingSymlinksInPath().path, legacy: false),
+                        "Could not remove the fixture grant")
+            try await wait("Revocation did not restore the authorization action in all three pages") {
+                pages.allSatisfy { axElement(buttonID, in: $0) != nil && axElement(statusID, in: $0) == nil }
+            }
+        }
+        print("PASS shared disk-root access: one target and three pages reflect grant changes with the drawer off")
         try await press("drawer.enabled", in: host)
         try await wait("Enabling the drawer did not keep both adaptive sizing modes on") {
             let drawer = settings.committedPreferences.fileDrawer
@@ -1182,18 +1240,6 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         }
         try require(settings.committedPreferences.fileDrawer.animation == .genie, "New drawer settings did not default to Genie")
         try await wait("Drawer appearance did not offer the animation picker") { axElement("drawer.animation", in: host) != nil }
-        try await wait("The missing grant did not show the authorization button") {
-            axElement("drawer.authorizeDiskRoot", in: host) != nil && axElement("drawer.diskRootAuthorized", in: host) == nil
-        }
-        try settings.rememberedFileAccess.rememberWriteDirectory(folder, expected: folder)
-        try await wait("A saved grant did not replace the authorization button with status") {
-            axElement("drawer.authorizeDiskRoot", in: host) == nil && axElement("drawer.diskRootAuthorized", in: host) != nil
-        }
-        try require(settings.forgetDirectoryWriteAccess(path: folder.resolvingSymlinksInPath().path, legacy: false),
-                    "Could not remove the fixture grant")
-        try await wait("Revocation did not restore the authorization button") {
-            axElement("drawer.authorizeDiskRoot", in: host) != nil && axElement("drawer.diskRootAuthorized", in: host) == nil
-        }
         try await press("drawer.open", in: host)
         try await wait("Open File Drawer did not show and focus the drawer") {
             model.window?.isVisible == true && model.window?.isKeyWindow == true
@@ -1260,7 +1306,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         model.selectFirstSearchResult()
         try require(model.selection == [firstFile], "The refocus fixture had no selection to preserve")
 
-        func backgroundColor() throws -> NSColor {
+        func backgroundColors() throws -> (edge: NSColor, center: NSColor) {
             content.layoutSubtreeIfNeeded()
             guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else {
                 throw failure("Could not render the drawer backdrop")
@@ -1272,20 +1318,24 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                   let fill = bitmap.colorAt(x: bitmap.pixelsWide / 2, y: y)?.usingColorSpace(.sRGB) else {
                 throw failure("Could not sample the drawer backdrop")
             }
-            try require(colorDifference(edge, fill) < 0.02, "Drawer focus appeared as a stroke instead of a uniform fill")
-            return fill
+            return (edge, fill)
         }
         func colorDifference(_ a: NSColor, _ b: NSColor) -> CGFloat {
             max(abs(a.redComponent - b.redComponent), abs(a.greenComponent - b.greenComponent),
                 abs(a.blueComponent - b.blueComponent))
         }
-        let activeFill = try backgroundColor()
+        let activeFill = try backgroundColors()
         owner.makeKeyAndOrderFront(nil)
         try await wait("A pinned drawer did not relinquish focus while staying visible") {
             owner.isKeyWindow && opened.isVisible && !opened.isKeyWindow
         }
-        let inactiveFill = try backgroundColor()
-        try require(colorDifference(activeFill, inactiveFill) > 0.04, "Focusing did not change the drawer's fill color")
+        let inactiveFill = try backgroundColors()
+        // Sidebar and browser have their own surface shades. The focus tint must
+        // still change both substantially, rather than appearing only at the edge.
+        let edgeDelta = colorDifference(activeFill.edge, inactiveFill.edge)
+        let centerDelta = colorDifference(activeFill.center, inactiveFill.center)
+        try require(edgeDelta > 0.04 && centerDelta > 0.04 && abs(edgeDelta - centerDelta) < 0.02,
+                    "Drawer focus tint did not reach the edge and center (\(edgeDelta), \(centerDelta))")
 
         controller.toggleFromShortcut()
         try await wait("The global shortcut did not focus the visible file list") {
@@ -1822,7 +1872,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         }
         try await wait("Drawer settings did not expose separate browsing and root access controls") {
             owner.isKeyWindow && axElement("drawer.chooseDefaultLocation", in: host) != nil &&
-                axElement("drawer.authorizeDiskRoot", in: host) != nil
+                axElement("diskRootAccess.authorize", in: host) != nil
         }
         try await press("drawer.remembersLastLocation", in: host)
         try await wait("The Remember Last Location switch did not persist its off state") {
@@ -1968,7 +2018,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             }
         }
         guard let entry = model.entries.first(where: { $0.name == "Subfolder" }) else { throw failure("Missing arrow folder") }
-        for (mode, height) in [(FileDrawerViewMode.list, 42), (.icons, 100), (.compact, 29)] {
+        for (mode, height) in [(FileDrawerViewMode.list, 39), (.icons, 100), (.compact, 28)] {
             model.setViewMode(mode)
             model.selection = []
             try await wait("File collection did not show the full arrow fixture") {

@@ -26,8 +26,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   enabled state and order; newly added presets are appended disabled.
 - Do not expose nonfunctional favorites, icon toggles, themes or dashboards.
 - Every saved type has a default SF Symbol based on its file suffix (a generic
-  document symbol for unknown suffixes), visible in Templates & Types and the
-  Finder New File choices. The type editor can select another available system
+  document symbol for unknown suffixes) for Finder New File choices. The library
+  uses a format glyph for built-in appearance and shows custom symbols when set.
+  The type editor can select another available system
   symbol and primary/secondary colors or reset to the suffix default. A custom
   icon belongs to the stable template ID, persists with built-in and user types,
   and survives ordinary edits, ordering and settings import. Changing a suffix
@@ -36,13 +37,13 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 
 ## Finder placement and editing
 
-- Each template row has an independent Finder placement (Hidden / Main menu /
-  Submenu). Icon editing stays in the template editor, with no icon-edit button
-  in list rows. Disabled templates retain placement and disable only
-  the row's placement control; hiding an enabled template never disables it.
+- Each template has an independent Finder placement (Hidden / Main menu /
+  Submenu), editable in the selection inspector. Icon editing stays in the
+  template editor. Disabled templates retain placement and disable the inspector's
+  placement control; hiding an enabled template never disables it.
 - Single-click selects; double-click on the name/details/blank selection area
-  opens the same ID-based editor as the keyboard-accessible Edit action. Embedded
-  toggles, pickers, edit buttons and drag handles do not trigger row editing.
+  opens the same ID-based editor as the keyboard-accessible Edit action. Drag
+  handles do not trigger row editing.
   Keep hover state local to each row and the list lazy; compute default-template
   markers once per list snapshot. Ordinary scrolling must not animate the whole
   list or repeatedly sort templates for each visible row.
@@ -120,6 +121,12 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 
 ## Copy, preview and template exchange
 
+- In Settings, the template library and selected-template inspector follow the
+  [appearance contract](presentation.md#appearance). Filtering and selecting are
+  window-local and have no effect on enabled templates, order or Finder menus.
+  The full preview and template editor still use the existing preview gate and
+  sample context.
+
 - Copy opens an unsaved complete draft with a new custom identity and localized
   Copy suffix. Save enables and inserts it after the source (or appends if the
   source disappeared); Cancel changes nothing. Preserve icons, group, suffix,
@@ -128,8 +135,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   previous effective default. Copies survive restoration;
   delete managed assets only after their last saved reference is removed.
 - Template Preview is an independent local default-off gate. When off, remove
-  preview controls and perform no preview work. When on, text previews display
-  exact resolved UTF-8 with a labelled fixed UTC example; Office previews use
+  preview controls and perform no preview work. When on, the inspector shows
+  an excerpt and the full text preview displays exact resolved UTF-8 with a
+  labelled fixed UTC example. Office previews use
   native Quick Look with one validated, private read-only snapshot per surface.
   Selection changes, disable and close cancel work and remove owned snapshots.
   Distinguish unavailable providers from invalid assets; neither edits originals.

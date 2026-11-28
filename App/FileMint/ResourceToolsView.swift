@@ -19,7 +19,7 @@ struct ResourceToolsPane: View {
     @State private var expanded = false
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 18) {
                 FinderMenuSection(language: model.preferences.language) {
                     PreferenceRow(title: InterfaceText.menuEnabled.text(model.preferences.language),
                         detail: ResourceText.hint.text(model.preferences.language)) {
@@ -65,12 +65,19 @@ struct ResourceToolsPane: View {
                             .font(.callout)
                     }
                 }
-                SettingsSectionTitle(title: InterfaceText.useTools.text(model.preferences.language))
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
-                    ForEach(ResourceTool.allCases) { tool in
-                        ResourceToolCard(tool: tool, language: model.preferences.language,
-                            customization: model.preferences.menuIcons[tool.menuIconSlot.rawValue]) { launchTool(tool) }
+                VStack(alignment: .leading, spacing: 8) {
+                    SettingsSectionTitle(title: InterfaceText.useTools.text(model.preferences.language))
+                    let outline = RoundedRectangle(cornerRadius: FileMintStyle.radius)
+                    VStack(spacing: 0) {
+                        ForEach(ResourceTool.allCases) { tool in
+                            if tool != ResourceTool.allCases.first { Divider() }
+                            ResourceToolRow(tool: tool, language: model.preferences.language,
+                                customization: model.preferences.menuIcons[tool.menuIconSlot.rawValue]) { launchTool(tool) }
+                        }
                     }
+                    .background(FileMintStyle.surface)
+                    .clipShape(outline)
+                    .overlay(outline.strokeBorder(FileMintStyle.line, lineWidth: 0.7).allowsHitTesting(false))
                 }
                 Label(model.preferences.language.resolved() == .chinese
                     ? "图片在这台 Mac 上处理，原文件保留。" : "Images are processed on this Mac. Originals are preserved.",
@@ -84,30 +91,41 @@ struct ResourceToolsPane: View {
     }
 }
 
-private struct ResourceToolCard: View {
+private struct ResourceToolRow: View {
     @Environment(\.finderMenuIconStyle) private var iconStyle
     let tool: ResourceTool
     let language: AppLanguage
     let customization: MenuIconCustomization?
     let action: () -> Void
-    @State private var hovering = false
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .top, spacing: 13) {
+            HStack(alignment: .center, spacing: 11) {
                 resourceToolIcon(tool, size: 21, customization: customization, style: iconStyle)
-                    .frame(width: 25, height: 25).padding(.top, 2)
-                VStack(alignment: .leading, spacing: 7) {
+                    .frame(width: 24, height: 24).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
                     Text(tool.title(language).replacingOccurrences(of: "…", with: "")).font(.system(size: 13, weight: .medium))
                     Text(tool.summary(language)).font(.system(size: 11)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "arrow.up.right").font(.system(size: 10)).foregroundStyle(.tertiary)
-            }.padding(19).frame(maxWidth: .infinity, minHeight: 105, alignment: .topLeading)
-                .background(hovering ? FileMintStyle.soft : FileMintStyle.surface,
-                            in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
-                .contentShape(RoundedRectangle(cornerRadius: 12))
-        }.buttonStyle(.plain).onHover { hovering = $0 }.accessibilityIdentifier("resource.launch.\(tool.rawValue)")
+                Image(systemName: "arrow.up.right").font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+                    .accessibilityHidden(true)
+            }.padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity, minHeight: 49, alignment: .leading)
+                .contentShape(Rectangle())
+        }.buttonStyle(ResourceToolRowStyle()).accessibilityIdentifier("resource.launch.\(tool.rawValue)")
+    }
+}
+
+private struct ResourceToolRowStyle: ButtonStyle {
+    @Environment(\.fileMintPalette) private var palette
+    @Environment(\.isFocused) private var focused
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(hovering || configuration.isPressed ? FileMintStyle.soft : Color.clear, in: Rectangle())
+            .overlay(Rectangle().strokeBorder(focused ? palette.accent : Color.clear, lineWidth: 1)
+                .allowsHitTesting(false))
+            .onHover { hovering = $0 }
     }
 }
 
@@ -119,88 +137,92 @@ struct ResourceToolsView: View {
     private func label(_ key: InterfaceText) -> String { key.text(model.language) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 10) {
-                resourceToolIcon(model.tool, size: 20).frame(width: 22, height: 22)
-                Text(model.tool.title(model.language).replacingOccurrences(of: "…", with: ""))
-                    .font(.system(size: 20, weight: .semibold))
-                Spacer()
-                Label(label(.localOnly), systemImage: "checkmark.shield")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            MintPanelHeading(title: model.tool.title(model.language).replacingOccurrences(of: "…", with: ""),
+                subtitle: model.tool.summary(model.language), symbol: model.tool.symbol)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 20)
+                .background(FileMintStyle.surface)
+            Divider()
             HStack(spacing: 0) {
                 preview.frame(maxWidth: .infinity, maxHeight: .infinity)
                 FileMintStyle.line.frame(width: 0.7)
-                inspector.frame(width: model.tool == .ocr ? 300 : 240)
+                inspector.frame(width: model.tool == .ocr ? 305 : 265)
             }
             .background(FileMintStyle.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
             if let message = model.message {
                 Text(message).font(.system(size: 11)).foregroundStyle(model.result?.failure == nil ? Color.secondary : Color.red)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 20).padding(.vertical, 8)
             }
-            footer
-        }.padding(24).background(FileMintStyle.background)
+            Divider()
+            footer.padding(.horizontal, 20).padding(.vertical, 12).background(FileMintStyle.background)
+        }.foregroundStyle(FileMintStyle.ink).background(FileMintStyle.background)
             .frame(minWidth: 800, minHeight: 530)
     }
 
     private var preview: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Label(model.selectedInput?.url.lastPathComponent ?? text(.selected), systemImage: "photo")
-                    .lineLimit(1).truncationMode(.middle)
-                Spacer()
-                if model.isPreparing { ProgressView().controlSize(.mini) }
-                Text(label(.preview)).foregroundStyle(.tertiary)
-            }.font(.system(size: 11)).foregroundStyle(.secondary)
+        let image = model.selectedInput.flatMap { model.thumbnails[$0.url] }
+        let usesTransparency = model.tool == .icons || model.tool == .stitch
+            || image?.representations.contains { ($0 as? NSBitmapImageRep)?.hasAlpha == true } == true
+        return VStack(alignment: .leading, spacing: 10) {
             GeometryReader { proxy in
                 ZStack {
-                    TransparencyGrid()
+                    if usesTransparency {
+                        TransparencyGrid()
+                    }
                     if model.tool == .stitch {
                         stitchPreview(size: proxy.size)
-                    } else if let input = model.selectedInput, let image = model.thumbnails[input.url] {
+                    } else if let input = model.selectedInput, let image {
                         Image(nsImage: image).resizable().scaledToFit()
-                            .frame(width: model.tool == .icons ? min(210, proxy.size.width - 32) : max(1, proxy.size.width - 24),
-                                   height: max(1, proxy.size.height - 24))
+                            .frame(width: model.tool == .icons ? max(1, min(210, proxy.size.width - 38)) : max(1, proxy.size.width - 38),
+                                   height: max(1, proxy.size.height - 38))
+                            .accessibilityLabel(input.url.lastPathComponent)
                     } else {
                         VStack(spacing: 9) {
                             Image(systemName: "photo").font(.system(size: 27))
                             Text(label(.previewMissing)).font(.system(size: 11))
                         }.foregroundStyle(.secondary)
                     }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }.frame(minHeight: 150)
+                .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: 7))
+                .clipShape(RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(FileMintStyle.line, lineWidth: 0.7)
+                    .allowsHitTesting(false))
             HStack {
-                if let input = model.selectedInput, let size = model.dimensions[input.url] {
-                    Text("\(size.width) × \(size.height)").monospacedDigit()
-                }
+                Text(model.selectedInput?.url.lastPathComponent ?? text(.selected))
+                    .font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
                 Spacer()
-                Text(model.tool == .icons ? label(.fitting) : label(.original))
-            }.font(.system(size: 10)).foregroundStyle(.secondary)
+                if model.isPreparing { ProgressView().controlSize(.mini) }
+                if let input = model.selectedInput, let size = model.dimensions[input.url] {
+                    Text("\(size.width.formatted()) × \(size.height.formatted()) px")
+                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(FileMintStyle.muted)
+                }
+            }
             Divider()
-            ScrollView(.horizontal) {
-                HStack(spacing: 7) {
+            HStack(spacing: 10) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 7) {
                     ForEach(Array(model.inputs.enumerated()), id: \.element.url) { index, input in
                         Button { model.select(index) } label: {
-                            VStack(spacing: 4) {
-                                ZStack {
-                                    if let image = model.thumbnails[input.url] {
-                                        Image(nsImage: image).resizable().scaledToFit()
-                                    } else { Image(systemName: "photo").foregroundStyle(.secondary) }
-                                }.frame(width: 47, height: 40)
-                                Text("\(index + 1)").font(.system(size: 9)).foregroundStyle(.secondary)
-                            }.padding(4).background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: 6))
+                            ZStack {
+                                if let image = model.thumbnails[input.url] {
+                                    Image(nsImage: image).resizable().scaledToFit()
+                                } else { Image(systemName: "photo").foregroundStyle(.secondary) }
+                            }.frame(width: 42, height: 32).padding(3)
+                                .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: 5))
                                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(
                                     model.selectedIndex == index ? palette.accent : Color.clear, lineWidth: 1))
                         }.buttonStyle(.plain).accessibilityLabel(input.url.lastPathComponent)
                             .accessibilityAddTraits(model.selectedIndex == index ? .isSelected : [])
                     }
-                }.padding(1)
-            }.frame(height: 65)
+                    }.padding(1)
+                }.scrollIndicators(.hidden).frame(height: 42)
+                Text("\(text(.selected)) · \(model.inputs.count.formatted())")
+                    .font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+            }
             if model.tool == .stitch {
                 HStack {
-                    Text("\(text(.selected)) · \(model.inputs.count)").font(.system(size: 10)).foregroundStyle(.secondary)
                     Spacer()
                     Button { model.move(model.selectedIndex, by: -1) } label: { Image(systemName: "arrow.left") }
                         .disabled(model.selectedIndex == 0).help(text(.moveUp)).accessibilityLabel(text(.moveUp))
@@ -208,7 +230,7 @@ struct ResourceToolsView: View {
                         .disabled(model.selectedIndex + 1 >= model.inputs.count).help(text(.moveDown)).accessibilityLabel(text(.moveDown))
                 }.disabled(model.isRunning || model.result != nil).controlSize(.small)
             }
-        }.padding(17).background(FileMintStyle.soft)
+        }.padding(.horizontal, 20).padding(.vertical, 15).background(FileMintStyle.background)
     }
 
     private func stitchPreview(size: CGSize) -> some View {
@@ -243,7 +265,7 @@ struct ResourceToolsView: View {
 
     private var inspector: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 16) {
                 if model.tool == .ocr { ocrResult }
                 else {
                     options.disabled(model.isRunning || model.result != nil)
@@ -264,7 +286,6 @@ struct ResourceToolsView: View {
                     }
                 }
                 Divider()
-                Label(label(.keepOriginal), systemImage: "checkmark.shield").font(.system(size: 11)).foregroundStyle(.secondary)
                 DisclosureGroup(label(.more), isExpanded: $details) {
                     VStack(alignment: .leading, spacing: 9) {
                         Text(text(.limits))
@@ -294,7 +315,7 @@ struct ResourceToolsView: View {
     }
 
     private func inspectorLabel(_ value: String) -> some View {
-        Text(value).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+        Text(value).font(.system(size: 12, weight: .semibold)).foregroundStyle(FileMintStyle.ink)
     }
 
     @ViewBuilder private var options: some View {
@@ -371,8 +392,7 @@ struct ResourceToolsView: View {
                     ProgressView(value: Double(model.completed), total: Double(max(1, model.inputs.count))).frame(width: 160)
                     Text(model.isCancelling ? text(.cancelling) : "\(text(.working)) \(model.completed)/\(model.inputs.count)")
                 } else {
-                    Text("\(text(.selected)) · \(model.inputs.count)")
-                    Text(label(.keepOriginal)).foregroundStyle(.tertiary)
+                    Label(label(.keepOriginal), systemImage: "checkmark.shield").foregroundStyle(FileMintStyle.muted)
                 }
             }.font(.system(size: 11)).foregroundStyle(.secondary)
             Spacer()

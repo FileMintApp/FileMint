@@ -16,44 +16,37 @@ struct AboutPane: View {
                         Text("FileMint").font(.system(size: 27, weight: .semibold))
                         Text("\(model.text(.version)) \(updater.currentVersion) (\(updater.buildNumber))")
                             .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                        Text(model.text(.productTagline)).font(.callout).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
-                if updater.update != nil { updateSection }
-                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
-                    GridRow {
-                        Text(model.text(.copyright)).foregroundStyle(.secondary)
+                updateSection
+                SettingsSection(title: model.preferences.language.resolved() == .chinese ? "制作人员" : "Credits") {
+                    PreferenceRow(title: model.text(.copyright)) {
                         Text("© \(FileMintAbout.copyright)").textSelection(.enabled)
                     }
-                    GridRow {
-                        Text(model.text(.developers)).foregroundStyle(.secondary)
+                    Divider()
+                    PreferenceRow(title: model.text(.developers)) {
                         Text(FileMintAbout.developers.joined(separator: " · ")).textSelection(.enabled)
                     }
-                    GridRow(alignment: .top) {
-                        Text(model.text(.specialThanks)).foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Link(FileMintAbout.specialThanksName, destination: FileMintAbout.specialThanksURL)
-                                .buttonStyle(.link)
-                            Text(model.text(.signingThanks)).font(.caption).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                    Divider()
+                    PreferenceRow(title: model.text(.specialThanks), detail: model.text(.signingThanks)) {
+                        Link(FileMintAbout.specialThanksName, destination: FileMintAbout.specialThanksURL)
+                            .buttonStyle(.link)
                     }
-                }.font(.system(size: 12)).mintSurface()
-                HStack(spacing: 18) {
-                    Link(model.text(.projectPage), destination: FileMintAbout.projectURL)
-                    Link(model.text(.license), destination: FileMintAbout.licenseURL)
-                    Link(model.text(.privacyPolicy), destination: FileMintAbout.privacyURL)
-                }.font(.callout).buttonStyle(.link)
-                if updater.update == nil { updateSection }
-                SettingsSection(title: model.text(.userGuide)) {
-                    Text(model.text(.onlineGuideHint))
-                        .font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    UserGuideLink(language: model.preferences.language).buttonStyle(.link)
                 }
-            }.padding(1).frame(maxWidth: 640, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                SettingsSection(title: model.preferences.language.resolved() == .chinese ? "支持" : "Support") {
+                    PreferenceRow(title: model.text(.userGuide), detail: model.text(.onlineGuideHint)) {
+                        UserGuideLink(language: model.preferences.language).buttonStyle(.link)
+                    }
+                    Divider()
+                    PreferenceRow(title: model.text(.projectPage)) {
+                        HStack(spacing: 12) {
+                            Link(model.text(.projectPage), destination: FileMintAbout.projectURL)
+                            Link(model.text(.license), destination: FileMintAbout.licenseURL)
+                            Link(model.text(.privacyPolicy), destination: FileMintAbout.privacyURL)
+                        }.buttonStyle(.link)
+                    }
+                }
+            }.padding(1).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

@@ -11,7 +11,6 @@ struct FileDrawerPathAnchor: PreferenceKey {
 
 /// A single full-width path row. Each label is a destination and has a secondary browse action.
 struct FileDrawerPathBar: View {
-    @Environment(\.fileMintPalette) private var palette
     @ObservedObject var model: FileDrawerModel
     let directory: URL
 
@@ -21,19 +20,21 @@ struct FileDrawerPathBar: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: 1) {
                         ForEach(Array(model.pathComponents.enumerated()), id: \.element.id) { index, component in
-                            if index > 1 {
-                                Text("/").foregroundStyle(.tertiary).accessibilityHidden(true)
+                            if index > 0 {
+                                Image(systemName: "chevron.right").font(.system(size: 7, weight: .medium))
+                                    .foregroundStyle(FileMintStyle.muted).accessibilityHidden(true)
                             }
                             componentButton(component, at: index)
                         }
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
+                .scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true)
                 .onAppear { reader.scrollTo(directory, anchor: .trailing) }
                 .onChange(of: directory) { reader.scrollTo($0, anchor: .trailing) }
             }
             Button(action: model.copyDirectoryPath) {
-                Image(systemName: "doc.on.doc").frame(width: 26, height: 27)
+                Image(systemName: "doc.on.doc").font(.system(size: 12)).foregroundStyle(FileMintStyle.muted)
+                    .frame(width: 22, height: 26)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(model.text("Copy full path", "拷贝完整路径"))
@@ -56,13 +57,14 @@ struct FileDrawerPathBar: View {
                 }
                 Text(verbatim: component.title).lineLimit(1)
             }
-            .padding(.horizontal, 4).frame(minHeight: 27).contentShape(Rectangle())
-            .background(component.url == directory || model.pathMenu?.component.id == component.id
-                        ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 5))
+            .padding(.horizontal, 4).frame(minHeight: 25).contentShape(Rectangle())
+            .background(model.pathMenu?.component.id == component.id ? FileMintStyle.soft : .clear,
+                        in: RoundedRectangle(cornerRadius: 5))
         }
         .id(component.id)
         .fixedSize()
-        .font(.system(size: 13))
+        .font(.system(size: 11, weight: component.url == directory ? .semibold : .regular))
+        .foregroundStyle(component.url == directory ? FileMintStyle.ink : FileMintStyle.muted)
         .buttonStyle(.plain)
         .contextMenu { Button(browse, action: browseContents) }
         .accessibilityLabel(component.url.path)

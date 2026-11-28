@@ -80,9 +80,11 @@ private struct FileMintMenu: View {
         if model.committedPreferences.fileDrawer.enabled {
             Button(model.text(.fileDrawer)) { FileDrawerController.shared.toggle() }
         }
+        Divider()
         Button(model.text(.customNewFile)) { model.newFile() }.keyboardShortcut("n")
         Button(model.text(.newFileFromClipboard)) { model.newFileFromClipboard() }
         Button(model.text(.pasteImageFile)) { model.pasteImageFile() }
+        Divider()
         Menu(FavoriteText.title.text(model.preferences.language)) {
             ForEach(favorites.quickItems) { item in
                 Button(item.name) {
@@ -100,6 +102,7 @@ private struct FileMintMenu: View {
                 FavoriteQuickPanelController.shared.show()
             }
         }
+        Divider()
         Button(model.text(.openFileMint)) {
             SettingsWindowController.shared.show()
         }.keyboardShortcut(",")

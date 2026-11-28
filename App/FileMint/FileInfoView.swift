@@ -12,7 +12,7 @@ struct FileInfoView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 16) {
                     summary
                     Divider()
                     algorithm
@@ -25,10 +25,11 @@ struct FileInfoView: View {
                                 .accessibilityIdentifier("fileInfo.expected")
                                 .disabled(model.choice == .all || model.isWorking)
                             Label(comparisonText, systemImage: comparisonSymbol)
-                                .font(.callout).fixedSize(horizontal: false, vertical: true)
+                                .font(.callout).foregroundStyle(comparisonColor)
+                                .fixedSize(horizontal: false, vertical: true)
                         }.padding(.top, 10)
                     }.disabled(model.metadata?.canCalculate != true)
-                }.padding(26).frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(.horizontal, 25).padding(.vertical, 18).frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
             VStack(alignment: .leading, spacing: 10) {
@@ -36,7 +37,7 @@ struct FileInfoView: View {
                     Text(text(feedback)).font(.callout).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("fileInfo.status")
                 }
-                HStack {
+                HStack(spacing: 8) {
                     Spacer()
                     Button(text(.close)) { model.requestClose() }
                         .accessibilityIdentifier("fileInfo.close")
@@ -45,35 +46,40 @@ struct FileInfoView: View {
                             .accessibilityIdentifier("fileInfo.cancel")
                     } else {
                         Button(text(model.result == nil ? .calculate : .recalculate)) { model.calculate() }
-                            .buttonStyle(.borderedProminent).disabled(!model.canCalculate)
+                            .buttonStyle(MintButtonStyle(primary: true)).disabled(!model.canCalculate)
                             .accessibilityIdentifier("fileInfo.calculate")
                     }
                 }
-            }.padding(.horizontal, 26).padding(.vertical, 16)
-        }.background(FileMintStyle.background)
+            }.padding(.horizontal, 22).padding(.vertical, 12).background(FileMintStyle.background)
+        }.buttonStyle(MintButtonStyle()).foregroundStyle(FileMintStyle.ink).background(FileMintStyle.surface)
     }
 
     private var summary: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Image(systemName: model.metadata?.kind == .directory ? "folder" : "doc.text")
-                    .font(.system(size: 30)).foregroundStyle(palette.accent).accessibilityHidden(true)
-                Text(model.selection?.source.lastPathComponent ?? text(.title))
-                    .font(.title3.weight(.semibold)).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("fileInfo.name")
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 15) {
+                let symbol = model.metadata?.kind == .directory ? FileMintStyle.folderGlyph
+                    : FileMintStyle.documentGlyph(model.selection?.source.pathExtension ?? "")
+                Image(nsImage: symbol).resizable().scaledToFit().frame(width: 43, height: 47).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.selection?.source.lastPathComponent ?? text(.title))
+                        .font(.system(size: 23, weight: .semibold)).tracking(-0.45).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("fileInfo.name")
+                        .accessibilityAddTraits(.isHeader)
+                    Text(typeDescription).font(.system(size: 12)).foregroundStyle(FileMintStyle.muted)
+                }
             }
-            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 8) {
-                row(.type, typeDescription)
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
                 row(.size, model.metadata?.logicalSize.map {
                     "\(ByteCountFormatter.string(fromByteCount: $0, countStyle: .file)) (\($0) B)"
                 } ?? text(.unavailable))
                 row(.created, model.metadata?.createdAt.map(date) ?? text(.unavailable))
                 row(.modified, model.metadata?.modifiedAt.map(date) ?? text(.unavailable))
-            }.font(.callout)
+            }.font(.system(size: 12))
             DisclosureGroup(text(.location), isExpanded: $pathExpanded) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(model.selection?.source.path ?? text(.unavailable))
-                        .font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        .font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("fileInfo.path")
                     Button(text(.copyPath)) {
                         if let value = model.selection?.source.path { model.copy(value) }
@@ -85,24 +91,29 @@ struct FileInfoView: View {
 
     private func row(_ label: FileInfoText, _ value: String) -> some View {
         GridRow(alignment: .top) {
-            Text(text(label)).foregroundStyle(.secondary)
+            Text(text(label)).foregroundStyle(FileMintStyle.muted)
             Text(value).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private var algorithm: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(text(.algorithm)).font(.headline)
-            Picker(text(.algorithm), selection: Binding(get: { model.choice }, set: { model.select($0) })) {
-                ForEach(FileDigestChoice.allCases, id: \.self) { value in
-                    Text(text(value.title)).tag(value)
+            HStack {
+                Text(model.language.resolved() == .chinese ? "文件校验" : "Checksum")
+                    .font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Picker(text(.algorithm), selection: Binding(get: { model.choice }, set: { model.select($0) })) {
+                    ForEach(FileDigestChoice.allCases, id: \.self) { value in
+                        Text(text(value.title)).tag(value)
+                    }
                 }
-            }.pickerStyle(.menu).labelsHidden().fixedSize()
+                .settingsMenu(width: nil)
                 .disabled(model.isWorking || model.metadata?.canCalculate != true)
                 .accessibilityIdentifier("fileInfo.algorithm")
+            }
             Label(text(model.choice.hint), systemImage: "info.circle")
-                .font(.callout).foregroundStyle(model.choice.includesLegacy
-                    ? Color(nsColor: FileMintStyle.adaptive(0x805A16, 0xE2BB73)) : .secondary)
+                .font(.system(size: 12)).foregroundStyle(model.choice.includesLegacy
+                    ? Color(nsColor: FileMintStyle.adaptive(0x805A16, 0xE2BB73)) : FileMintStyle.muted)
                 .fixedSize(horizontal: false, vertical: true)
             if let reason = unsupportedReason {
                 Text(text(reason)).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -124,7 +135,7 @@ struct FileInfoView: View {
                 ForEach(result.values, id: \.algorithm) { value in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text(value.algorithm.rawValue).font(.headline)
+                            Text(value.algorithm.rawValue).font(.system(size: 13, weight: .semibold))
                             Spacer()
                             Button(text(.copy)) { model.copyResult(value.algorithm) }
                                 .accessibilityLabel("\(text(.copy)) \(value.algorithm.rawValue)")
@@ -132,12 +143,16 @@ struct FileInfoView: View {
                         Text(value.hexadecimal).font(.system(.body, design: .monospaced))
                             .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(value.hexadecimal)
-                    }
+                    }.mintSurface(padding: 11)
                 }
                 if model.choice == .all { Button(text(.copyAll)) { model.copyResult() } }
                 Text(text(.readScope)).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            } else { Text(text(.notCalculated)).foregroundStyle(.secondary) }
+            } else {
+                Text(text(.notCalculated)).font(.system(size: 12)).foregroundStyle(FileMintStyle.muted)
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 7))
+            }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -164,5 +179,12 @@ struct FileInfoView: View {
     }
     private var comparisonSymbol: String {
         switch model.comparison { case .match: "checkmark.circle"; case .mismatch: "xmark.circle"; default: "info.circle" }
+    }
+    private var comparisonColor: Color {
+        switch model.comparison {
+        case .match: palette.strong
+        case .mismatch, .invalid: Color(nsColor: FileMintStyle.adaptive(0xA44937, 0xF3AE99))
+        default: FileMintStyle.muted
+        }
     }
 }

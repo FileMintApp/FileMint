@@ -11,6 +11,9 @@ Load for: saved file/folder shortcuts, quick lookup, Finder add and locate menus
 - The app can add multiple files/folders via NSOpenPanel or a user drop on the management page, including locations outside Finder menu scope. The user-selected items must be local, available files or directories, not symlinks; resolve packages as files. No folder crawl or content read is needed.
 - The file drawer's sidebar reuses this catalog for custom folders. Its Add Folder command uses a directory picker. Saved folders appear in both the sidebar and the existing management page; favorite files retain their existing places in the catalog.
 - Locating a saved folder opens that folder in Finder. Locating a file or package opens its parent and selects it. Direct file opening is an explicitly labeled secondary action. A saved path is never executed simply by activating a favorite.
+- The favorite search panel keeps Locate in Finder in its action footer and
+  shows the secondary Open File action for a selected file. Return still locates
+  the selected item.
 - Unified Quick Search reuses this catalog and activation policy. Its global key
   is configured independently in General; the existing favorite-only menu and
   Command-K entry remain available. Search never resolves bookmarks per keystroke.

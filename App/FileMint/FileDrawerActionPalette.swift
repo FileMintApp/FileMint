@@ -3,7 +3,6 @@ import SwiftUI
 
 @MainActor
 struct FileDrawerActionPalette: View {
-    @Environment(\.fileMintPalette) private var palette
     @ObservedObject var model: FileDrawerModel
     let session: FileDrawerActionSession
     let chinese: Bool
@@ -31,9 +30,12 @@ struct FileDrawerActionPalette: View {
                         .buttonStyle(.borderless).accessibilityLabel(model.text("Back to Actions", "返回操作"))
                         .accessibilityIdentifier("drawer.openWithBack")
                     Text(model.text("Open With", "打开方式")).font(.headline)
+                } else if let item = session.items.first, session.items.count == 1 {
+                    Image(nsImage: item.isDirectory ? FileMintStyle.folderGlyph : FileMintStyle.documentGlyph(item.url.pathExtension))
+                        .resizable().scaledToFit().frame(width: 24, height: 25).accessibilityHidden(true)
                 }
                 Text(verbatim: title).lineLimit(1).truncationMode(.middle)
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(FileMintStyle.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
                 Button(action: model.closeActionPalette) { Image(systemName: "xmark.circle") }
@@ -48,7 +50,7 @@ struct FileDrawerActionPalette: View {
             }
         }
         .padding(9)
-        .font(.system(size: 14))
+        .font(.system(size: 13))
         .background {
             RoundedRectangle(cornerRadius: 11).fill(FileMintStyle.surface)
                 .shadow(color: .black.opacity(0.20), radius: 9, y: 3)
@@ -64,6 +66,14 @@ struct FileDrawerActionPalette: View {
         let rows = matches
         let selected = highlighted ?? rows.first
         Group {
+            QuickSearchInputField(text: Binding(get: { query }, set: { query = $0; highlighted = nil }),
+                placeholder: model.text("Search actions", "搜索操作"), move: move, submit: submit,
+                cancel: model.closeActionPalette, onCreate: { field in
+                    field.setAccessibilityIdentifier("drawer.actionSearch")
+                    field.setAccessibilityLabel(model.text("Search actions", "搜索操作"))
+                }, onAttach: { focus($0, page: nil) })
+                .frame(height: 28)
+                .accessibilityIdentifier("drawer.actionSearch")
             if rows.isEmpty {
                 Text(model.text("No matching actions", "没有匹配的操作"))
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 48)
@@ -89,10 +99,8 @@ struct FileDrawerActionPalette: View {
                                     }
                                     .padding(.horizontal, 7).frame(minHeight: 31)
                                     .contentShape(Rectangle())
-                                    .background(selected == action ? palette.selection : .clear,
-                                                in: RoundedRectangle(cornerRadius: 5))
                                 }
-                                .buttonStyle(.plain).id(action)
+                                .buttonStyle(MintSelectionRowStyle(selected: selected == action)).id(action)
                                 .accessibilityAddTraits(selected == action ? .isSelected : [])
                                 .accessibilityIdentifier("drawer.action." + action.identifier)
                             }
@@ -102,15 +110,6 @@ struct FileDrawerActionPalette: View {
                 }
                 .frame(height: min(CGFloat(rows.count) * 33 - 2, 260, max(32, availableHeight - 94)))
             }
-            Divider()
-            QuickSearchInputField(text: Binding(get: { query }, set: { query = $0; highlighted = nil }),
-                placeholder: model.text("Search actions", "搜索操作"), move: move, submit: submit,
-                cancel: model.closeActionPalette, onCreate: { field in
-                    field.setAccessibilityIdentifier("drawer.actionSearch")
-                    field.setAccessibilityLabel(model.text("Search actions", "搜索操作"))
-                }, onAttach: { focus($0, page: nil) })
-                .frame(height: 28)
-                .accessibilityIdentifier("drawer.actionSearch")
         }
     }
 

@@ -20,7 +20,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   destination snapshots, template content, order or enabled state.
 - Finder → New File → New File… opens one compact persistent native panel.
   Name, editable extension selector, destination, optional plain-text content,
-  Cancel and Create are the whole flow. The main app owns this single panel;
+  Cancel and Create are the whole flow. The panel is 580 points wide on a
+  standard desktop. Initial focus selects the filename stem when the name has
+  the draft's current suffix. The main app owns this single panel;
   Finder forwards only the target directory for drafts, so requests from either entry point
   focus the same draft. A draft route never writes a file without Create.
   Quick actions instead enqueue an expiring, single-use local request and pass

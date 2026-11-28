@@ -409,7 +409,7 @@ private struct QuickSearchView: View {
                             ForEach(QuickSearchGroup.allCases, id: \.self) { group in
                                 let rows = results.filter { $0.group == group }
                                 if !rows.isEmpty {
-                                    sectionHeader(group, count: rows.count).id(group.rawValue)
+                                    sectionHeader(group).id(group.rawValue)
                                     ForEach(rows) { result in row(result).id(result.id) }
                                 }
                             }
@@ -432,17 +432,16 @@ private struct QuickSearchView: View {
                 scrollToSelection(proxy)
             }
         }
-        .background(FileMintStyle.background).ignoresSafeArea()
+        .foregroundStyle(FileMintStyle.ink).background(FileMintStyle.surface).ignoresSafeArea()
         .onReceive(settings.$committedPreferences) { snapshot in rebuild(preferences: snapshot) }
         .onReceive(favorites.$catalog) { snapshot in rebuild(catalog: snapshot) }
     }
 
     private func searchHeader(move: @escaping (Int) -> Void) -> some View {
-        HStack(spacing: 15) {
+        HStack(spacing: 12) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 22, weight: .medium)).foregroundStyle(palette.accent)
-                .frame(width: 44, height: 44)
-                .background(palette.selection, in: RoundedRectangle(cornerRadius: 13))
+                .font(.system(size: 24, weight: .medium)).foregroundStyle(palette.accent)
+                .frame(width: 28, height: 37)
                 .accessibilityHidden(true)
             QuickSearchInputField(text: Binding(get: { query }, set: { value in
                 query = value
@@ -461,7 +460,7 @@ private struct QuickSearchView: View {
                 .accessibilityLabel(QuickSearchText.close.text(language))
                 .accessibilityIdentifier("quickSearch.close")
         }
-        .padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 18)
+        .padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 15)
     }
 
     private var scopeBar: some View {
@@ -481,7 +480,7 @@ private struct QuickSearchView: View {
                 Text(title).font(.system(size: 12, weight: scope == group ? .semibold : .regular))
                 Text("⌘" + String(index)).font(.system(size: 9, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary).accessibilityHidden(true)
-            }.fixedSize().padding(.horizontal, 8).padding(.vertical, 7)
+            }.fixedSize().padding(.horizontal, 8).padding(.vertical, 5)
         }
         .buttonStyle(QuickSearchScopeStyle(selected: scope == group))
         .keyboardShortcut(KeyEquivalent(Character(String(index))), modifiers: .command)
@@ -491,14 +490,11 @@ private struct QuickSearchView: View {
         .help(title + " · ⌘" + String(index))
     }
 
-    private func sectionHeader(_ group: QuickSearchGroup, count: Int) -> some View {
-        HStack(spacing: 7) {
-            Text(scope == nil && isEmptyQuery && group == .actions
-                 ? QuickSearchText.suggestions.text(language) : scopeTitle(group))
-            Text(String(count)).monospacedDigit().foregroundStyle(.tertiary)
-            Spacer()
-        }.font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-            .padding(.horizontal, 12).padding(.top, 15).padding(.bottom, 5)
+    private func sectionHeader(_ group: QuickSearchGroup) -> some View {
+        Text(scope == nil && isEmptyQuery && group == .actions
+             ? QuickSearchText.suggestions.text(language) : scopeTitle(group))
+            .font(.system(size: 11, weight: .semibold)).foregroundStyle(FileMintStyle.muted)
+            .padding(.horizontal, 9).padding(.top, 13).padding(.bottom, 3)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -508,23 +504,15 @@ private struct QuickSearchView: View {
         return Button {
             selection.select(result.id); remember(); executeSelected()
         } label: {
-            HStack(spacing: 13) {
-                Image(systemName: result.symbol).font(.system(size: 17, weight: .regular))
-                    .foregroundStyle(iconColor(result.group)).frame(width: 36, height: 36)
-                    .background(iconColor(result.group).opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(result.title).font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
-                    Text(detail(result)).font(.system(size: 11)).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                resultIcon(result)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(result.title).font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(FileMintStyle.ink).lineLimit(1).truncationMode(.middle)
+                    Text(detail(result)).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
                         .lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 8)
-                if result.group == .templates {
-                    Text(result.detail).font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.secondary).padding(.horizontal, 6).padding(.vertical, 4)
-                        .background(FileMintStyle.background.opacity(0.8), in: RoundedRectangle(cornerRadius: 4))
-                }
                 if unavailable {
                     Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
                         .accessibilityLabel(FavoriteText.unavailable.text(language))
@@ -532,10 +520,10 @@ private struct QuickSearchView: View {
                 Image(systemName: "return").font(.system(size: 12, weight: .medium))
                     .foregroundStyle(palette.accent).opacity(selected ? 1 : 0)
                     .frame(width: 18).accessibilityHidden(true)
-            }.padding(.horizontal, 12).padding(.vertical, 10)
+            }.padding(.horizontal, 9).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(QuickSearchRowStyle(selected: selected)).disabled(executing)
+        .buttonStyle(MintSelectionRowStyle(selected: selected)).disabled(executing)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .help(result.title + " — " + detail(result))
         .contextMenu {
@@ -593,16 +581,11 @@ private struct QuickSearchView: View {
         VStack(spacing: 0) {
             Rectangle().fill(FileMintStyle.line).frame(height: 1)
             HStack(spacing: 12) {
-                HStack(spacing: 6) {
-                    Circle().fill(palette.accent).frame(width: 5, height: 5)
-                    Text("FileMint").font(.system(size: 11, weight: .semibold))
-                }.foregroundStyle(.secondary).accessibilityHidden(true)
-                Spacer(minLength: 4)
                 ViewThatFits(in: .horizontal) {
                     navigationHints(showLabels: true)
                     navigationHints(showLabels: false)
                 }
-                Rectangle().fill(FileMintStyle.line).frame(width: 1, height: 18)
+                Spacer(minLength: 4)
                 Button(action: executeSelected) {
                     HStack(spacing: 8) {
                         if executing { ProgressView().controlSize(.mini) }
@@ -613,9 +596,9 @@ private struct QuickSearchView: View {
                         .fixedSize(horizontal: true, vertical: false)
                 }.buttonStyle(.plain).disabled(executing || selectedResult == nil).layoutPriority(1)
                     .accessibilityIdentifier("quickSearch.primaryAction")
-            }.font(.system(size: 10)).foregroundStyle(.secondary)
+            }.font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
                 .padding(.horizontal, 20).frame(height: 48)
-                .background(FileMintStyle.soft.opacity(0.6))
+                .background(FileMintStyle.background)
         }
     }
 
@@ -655,12 +638,16 @@ private struct QuickSearchView: View {
         return group == .favorites ? QuickSearchText.favorites.text(language) : group.title(language)
     }
 
-    private func iconColor(_ group: QuickSearchGroup) -> Color {
-        switch group {
-        case .actions: palette.accent
-        case .templates: Color(nsColor: .systemBlue)
-        case .favorites: Color(nsColor: .systemOrange)
-        case .settings: Color.secondary
+    @ViewBuilder private func resultIcon(_ result: QuickSearchResult) -> some View {
+        if result.group == .templates {
+            Image(nsImage: FileMintStyle.documentGlyph(String(result.detail.dropFirst())))
+                .resizable().scaledToFit().frame(width: 32, height: 32).accessibilityHidden(true)
+        } else {
+            Image(systemName: result.symbol).font(.system(size: 17, weight: .regular))
+                .foregroundStyle(palette.strong).frame(width: 32, height: 32)
+                .background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
+                .accessibilityHidden(true)
         }
     }
 
@@ -669,7 +656,8 @@ private struct QuickSearchView: View {
         case .command(.newFile): return CreationMenuAction.newFile.detail(language)
         case .command(.clipboardText): return CreationMenuAction.clipboardText.detail(language)
         case .command(.clipboardImage): return CreationMenuAction.clipboardImage.detail(language)
-        case .template: return QuickSearchText.templateDetail.text(language)
+        case .template: return result.detail + " · " + QuickSearchText.templateDetail.text(language)
+        case .favorite: return (result.detail as NSString).abbreviatingWithTildeInPath
         default: return result.detail
         }
     }
@@ -726,24 +714,6 @@ private struct QuickSearchView: View {
                 if controller.isCurrent(context) { message = QuickSearchText.unavailable.text(language) }
             }
         }
-    }
-}
-
-private struct QuickSearchRowStyle: ButtonStyle {
-    @Environment(\.fileMintPalette) private var palette
-    let selected: Bool
-    @Environment(\.isFocused) private var focused
-    @State private var hovered = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(selected ? palette.selection : hovered ? FileMintStyle.soft : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(
-                focused ? palette.accent : selected ? palette.accent.opacity(0.22) : Color.clear,
-                lineWidth: focused ? 1.5 : 0.7))
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .onHover { hovered = $0 }
     }
 }
 

@@ -80,19 +80,31 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 
 ## Authorization for file operations
 
-- File Access settings let the user save read/write access to the real home
-  directory or another explicitly selected directory. Use the native picker and
+- File Access settings let the user save read/write access to an explicitly
+  selected directory, including the real home directory. Use the native picker and
   explain descendant coverage before consent. List saved directory write grants
-  and legacy Finder folder bookmarks with their sources. Removing one record
+  and legacy Finder folder bookmarks with their sources. Confirm the exact grant
+  in the removal prompt. Removing one record
   removes its saved authority without deleting files or changing Finder menus.
   Another explicit covering grant, native session access or system access can
   still apply. Report save/remove failures and preserve the prior record.
 - Present saved folder access and on-demand native authorization in file access
   setup and troubleshooting. File Access rows describe saved directory grants;
-  Finder & Folders rows describe menu locations. Actual access depends on the
-  target, the operation and macOS permissions.
-- The drawer root authorization shortcut uses this same directory grant store.
-  See [Places and folder authorization](file-drawer.md#places-and-folder-authorization).
+  Finder & Folders lists menu locations separately from its root authorization
+  entry. Actual access depends on the target, the operation and macOS permissions.
+- File Access, Finder & Folders and File Drawer settings share the
+  **Disk Root Access / 磁盘根目录授权** status and action. The target is always the
+  filesystem root (`/`). Offer the explicit native picker only when no usable
+  saved write grant covers that root.
+  Show **Disk Root Authorized / 根目录已授权** when the grant can be restored, and
+  refresh when the page appears or a grant changes. Verify the real saved scope;
+  a stored path, a monitored Finder folder or a home-folder grant alone does
+  not establish root access. Legacy saved bookmarks remain usable.
+- Start the picker at `/` and accept only the root. Explain descendant coverage
+  and macOS restrictions before consent. Keep wrong-selection guidance inside
+  the picker and report save failures at the authorization entry. The root
+  action works independently of the drawer and does not change macOS privacy
+  settings, Finder menu locations or the drawer's default location.
 - For each captured item or destination, restore applicable saved grants for the
   exact target and its authorized ancestors. Resolve the operation target against
   the current Finder roots and separately verify coverage by the authorized

@@ -18,41 +18,29 @@ struct BatchRenameView: View {
             Divider().overlay(FileMintStyle.line)
             HSplitView {
                 if model.isEditing {
-                    inspector.frame(minWidth: 292, idealWidth: 316, maxWidth: 370)
+                    inspector.frame(minWidth: 246, idealWidth: 252, maxWidth: 345)
                 }
                 preview.frame(minWidth: 480)
             }
             Divider().overlay(FileMintStyle.line)
             footer
         }
-        .background(FileMintStyle.background)
+        .foregroundStyle(FileMintStyle.ink).background(FileMintStyle.background)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onExitCommand { model.requestClose() }
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
-            Image(systemName: model.isUndo ? "arrow.uturn.backward" : "pencil.line")
-                .font(.system(size: 21, weight: .medium))
-                .foregroundStyle(palette.accent)
-                .frame(width: 44, height: 44)
-                .background(palette.selection, in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(model.text(model.isUndo ? .undoLast : .title))
-                    .font(.system(size: 21, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Text(model.text(.workspaceHint)).font(.system(size: 12)).foregroundStyle(.secondary)
-            }
+        HStack(spacing: 12) {
+            MintPanelHeading(title: model.text(model.isUndo ? .undoLast : .title),
+                subtitle: model.text(.workspaceHint), symbol: model.isUndo ? "arrow.uturn.backward" : "pencil.line")
             Spacer(minLength: 16)
             if !model.rows.isEmpty {
                 Text(String(format: model.text(.selectedCount), model.rows.count))
-                    .font(.system(size: 12, weight: .medium)).monospacedDigit()
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(FileMintStyle.soft, in: Capsule())
+                    .font(.system(size: 12)).monospacedDigit().foregroundStyle(FileMintStyle.muted)
             }
         }
-        .padding(.horizontal, 24).padding(.top, 15).padding(.bottom, 20)
+        .padding(.horizontal, 24).padding(.vertical, 19)
     }
 
     private var inspector: some View {
@@ -69,11 +57,11 @@ struct BatchRenameView: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(20)
+            .padding(16)
             Divider().overlay(FileMintStyle.line)
             if model.mode == .rules { ruleInspector } else { listInspector }
         }
-        .background(FileMintStyle.soft)
+        .background(FileMintStyle.sidebar)
     }
 
     private var ruleInspector: some View {
@@ -175,13 +163,12 @@ struct BatchRenameView: View {
     }
 
     private func ruleCard(_ rule: BatchRenameRuleDraft, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 9) {
                 Text(String(format: "%02d", index + 1))
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(palette.accent)
-                    .frame(width: 25, height: 25)
-                    .background(palette.selection, in: RoundedRectangle(cornerRadius: 6))
+                    .foregroundStyle(palette.strong)
+                    .frame(width: 22, height: 24)
                 Text(model.text(rule.kind.label)).font(.system(size: 13, weight: .semibold))
                 Spacer(minLength: 0)
                 Menu {
@@ -212,9 +199,10 @@ struct BatchRenameView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(15)
-        .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
+        .padding(12)
+        .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(FileMintStyle.line, lineWidth: 0.7)
+            .allowsHitTesting(false))
     }
 
     private func numbering(_ rule: BatchRenameRuleDraft) -> some View {
@@ -328,21 +316,21 @@ struct BatchRenameView: View {
         Table(model.rows, selection: $model.selectedRowID) {
             TableColumn(model.text(.original)) { row in
                 nameCell(row.original, prefix: model.text(.original))
-                    .foregroundStyle(.secondary).padding(.vertical, 8)
+                    .foregroundStyle(FileMintStyle.muted).padding(.vertical, 7)
             }.width(min: 145, ideal: 235)
             TableColumn(model.text(.proposed)) { row in
                 HStack(spacing: 9) {
                     Image(systemName: "arrow.right").font(.system(size: 9, weight: .medium))
                         .foregroundStyle(.tertiary).accessibilityHidden(true)
                     nameCell(row.target, prefix: model.text(.proposed))
-                        .fontWeight(row.changesName && !model.isChecking ? .medium : .regular)
-                }.padding(.vertical, 8)
+                        .fontWeight(row.changesName && !model.isChecking ? .semibold : .regular)
+                }.padding(.vertical, 7)
             }.width(min: 155, ideal: 250)
             TableColumn(model.text(.state)) { row in
                 Label(model.isChecking ? model.text(.checking) : row.state,
-                      systemImage: model.isChecking ? "clock" : row.isError ? "exclamationmark.triangle" : row.changesName ? "checkmark.circle" : "minus.circle")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(model.isChecking ? Color.secondary : row.isError ? Color.red : row.changesName ? palette.accent : Color.secondary)
+                      systemImage: model.isChecking ? "clock" : row.isError ? "exclamationmark.triangle" : row.changesName ? "arrow.up.right" : "minus")
+                    .font(.system(size: 11, weight: row.isError ? .semibold : .regular))
+                    .foregroundStyle(row.isError && !model.isChecking ? Color.red : FileMintStyle.muted)
                     .help(row.issue ?? row.state)
                     .accessibilityLabel([model.isChecking ? model.text(.checking) : row.state, row.issue].compactMap { $0 }.joined(separator: ". "))
             }.width(min: 100, ideal: 125)
@@ -371,15 +359,15 @@ struct BatchRenameView: View {
     }
 
     private var previewNotice: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 8) {
             if model.isChecking || model.isRunning { ProgressView().controlSize(.small).padding(.top, 3) }
             else {
-                Image(systemName: statusSymbol).font(.system(size: 23, weight: .medium))
+                Image(systemName: statusSymbol).font(.system(size: 13, weight: .medium))
                     .foregroundStyle(statusColor).padding(.top, 1).accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 12) {
-                    Text(model.statusTitle).font(.system(size: 14, weight: .semibold))
+                    Text(model.statusTitle).font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("batchRenameStatus")
                     Spacer(minLength: 0)
@@ -393,20 +381,23 @@ struct BatchRenameView: View {
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("batchRenameCounts")
                 }
-                Text(noticeMessage).font(.system(size: 12)).textSelection(.enabled)
+                Text(noticeMessage).font(.system(size: 11)).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("batchRenameMessage")
                 if model.isEditing {
                     Label(model.text(.protectedNames), systemImage: "lock.fill")
-                        .font(.system(size: 11, weight: .medium)).foregroundStyle(statusColor)
+                        .font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(16)
-        .background(statusColor.opacity(needsAttention ? 0.12 : 0.08), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(statusColor.opacity(0.3), lineWidth: 1))
+        .padding(.vertical, 9).padding(.horizontal, 12)
+        .background(needsAttention ? statusColor.opacity(0.12) : palette.selection.opacity(0.6),
+            in: RoundedRectangle(cornerRadius: 6))
+        .overlay(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 1).fill(statusColor).frame(width: 2).allowsHitTesting(false)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("batchRenameStatusNotice")
     }
@@ -435,7 +426,7 @@ struct BatchRenameView: View {
                 }
                 .font(.system(size: 12)).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 14)
-            }.frame(height: 120)
+            }.frame(height: 94)
         }
         .background(FileMintStyle.background)
         .accessibilityIdentifier("batchRenameDetails")
@@ -469,7 +460,7 @@ struct BatchRenameView: View {
             if model.canUndo || model.canRestore || model.requiresFinalization || model.canExport {
                 recoveryActions
             }
-            HStack(spacing: 18) {
+            HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 if model.isRunning {
                     Button(model.text(.stop)) { model.requestStop() }
@@ -493,7 +484,7 @@ struct BatchRenameView: View {
                 }
             }
         }
-        .padding(.horizontal, 22).padding(.vertical, 16)
+        .padding(.horizontal, 22).padding(.vertical, 12)
     }
 
     private var recoveryActions: some View {

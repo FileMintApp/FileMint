@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>FileMint · 交互设计稿</title>
+  <link rel="icon" href="images/icon.png">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="panels.css">
+  <link rel="stylesheet" href="tools.css">
+  <script defer src="symbols.js"></script>
+  <script defer src="studio.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="panels.js"></script>
+  <script defer src="tools.js"></script>
+</head>
+<body>
+  <header class="studio-bar">
+    <div class="studio-brand"><img src="images/icon.png" width="32" height="32" alt=""><strong>FileMint</strong><span>界面设计稿</span></div>
+    <nav class="studio-modes" aria-label="审阅模式">
+      <button data-mode="prototype" aria-current="page">交互原型</button><button data-mode="before">原有界面</button><button data-mode="guide">设计规范</button>
+    </nav>
+    <div class="studio-themes" role="group" aria-label="预览外观"></div>
+  </header>
+  <main id="desktop" class="studio-stage" aria-label="交互原型预览"><div id="scene"></div></main>
+  <footer class="studio-footer">
+    <nav id="scenes" aria-label="选择界面"></nav>
+    <span class="studio-sample">本地示例</span>
+  </footer>
+  <dialog id="sheet" aria-labelledby="sheet-title"><header class="sheet-head"><h2 id="sheet-title"></h2><button class="studio-close" aria-label="关闭对话框"></button></header><div id="sheet-body"></div></dialog>
+  <div id="feedback" role="status" aria-live="polite"></div>
+</body>
+</html>

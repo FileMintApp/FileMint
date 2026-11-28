@@ -19,7 +19,8 @@ struct FileDrawerPlacesSidebar: View {
         let activeFavorite = savedFolders.first { $0.url.path == currentRoot?.path }?.id
         VStack(alignment: .leading, spacing: 6) {
             Button(action: model.showPlacesMenu) {
-                Text(chinese ? "位置" : "Locations").font(.headline)
+                Text(chinese ? "常用位置" : "Locations").font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(FileMintStyle.muted).padding(.horizontal, 7)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(FileDrawerCommand.goToPlaceMenu.title(chinese))
@@ -44,8 +45,8 @@ struct FileDrawerPlacesSidebar: View {
             let add = model.text("Add Folder…", "添加文件夹…")
             Button(action: model.chooseSidebarFolder) {
                 HStack(spacing: 6) {
-                    Image(systemName: "folder.badge.plus").frame(width: 23)
-                    Text(add).lineLimit(1)
+                    Image(systemName: "folder.badge.plus").frame(width: 16)
+                    Text(add).font(.system(size: 12)).lineLimit(1)
                 }.frame(minHeight: 29)
             }.buttonStyle(.borderless).accessibilityLabel(add).help(add)
                 .accessibilityIdentifier("drawer.places.add")
@@ -53,19 +54,20 @@ struct FileDrawerPlacesSidebar: View {
     }
 
     private func sidebarRows(activeFavorite: UUID?) -> some View {
-        LazyVStack(alignment: .leading, spacing: 3) {
-            ForEach(FileDrawerPlace.allCases, id: \.self) { place in
+        LazyVStack(alignment: .leading, spacing: 1) {
+            ForEach(Array(FileDrawerPlace.allCases.enumerated()), id: \.element) { index, place in
                 let title = place.title(chinese)
                 row(title, symbol: place.symbol, selected: activeFavorite == nil && activePlace == place,
                     help: FileDrawerCommand.place(place).hint(for: title, shown: showsHints),
-                    id: "drawer.place." + place.rawValue) {
+                    id: "drawer.place." + place.rawValue,
+                    shortcut: showsHints && index < 9 ? "⌘\(index + 1)" : nil) {
                     model.openPlace(place)
                 }
             }
             if !savedFolders.isEmpty {
                 Divider().padding(.vertical, 4)
-                Text(chinese ? "我的文件夹" : "Saved Folders")
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                Text(chinese ? "已存文件夹" : "Saved Folders").padding(.horizontal, 7)
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(FileMintStyle.muted)
                 ForEach(savedFolders) { folder in
                     row(folder.name, symbol: "folder", selected: activeFavorite == folder.id,
                         help: folder.url.path, id: "drawer.place.favorite." + folder.id.uuidString) {
@@ -76,20 +78,25 @@ struct FileDrawerPlacesSidebar: View {
         }.padding(.trailing, 3)
     }
 
-    private func row(_ title: String, symbol: String, selected: Bool, help: String, id: String,
+    private func row(_ title: String, symbol: String, selected: Bool, help: String, id: String, shortcut: String? = nil,
                      activate: @escaping () -> Void) -> some View {
         Button {
             activate()
             didChoose()
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 16)).frame(width: 23)
-                    .foregroundStyle(palette.accent)
-                Text(verbatim: title).font(.system(size: 14)).lineLimit(1).truncationMode(.middle)
+                Image(systemName: symbol).font(.system(size: 13)).frame(width: 16)
+                    .foregroundStyle(selected ? palette.strong : FileMintStyle.muted)
+                Text(verbatim: title).font(.system(size: 12, weight: selected ? .medium : .regular))
+                    .lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
+                if let shortcut {
+                    Text(shortcut).font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(FileMintStyle.muted).accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity, minHeight: 31, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
             .contentShape(Rectangle())
             .background(selected ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 6))
         }

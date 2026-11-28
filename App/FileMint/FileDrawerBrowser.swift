@@ -1,7 +1,6 @@
 import AppKit
 import FileMintCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 @MainActor
 final class FileDrawerBrowserFocus {
@@ -41,8 +40,12 @@ struct FileDrawerSearchField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField(string: model.query)
-        field.bezelStyle = .roundedBezel
-        field.font = .systemFont(ofSize: 14)
+        field.isBezeled = false
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .exterior
+        field.font = .systemFont(ofSize: 12)
+        field.textColor = FileMintStyle.inkNS
         field.usesSingleLineMode = true
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.setAccessibilityIdentifier("drawer.filter")
@@ -266,7 +269,7 @@ struct FileDrawerBrowser: NSViewRepresentable {
         func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout,
                             sizeForItemAt indexPath: IndexPath) -> NSSize {
             let width = max(1, collectionView.bounds.width)
-            if mode != .icons { return NSSize(width: floor(width), height: mode == .compact ? 29 : 42) }
+            if mode != .icons { return NSSize(width: floor(width), height: mode == .compact ? 28 : 39) }
             let columns = max(1, Int(width / 120))
             return NSSize(width: floor((width - CGFloat(columns - 1) * 4) / CGFloat(columns)), height: 100)
         }
@@ -451,16 +454,35 @@ private final class DrawerCollection: NSCollectionView {
 }
 
 private final class DrawerCellBackground: NSView {
+    var accentColor = FileMintPalette.mint.accentNS {
+        didSet { if oldValue != accentColor { needsDisplay = true } }
+    }
     var selectionColor = FileMintPalette.mint.selectionNS {
         didSet { if oldValue != selectionColor { needsDisplay = true } }
     }
     var highlighted = false {
         didSet { if oldValue != highlighted { needsDisplay = true } }
     }
+    private var tracking: NSTrackingArea?
+    private var hovering = false { didSet { if oldValue != hovering { needsDisplay = true } } }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .inVisibleRect, .activeInKeyWindow], owner: self)
+        addTrackingArea(area)
+        tracking = area
+        hovering = window.map { visibleRect.contains(convert($0.mouseLocationOutsideOfEventStream, from: nil)) } ?? false
+    }
+
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = (highlighted ? selectionColor : .clear).cgColor
+            layer?.backgroundColor = (highlighted ? selectionColor : hovering ? FileMintStyle.hoverNS : .clear).cgColor
+            layer?.borderWidth = highlighted ? 0.7 : 0
+            layer?.borderColor = accentColor.withAlphaComponent(0.30).cgColor
         }
     }
     override func viewDidChangeEffectiveAppearance() {
@@ -489,11 +511,12 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
             field.maximumNumberOfLines = 1
             view.addSubview(field)
         }
-        name.font = .systemFont(ofSize: 14, weight: .medium)
-        size.font = .systemFont(ofSize: 12)
-        date.font = .systemFont(ofSize: 12)
-        size.textColor = .secondaryLabelColor
-        date.textColor = .secondaryLabelColor
+        name.font = .systemFont(ofSize: 13, weight: .medium)
+        name.textColor = FileMintStyle.inkNS
+        size.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular)
+        date.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular)
+        size.textColor = FileMintStyle.mutedNS
+        date.textColor = FileMintStyle.mutedNS
         symbol.imageScaling = .scaleProportionallyUpOrDown
         view.addSubview(symbol)
         view.setAccessibilityElement(true)
@@ -506,6 +529,7 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
     func applyPalette(_ palette: FileMintPalette) {
         symbol.contentTintColor = palette.accentNS
         (view as? DrawerCellBackground)?.selectionColor = palette.selectionNS
+        (view as? DrawerCellBackground)?.accentColor = palette.accentNS
     }
 
     private func paintSelection() {
@@ -520,10 +544,14 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
         self.mode = mode
         name.stringValue = entry.name
         size.stringValue = entry.isOffline ? (chinese ? "未下载" : "Offline")
+            : entry.isDirectory ? (chinese ? "文件夹" : "Folder")
             : entry.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "—"
         date.stringValue = entry.modified?.formatted(date: .numeric, time: .omitted) ?? "—"
-        let icon = Self.icon(for: entry)
-        symbol.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+        if entry.isOffline || entry.isLink {
+            symbol.image = NSImage(systemSymbolName: entry.isOffline ? "icloud.slash" : "link", accessibilityDescription: nil)
+        } else {
+            symbol.image = entry.isDirectory ? FileMintStyle.folderGlyph : FileMintStyle.documentGlyph(entry.url.pathExtension)
+        }
         let kind = entry.isDirectory ? (chinese ? "文件夹" : "Folder") : (chinese ? "文件" : "File")
         view.setAccessibilityLabel([entry.name, kind, size.stringValue, date.stringValue].joined(separator: ", "))
         view.toolTip = entry.name
@@ -605,18 +633,6 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
         }
     }
 
-    private static func icon(for entry: FileDrawerEntry) -> String {
-        if entry.isOffline { return "icloud.slash" }
-        if entry.isLink { return "link" }
-        if entry.isDirectory { return "folder.fill" }
-        guard let type = UTType(filenameExtension: entry.url.pathExtension) else { return "doc" }
-        if type.conforms(to: .image) { return "photo" }
-        if type.conforms(to: .movie) { return "film" }
-        if type.conforms(to: .audio) { return "waveform" }
-        if type.conforms(to: .pdf) { return "doc.richtext" }
-        return "doc.text"
-    }
-
     override func viewDidLayout() {
         super.viewDidLayout()
         let width = view.bounds.width
@@ -634,9 +650,9 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
             let dateWidth: CGFloat = showDate ? 88 : 0
             let sizeWidth: CGFloat = mode == .compact || width < 200 ? 0 : min(75, width / 4)
             size.isHidden = sizeWidth == 0
-            let iconSize: CGFloat = mode == .compact ? 19 : 23
+            let iconSize: CGFloat = mode == .compact ? 18 : 27
             symbol.frame = NSRect(x: 7, y: (height - iconSize) / 2, width: iconSize, height: iconSize)
-            let start = symbol.frame.maxX + 6
+            let start = symbol.frame.maxX + 10
             name.frame = NSRect(x: start, y: (height - 20) / 2, width: max(0, width - start - 12 - dateWidth - sizeWidth), height: 20)
             size.frame = NSRect(x: width - 6 - dateWidth - sizeWidth, y: (height - 17) / 2, width: sizeWidth, height: 17)
             date.frame = NSRect(x: width - 6 - dateWidth, y: (height - 17) / 2, width: dateWidth, height: 17)

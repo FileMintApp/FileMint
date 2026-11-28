@@ -3,11 +3,9 @@ import SwiftUI
 
 struct FileDrawerSettingsPane: View {
     var openDrawer: @MainActor () -> Void = { FileDrawerController.shared.show() }
-    var checkDiskRootAccess: @MainActor (PreferencesModel) async -> Bool = { await $0.hasSavedDrawerRootAccess() }
+    var checkDiskRootAccess: @MainActor (PreferencesModel) async -> Bool = { await $0.hasSavedDirectoryWriteAccess() }
     @EnvironmentObject private var model: PreferencesModel
     @State private var sliderValue: Double?
-    @State private var diskRootAuthorized: Bool?
-    @State private var diskRootAccessRevision = 0
 
     private var settings: FileDrawerPreferences { model.preferences.fileDrawer }
     private func text(_ en: String, _ zh: String) -> String {
@@ -36,13 +34,6 @@ struct FileDrawerSettingsPane: View {
                     }
                 }
                 openingControls.disabled(!settings.enabled)
-                accessControls.disabled(!settings.enabled)
-                SettingsSection(title: text("Global Shortcut", "全局快捷键")) {
-                    GlobalShortcutControls(controller: model.drawerShortcuts, destination: .drawer)
-                    Divider()
-                    toggle(text("Show shortcut hints in the drawer", "在抽屉中显示快捷键提示"),
-                           \.showsShortcutHints, id: "drawer.shortcutHints")
-                }.disabled(!settings.enabled)
                 SettingsSection(title: model.text(.appearance)) {
                     let title = text("Screen position", "出现位置")
                     PreferenceRow(title: title) {
@@ -57,15 +48,23 @@ struct FileDrawerSettingsPane: View {
                     toggle(text("Frosted glass", "毛玻璃"), \.glass, id: "drawer.glass")
                     Divider()
                     transparencyControl.disabled(!settings.glass)
-                }.disabled(!settings.enabled)
-                FileDrawerDimensionControls(axis: .horizontal).disabled(!settings.enabled)
-                FileDrawerDimensionControls(axis: .vertical).disabled(!settings.enabled)
-                SettingsSection(title: text("Preview", "预览")) {
+                    Divider()
                     toggle(text("Automatically preview small files", "自动预览小文件"), \.autoPreview,
                            id: "drawer.autoPreview",
                            detail: text("Files larger than 50 MB or of unknown size can be previewed on demand with Space.",
                                         "超过 50 MB 或大小未知的文件可按空格按需预览。"))
                 }.disabled(!settings.enabled)
+                SettingsSection(title: text("Access Permissions", "访问权限")) {
+                    DiskRootAccessRow(checkAccess: checkDiskRootAccess)
+                }
+                SettingsSection(title: text("Global Shortcut", "全局快捷键")) {
+                    GlobalShortcutControls(controller: model.drawerShortcuts, destination: .drawer)
+                    Divider()
+                    toggle(text("Show shortcut hints in the drawer", "在抽屉中显示快捷键提示"),
+                           \.showsShortcutHints, id: "drawer.shortcutHints")
+                }.disabled(!settings.enabled)
+                FileDrawerDimensionControls(axis: .horizontal).disabled(!settings.enabled)
+                FileDrawerDimensionControls(axis: .vertical).disabled(!settings.enabled)
             }.toggleStyle(SmallSettingsSwitchStyle()).padding(1)
         }
     }
@@ -90,44 +89,11 @@ struct FileDrawerSettingsPane: View {
         }
     }
 
-    private var accessControls: some View {
-        SettingsSection(title: text("Access Permissions", "访问权限")) {
-            PreferenceRow(title: text("Full Disk Access", "完全磁盘访问"),
-                          detail: text("Read and write access to the disk root (/) and its folders is subject to macOS permissions.",
-                                       "磁盘根目录（/）及其子目录的读写访问受 macOS 权限限制。")) {
-                if diskRootAuthorized == true {
-                    Label(text("Disk Root Authorized", "根目录已授权"), systemImage: "checkmark.circle")
-                        .font(.callout).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("drawer.diskRootAuthorized")
-                } else if diskRootAuthorized == false {
-                    Button(text("Authorize Disk Root…", "授权根目录…"), action: authorizeDiskRoot)
-                        .accessibilityIdentifier("drawer.authorizeDiskRoot")
-                }
-            }
-        }
-        .task(id: diskRootAccessRevision) {
-            let authorized = await checkDiskRootAccess(model)
-            guard !Task.isCancelled else { return }
-            diskRootAuthorized = authorized
-        }
-        .onReceive(model.drawerAccessChanged) { _ in
-            diskRootAuthorized = nil
-            diskRootAccessRevision += 1
-        }
-    }
-
     private func chooseDefaultLocation() {
         let picker = model.fileDrawerDefaultLocationPanel()
         guard picker.runModal() == .OK, let url = picker.url else { return }
         defer { url.stopAccessingSecurityScopedResource() }
         model.setFileDrawerDefaultLocation(url)
-    }
-
-    private func authorizeDiskRoot() {
-        let picker = model.fileDrawerDiskRootPanel()
-        guard picker.runModal() == .OK, let url = picker.url else { return }
-        defer { url.stopAccessingSecurityScopedResource() }
-        model.authorizeFileDrawerDiskRoot(url)
     }
 
     private func toggle(_ title: String, _ key: WritableKeyPath<FileDrawerPreferences, Bool>,
@@ -176,27 +142,34 @@ struct FileDrawerSettingsPane: View {
 }
 
 private struct FileDrawerPositionPicker: View {
+    @Environment(\.fileMintPalette) private var palette
     typealias Position = FileDrawerPreferences.Position
     @Binding var selection: Position
     let chinese: Bool
 
     var body: some View {
-        Grid(horizontalSpacing: 5, verticalSpacing: 5) {
-            GridRow {
-                button(.topLeft)
-                button(.top)
-                button(.topRight)
+        HStack(spacing: 9) {
+            Text(name(selection)).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+            Grid(horizontalSpacing: 0, verticalSpacing: 1) {
+                GridRow {
+                    button(.topLeft)
+                    button(.top)
+                    button(.topRight)
+                }
+                GridRow {
+                    button(.left)
+                    Color.clear.frame(width: 24, height: 13).accessibilityHidden(true)
+                    button(.right)
+                }
+                GridRow {
+                    button(.bottomLeft)
+                    button(.bottom)
+                    button(.bottomRight)
+                }
             }
-            GridRow {
-                button(.left)
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]).accessibilityHidden(true)
-                button(.right)
-            }
-            GridRow {
-                button(.bottomLeft)
-                button(.bottom)
-                button(.bottomRight)
-            }
+            .padding(3).background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(FileMintStyle.line, lineWidth: 0.7)
+                .allowsHitTesting(false))
         }
         .environment(\.layoutDirection, .leftToRight)
     }
@@ -206,12 +179,11 @@ private struct FileDrawerPositionPicker: View {
         return Button {
             selection = position
         } label: {
-            Text(name(position))
-                .fontWeight(selected ? .semibold : .regular)
-                .lineLimit(1)
-                .frame(minWidth: 72)
+            RoundedRectangle(cornerRadius: 2).fill(selected ? palette.accent : FileMintStyle.line)
+                .frame(width: 16, height: 7)
+                .frame(width: 24, height: 13).contentShape(Rectangle())
         }
-        .buttonStyle(MintButtonStyle(primary: selected))
+        .buttonStyle(.plain).help(name(position)).accessibilityLabel(name(position))
         .accessibilityIdentifier("drawer.position.\(position.rawValue)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

@@ -6,15 +6,31 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 
 ## Appearance
 
-- Approved UI/UX v1 uses three explicit sidebar groups: File Creation (Templates
+- Settings uses three explicit sidebar groups: File Creation (Templates
   & Types, Creation), Extensions (File & Folder Tools, Resource Tools, Open with App,
   Favorite Locations, File Drawer, Shortcuts, Launchers), and
   Preferences (General, Finder & Folders, File Access, About). Arrow-key navigation follows
   that visual order. Future implemented tools join Extensions without placeholders.
-- Use restrained adaptive porcelain/graphite surfaces and a shared app accent,
-  shared row/section/button spacing, a quiet breadcrumb and a fixed New File action.
-  Status reflects real extension/login/update state; no sample metrics or claimed
-  permissions from the design prototype may reach the product.
+- The [approved interface study](../../docs/tasks/interface-redesign.md) defines
+  the visual layout. Use adaptive porcelain/graphite window, content, sidebar,
+  hover and separator roles with a shared accent for focus, selection and
+  primary actions. Use the system font, 13-point reading text, smaller metadata
+  and monospace for extensions, dimensions and digests. Use thin separators and
+  8–24 point spacing to establish groups inside the native window.
+  The settings header presents the group, page title and available page action.
+  The sidebar keeps its split New File action and real Finder status visible.
+  The prototype's sample content, wallpaper and preview navigation are review artifacts.
+- The template page uses one bordered workspace. A scrollable library shows
+  the display name, extension, enabled state and applicable default indicator.
+  A local All/Enabled/Disabled filter changes the displayed library only. Select
+  the first visible template when the previous selection is unavailable. Keep
+  editing, copying, enablement and Finder placement beside the selected template;
+  keep reordering, restoration and template exchange in the library's management
+  area. Use a compact paper preview for text and the existing native preview
+  for documents, gated by the existing preview preference. The full preview
+  stays available on request. The selected row carries the keyboard focus
+  treatment when the library owns focus. On systems with custom focus effects,
+  suppress the system focus ring around the entire library.
 - Offer Mint (default), Ocean Blue, Soft Purple, Amber, Teal, Indigo, Moss,
   Coral, Rose and Slate, each with light and dark variants. Keep the established
   Mint, Ocean Blue, Soft Purple and Amber palettes. Generate readable light and
@@ -30,12 +46,34 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   controls while preserving each module's switch semantics. Resource Tools shows
   its default-off Finder integration and seven app actions on one scrollable page;
   child settings may collapse, while the master and enabled count stay visible.
-  App actions remain usable when Finder integration is off.
-  Native processing windows use a bounded image preview, parameter inspector,
-  thumbnail selection and fixed bottom actions. OCR puts source and editable
-  result side-by-side; conversion never displays a fabricated compressed size.
-  The creation panel uses a filename-first form, destination and content with
-  persistent labels, familiar keyboard shortcuts and adaptive native fields.
+  App actions remain usable when Finder integration is off. The tools list
+  uses one rounded outline. Hover fills its row up to the separators and follows
+  the group outline at the ends.
+  Native processing windows use an identity header, a bounded image preview,
+  a trailing parameter inspector, thumbnail selection below the image and
+  fixed bottom actions. OCR puts source and editable result side-by-side;
+  conversion never displays a fabricated compressed size. The creation panel
+  puts a format glyph beside its identity, then the filename and format in one
+  row above destination and content. Keep persistent labels, native text editing
+  and familiar shortcuts. Treat document and image content according to their
+  actual formats.
+- The File Drawer separates window actions, navigation and the file workspace.
+  Show the active directory above the search field with a folder glyph and
+  item count, and give file names priority over subdued metadata. Use 39-point
+  list rows and 28-point compact rows. Keep the locations list, all three native
+  layouts, selection-specific actions and
+  existing keyboard routes. Section surfaces preserve the window-wide focus tint
+  and the native glass or solid backdrop. Its settings show the eight positions as a spatial
+  selector with the current position named and each target accessible. The
+  action palette places search between the selection heading and the results.
+  The information window shows file identity and
+  metadata before checksum controls, with selectable results and explicit
+  comparison. Batch Rename keeps a rules/list inspector, old and new names in
+  parallel, and visible commit controls. Keep ordinary row status subdued and
+  emphasize the specific rows that need attention.
+- Finder and menu-bar menus retain native rendering. Keep entry points, creation
+  actions, saved locations and application management in recognizable groups.
+  Use separators at those group boundaries in the menu bar.
 - A selected post-creation application shows its native icon beside its name in
   the template editor and creation panel, including an unsaved temporary choice.
   Resolve only an explicitly selected local reference; an unavailable application
@@ -413,7 +451,7 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
 
 ## Settings information and shortcuts
 
-- A distinct sidebar Quick Actions area has a split New File button: its main
+- The fixed sidebar footer has a split New File button: its main
   action opens the existing draft and its menu offers the two clipboard actions.
   Both parts have accessible labels and keyboard focus; the sidebar adds no
   duplicate Command-N binding. Existing app/menu-bar shortcuts and navigation
@@ -422,7 +460,8 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
 - Remove the shared version/local-processing footer, retaining visible global
   errors. Version/build and full privacy links belong in About; local image
   processing copy belongs in Resource Tools and actual processing windows.
-- About has a leading-aligned content column capped at 640 points, a horizontal
+- About fills the available detail width with the same insets as other settings
+  pages. It has a horizontal
   icon/name/version identity group, compact credits and adjacent update actions
   that wrap when necessary. Preserve all credits/links and existing update states,
   progress, cancellation and restart protections.
@@ -430,7 +469,7 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   heading, literal headline and readable wrapping bullets above update actions.
   When an update is available, put the update section immediately after the
   app identity and before credits, so its summary and actions are easy to find.
-  With no offered update, retain the ordinary About ordering.
+  With no offered update, the compact check and status occupy the same location.
   The whole page remains scrollable at minimum size. The sidebar update entry
   remains one button with the version and a secondary headline, with a bounded
   visual preview and full accessibility text. Missing summaries retain the
