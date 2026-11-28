@@ -1,216 +1,157 @@
 ---
 title: FileMint User Guide
-description: Learn to enable FileDraw, find and preview files, create files from Finder, batch rename, check file hashes and process images with FileMint.
+description: Browse files in FileDraw, create documents in the current Finder folder and find templates with Quick Search. Includes keyboard shortcuts, batch renaming and image tools.
 pageClass: guide-page
 ---
 
 # FileMint User Guide
 
-Turn on FileDraw, Finder menus or other tools as you need them. If FileMint is not installed yet, follow the [installation guide](./install). Screenshots show example files and settings.
+Looking for a file? Start with [FileDraw](#file-drawer). To start writing in the folder you already have open, [enable the Finder menu](#complete-the-first-time-setup), then [create a file](#create-a-file-where-you-are). New to FileMint? [Install the app](./install).
+
+The screenshots show the redesigned native windows with sample files. Some controls may be in different places in the stable download.
 
 ## Open FileDraw from the screen edge {#file-drawer}
 
-1. Open **Extensions → File Drawer** in FileMint and enable File Drawer. It is off by default.
-2. Click **Open File Drawer**, or press **Control + Option + D (⌃⌥D)** while FileMint is running. You can change the shortcut in the same settings pane.
-3. Choose a folder in the locations sidebar. If access is needed, confirm the folder in the macOS picker. You can remove saved access in **File Access**.
+Open **Extensions → File Drawer** and enable the drawer. It starts off. Click **Open File Drawer** or press **Control + Option + D (⌃⌥D)** while FileMint is running. Choose a folder in the locations sidebar. If macOS requests access, confirm that folder in the picker.
 
-![File Drawer with its path bar, locations sidebar and the Launch Kit folder](/images/file-drawer-browse-en.png)
+![Coastal Journal open in File Drawer, with locations on the left and its files and folders on the right](/images/current/drawer-en.webp)
 
-Search filters the open folder by name. Use the arrow keys to select an item, press **Space** to preview it, or press **⌘K** to see actions for the selection. Actions include copying paths, opening items in another app and moving items, depending on the selection.
+| To do this | In the drawer |
+| --- | --- |
+| Enter or leave a folder | Use ↑ and ↓ to select, → to enter a folder and ← to go up a level. Press ⌘0 to jump to another location. |
+| Find a file by name | Press ⌘F and type part of a name in the open folder. Return selects the first result. Esc returns to the list with the filter intact. |
+| Look inside a file | Select it and press Space for Quick Look. Esc returns to the list. |
+| Copy a path, move an item or choose an app | Select the items, press ⌘K and type an action name. Return runs the selected action. |
 
-![Searching inside File Drawer narrows the folder to two files](/images/file-drawer-search-en.png)
+Choose an edge or a corner under **File Drawer → Appearance → Screen position**. You can set width and height separately. The drawer remembers the last folder by default, or you can set a location to use each time. In the file list, ⌘⌥1, ⌘⌥2 and ⌘⌥3 switch between icons, list and compact list.
 
-![File Drawer shows the action palette for a selected Markdown file](/images/file-drawer-actions-en.png)
+## Enable the Finder menu {#complete-the-first-time-setup}
 
-In **File Drawer → Appearance → Screen position**, choose one of the four edge centers or four corners. In the same settings pane, choose an animation and adjust width and height separately. The drawer remembers the last location by default. Turn that option off to use your chosen default location on each fresh opening.
+1. Open FileMint from Applications. In **Finder & Folders**, check the extension status and follow the button to enable FileMint in System Settings. On macOS 15 and later, look under **General → Login Items & Extensions → Finder**. On earlier versions, look under **Privacy & Security → Extensions**.
+2. Return to **Finder & Folders** and check that your working folder is in the menu scope. In Finder, right-click the folder **background** to see **New File**.
+3. When an operation needs access, confirm the requested folder in the macOS picker. To grant access in advance, go to **File Access → Authorize Other Folder…**. Finder menu locations and saved read/write permissions have separate settings.
 
-Press **Esc** in the search field to return to the file list and keep your filter. Press **⌘0** to open the location menu, or use **⌘⌥1**, **⌘⌥2** or **⌘⌥3** for icon, list or compact list view.
+**Disk Root Access** in the redesigned app is optional. For one working folder, grant access to that folder. If you choose to authorize the root, select the filesystem root `/` in the picker. macOS access restrictions still apply.
 
-## Complete the first-time setup
-
-1. Open FileMint from Applications. If the **General** page says the Finder extension is off, click **Open Extension Settings**, enable FileMint in macOS, then return to the app to check its status.
-2. Open **Finder & Folders** and check that your working folder is in the menu scope.
-3. To save read and write access in advance, authorize your home folder or a working folder in **File Access**. You can also grant access when an operation asks for it.
-4. Return to Finder. Right-click the **desktop or the background of a configured folder** and look for **New File**.
-
-On macOS 15 and later, the extension switch is usually under **System Settings → General → Login Items & Extensions → Finder**. On older systems, look under **Privacy & Security → Extensions**.
-
-Prefer to work without Finder menus? **New File…** in the app sidebar and **Resource Tools → Use Tools** work directly in the main app.
+You can also use **New File…** from the app sidebar, or choose images directly in **Resource Tools → Use Tools**.
 
 ## Create a file where you are
 
 ### Make a common file in one step
 
-Right-click the desktop or a folder background in Finder, open **New File**, then choose an enabled format such as **Text (.txt)** or **Markdown (.md)**. FileMint creates the file immediately in the location you clicked. If that name already exists, the default behavior is to add a number.
-
-For `.docx` and `.xlsx`, follow the [Word and Excel steps](#create-word-excel-in-finder).
+Right-click the desktop or a Finder folder background and choose an enabled format such as **New File → Markdown (.md)**. The file appears where you clicked. FileMint adds a number by default if that name is taken.
 
 ### Choose the name and starter content
 
-For a specific filename, destination or first paragraph, choose **New File → New File…**. Enter a full filename such as `project-kickoff.md`, check the format and destination, optionally type starter content, then click **Create**. **Cancel** writes nothing.
+Choose **New File → New File…** and enter the full name, such as `Project Brief.md`. Check the format and destination, type your first lines, then click **Create**. The app, menu bar and Quick Search also open a draft directly. You can change its destination in the panel.
 
-<img src="/images/create-panel-en.jpg" alt="New File panel showing the filename, format, destination, starter content, Cancel and Create controls" width="1120" height="1226">
+![Markdown draft with an editable filename, destination and starter content](/images/current/create-en.webp)
 
-<p class="guide-caption">Check the name, format, location and content before creating the file.</p>
-
-A complete filename determines the suffix; choosing a different format updates the name. Starter content is saved exactly as entered. A custom suffix creates a text file; it does not convert text into a Word, Excel or image file.
-
-App, menu-bar and Quick Search creation entries also open this panel directly, without a preliminary folder picker. Change the destination using Save Location. macOS may still request folder authorization when write access is missing.
-
-**Keyboard:** Use Tab / Shift-Tab to move between controls, ⌘↩ to create, and Esc to cancel. Return inserts a newline in the content editor. The Paste button reads clipboard text only when you click it.
+- **Filename.** Typing a full filename sets the suffix. Choosing a different format updates the name. Text is saved as entered. For a Word or Excel file, choose its document template.
+- **Keyboard.** Tab and Shift-Tab move between controls. Return adds a line in the text editor, ⌘↩ creates the file and Esc discards the draft.
 
 ### Create a text file from the clipboard
 
-Copy one plain-text item, then choose **New File from Clipboard…** in Finder's **New File** menu, the app or the menu bar. FileMint reads the text once and prefills the creation panel. You can change the name, format, destination and text. Only **Create** writes a file; cancelling saves nothing. File references, multiple clipboard items and empty content are not created as text files.
+Copy a passage of plain text, then choose **New File from Clipboard…** in Finder, the menu bar or the app. FileMint reads the text once and fills in a draft. Review the name and content, then click **Create**. This action takes one nonempty plain-text item. For copied file references, use Finder’s own Paste command.
 
-### Create a Word or Excel file from Finder's right-click menu {#create-word-excel-in-finder}
+### Save a clipboard image as PNG
 
-1. In **Templates & Types** in FileMint, enable **Word Document** or **Excel Workbook**. Both are enabled on new installations. If you upgraded from an older version and either template is unchecked, enable it here.
-2. After first-time setup, open a configured Finder folder and right-click its background. From **New File**, choose **Word Document (.docx)** or **Excel Workbook (.xlsx)**. If you placed a template in the main menu, choose it directly from the context menu.
-3. Find the new file in the current folder. The Word document is blank and the Excel workbook contains one empty worksheet. FileMint adds a number if the filename is already taken, by default.
+Copy a screenshot or bitmap image, then choose **Paste Image as File…** from the sidebar creation menu or Finder’s **New File** menu. Check the preview, name and destination, then click **Create**. A number is added if the name is taken. Cancelling discards the preview.
 
-FileMint includes both blank templates, so you can create the files without installing Microsoft Office.
+### Save reusable templates
 
-![FileMint Templates and Types settings with checkboxes for enabled templates and the Import Document Template button](/images/file-types-en.jpg)
+In **File Creation → Templates & Types**, select a template in the library. Its inspector shows the default filename, editing controls and Finder menu placement. If several templates share a suffix, use **Manage** below the library to choose the default. The filter at the top changes only the list on screen.
 
-<p class="guide-caption">Use Templates & Types to enable formats or import a document as a template.</p>
+![Project Brief selected in the template library, with a content preview, default filename and Finder menu position in the inspector](/images/current/templates-en.webp)
 
-To start from your own weekly report or budget sheet, click **Import Document Template…** and choose an existing `.docx` or `.xlsx`. FileMint stores an independent template locally. Choosing it in Finder creates a new document with the source formatting and content and leaves the original alone.
+To make your own project brief template, click **New Template**, enter `md` as the extension and enter a default filename and the headings you reuse. Save and enable the template. Choosing it from Finder creates the file immediately. Choosing it from Quick Search opens a draft for review. To share or back up templates, use **Manage** to export them. Imports open for review first.
+
+### Create a Word or Excel file from Finder’s right-click menu {#create-word-excel-in-finder}
+
+1. Enable **Word Document** or **Excel Workbook** in **Templates & Types**. Both presets are enabled on fresh installations.
+2. Right-click a Finder folder background and choose the template under **New File**. You get a blank Word document or an Excel workbook with one blank worksheet. FileMint can create both without Microsoft Office installed.
+3. To reuse your own report or budget sheet, choose **Manage → Import Document Template…** below the library and select a `.docx` or `.xlsx`. FileMint stores an independent local copy. New documents start with its content and formatting.
 
 ## Find actions, templates and settings with Quick Search
 
-Choose **File → Quick Search…** or press Command-Shift-K in FileMint. Type a query and narrow it with Actions, Templates, Favorite Locations or Settings. Use arrow keys to select, Return to execute and Esc to close. Command-1 through Command-5 select All and the four categories. Dismissal retains the session's query and selection; successful execution resets them.
+In FileMint, press **⌘⇧K** or choose **File → Quick Search…**. Type a template name, select it with ↑ or ↓ and press Return to open its creation draft. You can also find creation actions, saved files and folders, and settings pages.
+
+![Searching for Project finds the Project Brief template and two saved files](/images/current/search-en.webp)
+
+⌘1 through ⌘5 switch between All and the four categories. Esc dismisses the panel and keeps the query for this session. Running an action clears it. Results come from items already available in FileMint.
 
 ### Enable the global shortcut
 
-1. Turn on **Enable Global Shortcut** under **General → Quick Search** in FileMint. It is **off by default**. Enabling it with no saved combination fills in **Control + Option + K (⌃⌥K)**.
-2. Keep FileMint running, switch to another app such as your browser or editor, and press the combination to open Quick Search. Press it again while the search panel has focus to dismiss it.
-3. To change the combination, click the shortcut recorder and press your preferred keys. Choose another combination if a conflict is reported. Turning the switch off keeps your saved combination; quitting FileMint releases the shortcut.
+To open Quick Search while working in another app, turn on **Enable Global Shortcut** in **General → Quick Search**. It starts off and suggests **Control + Option + K (⌃⌥K)** on first use. Record another combination if you prefer one or if FileMint reports a conflict. The shortcut works while FileMint is running. Press it again when the panel has focus to dismiss it.
 
-Quick Search finds creation actions, enabled templates, saved files and folders, and settings pages. It does not scan your disk or index file contents. The global shortcut needs no Accessibility or Input Monitoring permission. The in-app Command-Shift-K remains available independently of the switch. Choosing a template still opens a creation draft; only **Create** writes a file.
+If you regularly create the same kind of file in one folder, you can also open a prefilled draft from Shortcuts or Raycast on macOS 13.3 or later. [Set up Shortcuts or a launcher command](https://github.com/FileMintApp/FileMint/blob/main/docs/SHORTCUTS_AND_LAUNCHERS.md).
 
-## Save reusable templates
+### Save and find Favorite Locations
 
-Open **Templates & Types**, enable and reorder the formats you use. Click **New Text Template…** to add a template name, default filename and starter content. You can keep several templates for one suffix and choose a default. Select the template later from Finder or the creation panel.
+Add or drop items in **Extensions → Favorite Locations**, or select an item in Finder and choose **Add to Favorite Locations**. Search by name, path or group. **Locate** opens a folder or selects a file in its parent folder. Choose **Open File** to read the file itself. Finder’s submenu shows up to six pinned and four recently located items. Use **Search All** for the rest.
 
-You can also [import an existing Word or Excel document as a template](#create-word-excel-in-finder).
+### Open selected items or the current folder with your apps
 
-## Save a clipboard image as PNG
-
-1. Copy a screenshot or bitmap image.
-2. Choose **Paste Image as File…** from the FileMint sidebar or Finder's **New File** menu.
-3. Check the preview, filename and destination, then click **Create**.
-
-FileMint reads the image only when you choose this action. Cancelling creates nothing. This action saves PNG and numbers an existing filename automatically.
-
-## Open selected items or the current folder with your apps
-
-Open **Extensions → Open with App**, click **Add App**, choose a local application, and place it in Finder's main menu or the **Open with App** submenu. Then select an item or right-click a folder background in a configured Finder location and choose the app. One ordinary selected folder is also passed as a directory.
-
-![Open with App settings showing configured applications and individual menu positions](/images/open-with-en.jpg)
-
-<p class="guide-caption">These applications are an example. A new installation starts with an empty list.</p>
-
-For supported terminals, choose a directory opening mode in the same settings row. Available modes and window behavior depend on the terminal. This setting applies to directories; opening selected files does not change macOS default file associations. If an app is missing from the menu, check that it is still installed at its configured location and that the target folder is within the menu scope.
+Add a local editor or terminal under **Extensions → Open with App** and choose where it appears in Finder. New installations start with an empty list. Right-click selected items or a folder background, then choose the app. Supported terminals also offer a directory opening mode. The choice applies to that opening. To change the default for a file type, enable **Change Default App…** separately in **File & Folder Tools**, then right-click an ordinary file of a known type. Confirming changes the default for files of that type in your macOS account.
 
 ## Enable File & Folder Tools when needed
 
-Open **Extensions → File & Folder Tools**, enable the master switch, then enable the actions you want. Each action can appear in Finder's main menu or the **File & Folder Tools** submenu. The master switch starts off.
-
-![File and Folder Tools settings showing action switches and menu placement controls](/images/file-tools-en.jpg)
-
-<p class="guide-caption">This is an example with tools enabled. Check the Permanent Delete setting before using it.</p>
-
-- **Copy Names / Paths:** Select one or more items, then use the context menu. Multiple items are copied one per line. With Copy Paths enabled, you can also right-click an in-scope folder background to copy that folder's full path.
-- **Move File / Folder:** Select the source items and choose this action. Then right-click the **background of the destination folder** and choose **Move Selected Items Here**. Existing names are never overwritten or merged. You can retry the remaining items after resolving a failure; preparing a new move replaces that pending selection.
-- **Delete Permanently:** Bypasses Trash and asks for confirmation by default. Delete silently skips FileMint's confirmation but still requires folder access. Deletion cannot be undone, and deleting a symbolic link leaves its target intact.
-- **AirDrop / Send Alias to Desktop:** AirDrop opens the native macOS chooser so you select a recipient. An alias points to the original item without moving it.
-
-### Copy File Contents
-
-Enable the module and Copy File Contents in File & Folder Tools, then right-click one supported ordinary local text file in Finder. FileMint preserves whitespace and line endings. It leaves the clipboard untouched if the read fails, is cancelled or you copy something else before it finishes.
-
-Supported content includes UTF-8, BOM-declared UTF-16 and a limited, validated RTF subset. The source file and decoded text must each be no larger than 8 MiB. Images, PDFs, Office documents and RTF with attachments or tables are unsupported.
+Go to **Extensions → File & Folder Tools**. Enable the master switch, then choose which actions appear and where they sit in the menu. The master switch starts off.
 
 ### Batch Rename
 
-Number a photo collection, organize project files, or apply a list of names you already have. Preview the changes first. This tool starts off.
+1. Enable **Batch Rename**. In one Finder folder on local, writable APFS, select **2–1,000 ordinary files or folders**. Right-click and choose **Batch Rename…**.
+2. In **Rules**, combine replacements, prefixes, suffixes, numbering or case changes. If you already have a list, choose **Name List** and paste one name body per line in preview order. Existing extensions and hidden status are protected. Extensionless files stay extensionless.
+3. Review original and new names side by side, including each row’s status. Conflicts and invalid names block the batch. Click **Rename N Items** or press ⌘↩ to commit. Return alone edits the focused field.
+4. To undo the last successful batch, choose **Undo Last Batch Rename…** from the result window or File menu, review the reverse preview and confirm it. If interrupted, follow the recovery prompt. Some items may already have been renamed. When a conflict blocks recovery, the window keeps the record and offers to export the evidence.
 
-1. In **Extensions → File & Folder Tools**, enable the master switch and **Batch Rename**.
-2. Select 2–1,000 ordinary files or folders **in one Finder directory**, then choose **Batch Rename…**. Current support is local, writable APFS, subject to system permissions and the actual state of the files.
-3. In **Rules**, combine replacement, deletion, prepended/appended text, numbering or case rules in order. Or choose **Name List** and paste one name **without its protected extension** per item, following the preview order.
-4. Compare original and new names, check the status, then click **Rename N Items**. Conflicts and invalid names block execution without overwriting existing items.
-
-![Batch Rename window with a unified name and numbering rule, original and new names, and per-item status](/images/batch-rename-en.jpg)
-
-<p class="guide-caption">Example numbering rule. Extensions and hidden status stay unchanged; the preview itself does not rename files.</p>
-
-Each name-list line contains only the name body; do not repeat the extension. Files without an extension cannot gain one through the new name. Return edits the focused field without renaming the batch. After reviewing the preview, use the button or ⌘↩ to execute.
-
-**To undo:** Choose **Undo Last Batch Rename…** in the result panel or the app's **File** menu, then review and confirm the reverse preview for the most recent successful operation. Interrupted operations offer restoration of their pre-operation names. If manual handling is needed, export recovery evidence and explicitly unblock the tool. A batch is not atomic; recovery conflicts preserve files and records for further handling.
+![Batch Rename previews seven camera filenames numbered Coast-001.jpg through Coast-007.jpg](/images/current/rename-en.webp)
 
 ### File Info and checksums
 
-Check a download or a shared file against a checksum supplied by its publisher, starting right in Finder. This tool starts off.
+Enable **File Info**, right-click **one ordinary local file** in Finder and choose **File Info…**. The window opens with the name, size, location and dates. To verify a download, keep SHA-256 or pick the publisher’s algorithm, click **Calculate**, then expand **Compare checksum** and paste the expected value.
 
-1. In **Extensions → File & Folder Tools**, enable the master switch and **File Info**.
-2. Select **one ordinary file** in Finder, then choose **File Info…**. Opening the panel shows its name, kind, size, location and dates without calculating.
-3. Keep the recommended SHA-256 default, or choose SHA-512, SHA-1, MD5 or all four, then click **Calculate**. All four are calculated in a single read. You can cancel while it runs.
-4. Use **Copy result**, or copy all results in All mode. To compare, first select and calculate one algorithm, expand **Compare checksum**, and paste an expected value for that algorithm. The panel distinguishes a match, a mismatch and invalid input.
+You can calculate SHA-256, SHA-512, SHA-1 and MD5 in a single pass and copy all results. Choose one algorithm for comparison. Download known cloud placeholders in Finder first. Folders, packages, links, aliases and multiple selections have no File Info command. Recalculate after a file changes. A cancelled or failed read discards the results.
 
-![File Info window with example text-file metadata, a calculated SHA-256 result and the Compare checksum control](/images/file-info-en.jpg)
+![File Info shows Pacific Coast.jpg and its calculated SHA-256, with controls to copy or compare the result](/images/current/info-en.webp)
 
-<p class="guide-caption">Example SHA-256 result. File contents are read only when calculation is requested. Changing the algorithm requires a new calculation.</p>
+### Copy File Contents
 
-Results describe **the file contents read this time**; later changes require recalculation. MD5 and SHA-1 are for legacy compatibility. Checksums are not encryption or proof of origin. Download known cloud placeholders in Finder first. Folders, packages, links, aliases and multiple selections do not show this entry. Detected changes, read failures and cancellation discard results. Closing cancels the read and waits for cleanup.
+Enable **Copy File Contents** and right-click one ordinary local text file to copy the whole document, preserving whitespace and line endings. Supported formats include UTF-8, UTF-16 with a BOM, and a limited RTF subset without tables or attachments. The source file and decoded text are each limited to 8 MiB. Cancellation, a read failure or another copy made during the read preserves your existing or newer clipboard.
+
+### Organize selected items
+
+- **Copy Names or Paths.** Multiple items appear one per line. Choose **Copy Paths** on a folder background to copy the current directory’s full path.
+- **Move File / Folder.** Start with the source items, then choose **Move Selected Items Here** on the destination folder background. Resolve any name conflicts before retrying the remaining items.
+- **AirDrop or Send Alias to Desktop.** AirDrop opens the macOS share interface. A desktop alias points to the original item.
+- **Delete Permanently.** By default FileMint asks for confirmation. The action bypasses Trash and cannot be undone. Deleting a symbolic link removes the link itself.
+
+### Toggle hidden files in Finder
+
+After enabling **Toggle Hidden Files**, choose it on a Finder folder background or selection. It sends Finder the same `⌘⇧.` shortcut you would type. On first use, follow the prompt in **Privacy & Security**. The permission is under **Device Control and Data Access** on macOS 27 and later, or **Accessibility** on earlier versions. Quit and reopen FileMint after enabling it, then run the command again.
 
 ## Process images and extract text
 
-In the app, open **Extensions → Resource Tools → Use Tools** and choose local images. Finder menu integration is not required. To start from Finder, enable the default-off Resource Tools master switch and the actions you need under **Finder Menu Settings**, then select images and right-click.
+Open **Extensions → Resource Tools → Use Tools**. Choose an action and pick local images. To start from a Finder selection instead, enable the Finder menu on the same page and choose the actions you want. This integration starts off.
 
-![Resource Tools page showing conversion, compression, resizing, icons, stitching and text extraction](/images/resource-tools-en.jpg)
+![Resize Image previews a coastal photo beside the PNG output format, 1920-pixel longest edge and destination](/images/current/resource-en.webp)
 
-<p class="guide-caption">Use Tools works inside the app; Finder integration is a separate choice.</p>
+To convert, compress or resize, review the image, parameters and output location before saving the new file. You can also generate icons or stitch two or more images. After extracting text with OCR, edit the result in the window, then copy it or save it as TXT. The original images are kept.
 
-Convert between JPEG, PNG, HEIC and TIFF; compress or resize; generate icons; stitch at least two images; or extract text with OCR. The processing panel shows a preview and output location before you run an action. Originals stay unchanged and results are saved separately. You can edit OCR text, then explicitly copy it or save a TXT file.
+### Remove private image metadata
 
-## Toggle hidden files in Finder
-
-1. In **Extensions → File &amp; Folder Tools**, enable the module and **Toggle Hidden Files**. Choose the main context menu or the tools submenu for the command.
-2. In a configured Finder folder, right-click the background or selected items and choose **Toggle Hidden Files**. It works like `⌘⇧.` in Finder, including for names that start with a period, such as `.env`.
-3. On first use, follow the prompt to enable FileMint in **System Settings → Privacy & Security → Device Control and Data Access** on macOS 27 or later, or **Accessibility** on earlier versions. Once the switch is on, quit and reopen FileMint, then choose the command again.
-
-## Save and find Favorite Locations
-
-![FileMint Favorite Locations manager](/images/favorite-locations-en.jpg)
-
-<p class="guide-caption">Example interface. Favorites include only items you add; folders are not crawled.</p>
-
-1. Open **Extensions → Favorite Locations** and choose **Add Files or Folders…**, or drop items onto the list.
-2. In a configured Finder folder, select a file or folder and choose **Add to Favorite Locations** from its context menu. This does not expand Finder's authorized scope.
-3. Search saved names, paths or groups; pin items or change groups in batches. Finder shows at most 6 pinned and 4 recently located items, followed by **Search All**.
-4. **Locate** opens a folder, or opens a file's parent and selects the file. **Open File** is a separate action.
-
-## Remove private image metadata
-
-![FileMint Resource Tools entry for Remove Private Metadata](/images/remove-private-metadata-en.jpg)
-
-<p class="guide-caption">Example interface. The original stays untouched; the output is a separate `-clean` copy.</p>
-
-Choose local images in **Resource Tools → Use Tools**, or select images in Finder after enabling Resource Tools and choose **Remove Private Metadata**. The Finder menu item starts the job. It removes location, capture-time, camera, IPTC, XMP and other text metadata. Target formats are JPEG, PNG, TIFF and ordinary single-image HEIC when supported by the system. Unsupported files and failed readback checks do not produce a “clean” copy. Re-encoding can change size or color; filenames and information visible in the pixels are not removed.
+Choose downloaded JPEG, PNG, TIFF or supported single-image HEIC files and run **Remove Private Metadata**. Choosing the Finder command starts the job immediately. After a readback check succeeds, FileMint writes a separate `-clean` copy. It strips location, capture time, camera identifiers, IPTC and XMP metadata. Check for personal information in filenames and visible pixels separately. Re-encoding can also change file size or color.
 
 ## Appearance and updates
 
-Under **General → Appearance**, choose Follow System, Light or Dark, plus English, Chinese or the system language. **About** has a manual update check. Automatic checks can be disabled in **General**. See the [installation guide](./install#later-updates) for update installation steps.
-
-**Finder Menu Icons** offers Colored and System Monochrome. Monochrome follows Finder's appearance and menu highlighting; saved colors return when you switch back to Colored. Click the icon button beside a template or supported menu entry to search system symbols, preview an icon, change its colors or reset it. You can still change symbols in monochrome mode while the color controls are disabled. Configured Open with App entries retain their application icons.
+In **General → Appearance**, choose a light or dark appearance, accent color, language and Finder menu icon style. Colored mode lets you choose symbols and colors for templates and supported actions. System Monochrome follows Finder’s appearance. To check for an update manually, open **About → Check for Updates**. The automatic check switch is in **General**. [See update instructions](./install#later-updates).
 
 ## If something is not working
 
-**No New File menu in Finder:** Check the Finder extension status in FileMint and enable its macOS switch if needed. Confirm that you clicked inside the configured menu scope. If the menu has not refreshed after a permission change, relaunch Finder. You can still use **New File…** in the main app.
+| Symptom | Where to look |
+| --- | --- |
+| No New File menu in Finder | In **Finder & Folders**, check the extension status and menu scope, then right-click the folder background. Relaunch Finder if it has not refreshed after a change. |
+| The menu appears, but saving asks for access | Confirm the requested working folder in the system picker. **File Access** lets you review or remove remembered folder grants. |
+| A tool is missing | Check the module switch, action switch and menu placement. Copy File Contents needs one text file. Image tools require a supported image selection. |
 
-**What if saving asks for access?** Follow FileMint's prompt and select the working folder in the system folder picker. You can review or remove saved folder grants in **File Access**.
-
-**An action is missing:** Right-click in the right place: a folder background for creation, selected items for most File & Folder Tools, a selected item or folder background for Copy Paths and Open with App, and supported selected images for Resource Tools. Then check the module switch, action switch and main-menu/submenu placement.
-
-Still stuck? Open a [GitHub issue](https://github.com/FileMintApp/FileMint/issues) with your macOS and FileMint versions, the entry point you used, and the message you saw. Please leave out private file contents and full paths.
+When reporting a problem, include your macOS and FileMint versions, the action you chose and the message you saw. Leave out private file contents and full paths. [Open a GitHub issue](https://github.com/FileMintApp/FileMint/issues)

@@ -1,34 +1,40 @@
 ---
 title: Install FileMint
-description: Install FileMint on macOS with a DMG or Homebrew, enable the Finder extension and authorize folders. Check automatic update guidance and Apple silicon requirements.
+description: Install FileMint on an M-series Mac using a DMG or Homebrew, set up the Finder menu and folder access, and manage future updates.
 ---
 
 # Install FileMint
 
-<LatestRelease lang="en" />
+The current stable release runs on **M-series Macs with macOS 13.0 or later**. Shortcuts and launcher integrations require macOS 13.3 or later. [See Shortcuts and launchers](https://github.com/FileMintApp/FileMint/blob/main/docs/SHORTCUTS_AND_LAUNCHERS.md).
 
-FileMint supports **M-series Macs on macOS 13.0 or later**. Using [Shortcuts or a launcher](https://github.com/FileMintApp/FileMint/blob/main/docs/SHORTCUTS_AND_LAUNCHERS.md) requires macOS 13.3 or later. Current stable installers are Developer ID signed, Apple notarized and stapled.
+<LatestRelease lang="en" />
 
 ## First install
 
-1. Download the latest DMG from [GitHub Releases](https://github.com/FileMintApp/FileMint/releases/latest).
-2. Open it, drag FileMint into Applications and eject the installer volume.
-3. Launch FileMint from Applications. Follow the [first-time setup](./guide#complete-the-first-time-setup) to enable the Finder extension, choose where its menus appear and grant folder access. If you prefer to skip Finder setup, use **New File…** directly in FileMint.
+### Download the installer
 
-You can also use the [official Homebrew tap](https://github.com/FileMintApp/homebrew-tap) for a fresh installation:
+1. Get the latest stable DMG from [GitHub Releases](https://github.com/FileMintApp/FileMint/releases/latest). Stable installers are Developer ID signed and include a stapled Apple notarization ticket.
+2. Open the DMG, drag **FileMint** into **Applications**, then eject the installer volume.
+3. Open FileMint from Applications. You can choose **New File…** in the sidebar right away.
+
+### Install with Homebrew
+
+For a fresh installation, use the command below. If you previously installed the DMG, continue using the in-app updater. [Official FileMint Homebrew tap](https://github.com/FileMintApp/homebrew-tap).
 
 ```sh
 brew install --cask filemintapp/tap/filemint
 ```
 
-If FileMint is already installed, read the tap instructions before switching from a manual install. Homebrew does not enable the Finder extension or grant folder access.
+### Start using Finder
 
-FileMint stores imported Word and Excel templates locally and reads clipboard images only when you choose **Paste Image as File**. For these and other workflows, follow the [user guide](./guide).
+In FileMint, open **Finder & Folders** to enable the extension and choose where its menu appears. Open a working folder in Finder, right-click its background and choose **New File**. If the first write needs permission, confirm the requested folder in the macOS picker. The same setup applies to Homebrew installs. [Follow the Finder setup steps](./guide#complete-the-first-time-setup).
+
+You can try document templates and clipboard actions directly in the app. Importing a Word or Excel document stores an independent copy on your Mac. After copying a screenshot, choose **Paste Image as File…** to read it, review the preview and click **Create** to save a PNG. [See files and templates](./guide#create-a-file-where-you-are).
 
 ## Later updates
 
-In **About → Check for Updates**, choose **Update and Restart** when an update is available. Finish creating or editing first; macOS may ask for administrator authorization.
+Open **About → Check for Updates**. When a release is available, finish any open creation or editing work, then choose **Update and Restart**. macOS may ask for administrator approval during installation.
 
-Automatic update checks are enabled by default and can be disabled in **General**. While FileMint is running, it checks version information at most once every seven days. You can still check manually and choose whether to install.
+Automatic checks are enabled by default in **General**. While FileMint is running, it requests version information at most once every seven days. The installer downloads only when you choose to update. You can turn off automatic checks and continue checking manually.
 
-If you are upgrading from 0.5.7 or 0.5.8, install 0.5.9 or later manually once. For other legacy versions, Intel compatibility or checksum verification, see the [GitHub installation notes](https://github.com/FileMintApp/FileMint/blob/main/docs/INSTALL.md).
+**Older versions and Intel Macs.** If you are upgrading from 0.5.7 or 0.5.8, manually install 0.5.9 or later once. Intel support ended after 0.5.10, and older releases retain their original system requirements. [See legacy update paths and DMG checksum instructions](https://github.com/FileMintApp/FileMint/blob/main/docs/INSTALL.md).

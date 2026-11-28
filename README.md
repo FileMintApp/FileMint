@@ -1,86 +1,79 @@
-<p align="center"><img src="Resources/IconSource/FileMint-AppIcon-1024.png" width="112" alt="FileMint"></p>
+<p align="center"><img src="Resources/IconSource/FileMint-AppIcon-1024.png" width="80" height="80" alt=""></p>
 <h1 align="center">FileMint</h1>
-<p align="center"><strong>FileDraw opens your folders from the screen edge.</strong><br>Find and preview files from the Mac app you’re already using. Create files and run everyday tools from Finder.</p>
-<p align="center"><strong>English</strong> ｜ <a href="README.zh-CN.md"><strong>简体中文 →</strong></a></p>
-<p align="center"><a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>Get the DMG</strong></a> · <a href="#filedraw">FileDraw demo</a> · <a href="https://filemintapp.github.io/FileMint/en/">Website</a> · <a href="docs/INSTALL.md">Installation help</a> · <a href="https://github.com/FileMintApp/FileMint/issues">Report an issue</a></p>
-<p align="center"><sub>M-series Macs · macOS 13+ · Apple-notarized DMG</sub></p>
+<p align="center"><strong>Open a folder at the edge of your Mac with FileDraw.</strong><br>While writing a brief, find a reference photo, preview it and copy its path.<br>Back in Finder, start the next brief from a template in the project folder.</p>
+<p align="center"><a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>Download the DMG</strong></a> · <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo">Watch FileDraw (21 sec)</a> · <a href="https://filemintapp.github.io/FileMint/en/">Website</a> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a></p>
+<p align="center"><sub>M-series Macs · macOS 13.0+ · Free for personal and non-commercial use</sub></p>
+
+<p align="center"><a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo"><img src="website/public/images/current/workspaces-en.jpg" width="960" alt="Play the FileDraw demo. A Project Brief draft and the Coastal Journal folder sit side by side on the Mac desktop."></a><br><sub>Watch the FileDraw demo ↗ · Screenshots show the native app built from the current source tree.</sub></p>
 
 ## FileDraw
 
-Open Downloads or a project folder from the sidebar. Pin the drawer to keep it visible when you switch apps. FileDraw browses one open, authorized folder at a time.
+Turn on **Extensions → File Drawer** in FileMint. With the app running, press **Control–Option–D (⌃⌥D)** to bring up the drawer. Choose a folder from the sidebar and grant access if prompted. Pin the drawer to leave it open when you switch apps.
 
-Open the drawer, browse and filter a folder, preview a file with Quick Look and open its actions. Then close the drawer and bring it back from the screen edge.
+The 21-second recording follows a file from the screen edge to Quick Look. The drawer opens, enters a folder and filters by name with **⌘F**. **Space** previews the file and **⌘K** brings up its actions. The drawer closes and reopens at the end.
+
+[Watch the current interface](https://filemintapp.github.io/FileMint/en/#file-drawer-demo) · [Download the MP4](website/public/videos/filedraw-walkthrough-en.mp4) · [Drawer setup and shortcuts](https://filemintapp.github.io/FileMint/en/guide.html#file-drawer)
+
+<details>
+<summary>Play the earlier interface walkthrough here on GitHub</summary>
 
 https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
 
-[Watch on the website](https://filemintapp.github.io/FileMint/en/#file-drawer-demo) · [MP4 file](website/public/videos/file-drawer-en.mp4) · [Setup and shortcuts](https://filemintapp.github.io/FileMint/en/guide.html#file-drawer)
-
-| Shortcut | In FileDraw |
-| --- | --- |
-| `⌃⌥D` | Open the drawer while FileMint is running. |
-| `⌘F` | Find items by name in the open folder. |
-| `Space` | Preview the selected file with Quick Look. |
-| `⌘K` | Show actions for the selection, such as copying a path, moving an item or choosing an app to open it. |
-| `⌘W` | Close the drawer. |
-
-## Install and enable FileDraw
-
-Current stable installers support **M-series Macs on macOS 13.0 or later**. They are Developer ID signed, Apple notarized and stapled.
-
-1. [Download the latest DMG](https://github.com/FileMintApp/FileMint/releases/latest), drag FileMint into Applications and open it.
-2. Go to **Extensions → File Drawer** and turn it on. FileDraw starts off. Click **Open File Drawer** or use the default shortcut `⌃⌥D`, then grant access to your chosen folder when prompted.
-3. To use the Finder context menu, enable the Finder extension and set up your working folders. See the [first-time Finder setup](https://filemintapp.github.io/FileMint/en/guide.html#complete-the-first-time-setup).
-
-For a fresh installation, the [official FileMint Homebrew tap](https://github.com/FileMintApp/homebrew-tap)
-provides `brew install --cask filemintapp/tap/filemint`.
-
-See the [installation notes](docs/INSTALL.md) for older updaters, Intel compatibility and verifying a download. Apple accepted the 0.5.3 DMG for notarization after publication; that download has no stapled ticket and needs network access for Gatekeeper to retrieve it.
-
-[Latest stable release notes](https://github.com/FileMintApp/FileMint/releases/latest) · [Website source](website/)
-
-## Create files from Finder
-
-Right-click an empty area in a configured Finder folder and choose **New File → Markdown (.md)**, or pick another enabled template. Use **New File…** to set the filename, destination and starter content together. The same panel is available in FileMint and its menu bar.
-
-<p align="center">
-  <img src="website/public/images/finder-create-menu-en.jpg" width="700" alt="Finder context menu with FileMint's New File submenu showing Text and Markdown templates">
-</p>
-
-- **Reusable templates.** Save multiple templates per format, choose a default and preview text or supported Office output. Import your own Word and Excel documents to create independent copies, or share templates in `.filemint-templates` packages.
-- **Create from the clipboard.** Review copied plain text before saving it, or preview and name a copied image to save it as PNG.
-- **Create and open.** Choose the app that opens your saved file, in the template or for this creation.
-
-<details>
-<summary>See the New File panel</summary>
-
-<p align="center">
-  <img src="website/public/images/create-panel-en.png" width="600" alt="FileMint New File panel with project-kickoff.md and starter content">
-</p>
-
-Press `⌘↩` to create or `Esc` to cancel. Quick creation numbers duplicate names by default. The custom panel asks before replacing an existing file and saves custom suffixes as UTF-8 text.
+[Original MP4](website/public/videos/file-drawer-en.mp4)
 
 </details>
 
-## More in FileMint
+## Install FileMint
 
-- **Quick Search.** Enable the optional global shortcut in General to find creation actions, enabled templates, favorites and settings. [Shortcuts and Raycast](docs/SHORTCUTS_AND_LAUNCHERS.md) can open a prefilled draft or Quick Search on macOS 13.3 or later.
-- **File & Folder Tools.** Preview and rename 2–1,000 items in one folder on local, writable APFS, with undo and interruption recovery. Inspect file information, calculate SHA-256 and other checksums, copy complete supported text, and manage items and hidden file visibility. [File & Folder Tools guide](https://filemintapp.github.io/FileMint/en/guide.html#enable-file-folder-tools-when-needed)
-- **Image tools.** Convert, compress, resize or stitch images, generate icons, extract text with OCR and remove private metadata. FileMint saves a separate result and keeps the source. [Image tools guide](https://filemintapp.github.io/FileMint/en/guide.html#process-images-and-extract-text)
-- **Open with App and Favorite Locations.** Add your editor or terminal to Finder and save files and folders you want to find again. [User guide](https://filemintapp.github.io/FileMint/en/guide.html)
+1. [Get the latest stable DMG](https://github.com/FileMintApp/FileMint/releases/latest), drag FileMint into **Applications** and open it. Current installers are Developer ID signed, Apple notarized and stapled.
+2. To try a draft immediately, choose **New File…** in FileMint. For the right-click menu, enable the FileMint Finder extension in System Settings, then use **Finder & Folders** to set where the menu appears. FileDraw is a separate opt-in feature.
 
-## Privacy and permission boundaries
+For a fresh installation with Homebrew, use the [official FileMint tap](https://github.com/FileMintApp/homebrew-tap).
 
-- Filenames, paths, content, images and OCR results are never uploaded.
-- FileMint does not crawl folders in the background, monitor the clipboard or keep image-processing history.
-- Finder actions operate only on the current local selection inside an authorized scope.
-- Creation and image processing work offline. The main app reaches GitHub only for update checks or downloads; the Finder extension stays offline.
-- Enable the Finder extension in macOS System Settings and manage saved folder grants in FileMint's File Access settings.
+```sh
+brew install --cask filemintapp/tap/filemint
+```
 
-Read the complete [privacy policy](PRIVACY.md).
+[First-time Finder setup](https://filemintapp.github.io/FileMint/en/guide.html#complete-the-first-time-setup) · [Intel Macs, older installers and download verification](docs/INSTALL.md)
 
-## Roadmap
+## Start a file in the folder where it belongs
 
-These are unfinished directions only; the list changes with real use and feedback.
+In a configured Finder folder, right-click an empty area and choose **New File → Markdown (.md)**. The file appears in that folder. Choose **New File…** when you want to name it, change its destination or write the first lines before saving.
+
+<p align="center"><img src="website/public/images/current/templates-en.webp" width="860" alt="Templates &amp; Types with Project Brief selected and its Markdown content visible in the preview"></p>
+
+**Keep the parts you reuse.** In **Templates & Types**, save the headings and checklist for a project brief as a Markdown template. For a formatted report or budget, import an existing Word document or Excel workbook. Each new document is an independent copy. You can pick a default for each format, share templates in a `.filemint-templates` package and choose the app that opens a newly created file.
+
+<details>
+<summary>Inside the New File panel</summary>
+
+<p align="center"><img src="website/public/images/current/create-en.webp" width="500" alt="New File panel with Project Brief.md, the Coastal Journal destination and a Markdown preview of the field notes"></p>
+
+Press **⌘↩** to create or **Esc** to cancel. For copied text, choose **New File from Clipboard** to edit a draft. For a copied image, choose **Paste Image as File** to preview it and save a PNG.
+
+</details>
+
+## Work with the files you already have
+
+| When you need to… | In FileMint |
+| --- | --- |
+| Find a template or return to a project | Quick Search finds creation actions, enabled templates, saved favorites and settings. Open it in FileMint with **⌘⇧K**, or enable its global shortcut in **General** to use it from another app. |
+| Hand off a folder to an editor or terminal | Add the application in **Open with App**. Its Finder menu entry opens the selected items or the current folder. |
+| Number a set of photos | **Batch Rename** previews old and new names side by side, flags conflicts and lets you undo the last completed batch. It supports 2–1,000 items in one folder on local, writable APFS. |
+| Check a download or copy a text file’s contents | Open **File Info** to calculate and compare a SHA-256 checksum. For code or plain text, **Copy File Contents** copies the full text. The source file and decoded text are each limited to 8 MiB. |
+| Prepare an image to share | Convert, compress, resize or stitch images, make icons, extract text with OCR or remove private metadata. Image tools run locally and preserve the original. |
+
+[File and image workflows](https://filemintapp.github.io/FileMint/en/guide.html) · [Prefilled drafts with Shortcuts and Raycast on macOS 13.3+](docs/SHORTCUTS_AND_LAUNCHERS.md)
+
+## Privacy
+
+FileMint works without an account or analytics. File creation, imported document templates, checksums and image processing stay on your Mac. FileDraw reads a folder when you open it. Clipboard text and images are read only when you choose a paste or clipboard action. Manage saved folder grants in **File Access**.
+
+The Finder extension stays offline. While the app is running, automatic update checks contact GitHub at most once a week. You can turn that check off in **General** and choose when to download an update. [Privacy policy](PRIVACY.md)
+
+## On the roadmap
+
+These checklists cover planned work.
 
 <!-- #region roadmap -->
 <div class="roadmap-group">
@@ -116,33 +109,21 @@ These are unfinished directions only; the list changes with real use and feedbac
 </div>
 <!-- #endregion roadmap -->
 
-Implementation notes and completion criteria live in the [implementation roadmap (Chinese)](docs/ROADMAP.md). Share recurring file-creation needs through [Issues](https://github.com/FileMintApp/FileMint/issues), or contribute templates, translations and reproduction steps.
+[Implementation roadmap (Chinese)](docs/ROADMAP.md) · [Report a problem or propose a feature](https://github.com/FileMintApp/FileMint/issues)
 
-## Special Thanks
+## Source, license and credits
 
-Thank you to [阿逼 (@bibinocode)](https://github.com/bibinocode) for helping with FileMint's Developer ID signing and Apple notarization submission.
+Copyright **XiaoDaiGua-Ray**. Developed by **XiaoDaiGua-Ray and GPT-Astra**. Thanks to [阿逼 (@bibinocode)](https://github.com/bibinocode) for helping with Developer ID signing and the Apple notarization submission.
 
-## Buy me a coffee
+Personal, educational, research and other non-commercial use is free. Non-commercial forks, modifications and redistribution must retain the license and copyright notices. Business use, paid distribution and commercial derivatives require prior written authorization or a separate paid license. [Non-Commercial Source License](LICENSE) · [Commercial licensing](docs/COMMERCIAL_LICENSE.md)
 
-Optional donations are welcome if FileMint saves you a few interruptions. Personal and non-commercial use is free; features do not depend on donations. A donation does not purchase commercial rights.
+[Development](docs/DEVELOPMENT.md) · [Product specification](specs/SPEC.md) · [Acceptance records](docs/ACCEPTANCE.md) · [Website source](website/)
 
-<p align="center">
-  <img src="ReceivePayment/wx.JPG" width="220" alt="WeChat Pay donation QR code">&nbsp;&nbsp;
-  <img src="ReceivePayment/ali.JPG" width="220" alt="Alipay donation QR code">
-</p>
+<details>
+<summary>Support FileMint with an optional donation</summary>
 
-## Source and license
+Donations support development. Every feature is available for non-commercial use regardless of donation. Commercial licensing is handled separately.
 
-Copyright: **XiaoDaiGua-Ray**. Developers: **XiaoDaiGua-Ray and GPT-Astra**.
+<p align="center"><img src="ReceivePayment/wx.JPG" width="190" alt="WeChat Pay donation QR code"> &nbsp; <img src="ReceivePayment/ali.JPG" width="190" alt="Alipay donation QR code"></p>
 
-**Personal and non-commercial use is free. Commercial use requires prior written authorization or a separately issued paid commercial license.**
-
-| Use | Permission |
-| --- | --- |
-| Personal, educational and research use without commercial purpose | Free |
-| Non-commercial forks, modifications and redistribution | Free; retain license and copyright notices |
-| Business workflows, client work and paid services | Separate written authorization or paid commercial license |
-| Commercial derivatives, paid distribution or product integration | Separate written authorization or paid commercial license |
-
-FileMint uses its own [Non-Commercial Source License](LICENSE), **not MIT**. Source availability does not grant unrestricted commercial rights. See [commercial licensing](docs/COMMERCIAL_LICENSE.md).
-Contributors can start with [development](docs/DEVELOPMENT.md), the [SPEC](specs/SPEC.md) and [acceptance evidence](docs/ACCEPTANCE.md).
+</details>

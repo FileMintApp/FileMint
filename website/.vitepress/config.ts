@@ -24,9 +24,15 @@ export default defineConfig({
     const englishSource = `en/${chineseSource}`
     const translatedSource = english ? chineseSource : englishSource
     const canonical = pageUrl(pageData.relativePath)
+    const cover = new URL(`images/current/workspaces-${english ? 'en' : 'zh'}.jpg`, siteUrl).href
     const head: HeadConfig[] = [
       ['link', { rel: 'canonical', href: canonical }],
       ['meta', { property: 'og:type', content: 'website' }],
+      ['meta', { property: 'og:image', content: cover }],
+      ['meta', { property: 'og:image:type', content: 'image/jpeg' }],
+      ['meta', { property: 'og:image:width', content: '1520' }],
+      ['meta', { property: 'og:image:height', content: '760' }],
+      ['meta', { name: 'twitter:image', content: cover }],
       ['meta', { property: 'og:site_name', content: 'FileMint' }],
       ['meta', { property: 'og:title', content: title }],
       ['meta', { property: 'og:description', content: description }],
@@ -45,6 +51,7 @@ export default defineConfig({
     return head
   },
   markdown: {
+    image: { lazyLoading: true },
     config(md) {
       // Render the same GitHub task lists used by the README includes.
       md.core.ruler.after('inline', 'task-lists', (state) => {
@@ -66,13 +73,8 @@ export default defineConfig({
     }
   },
   head: [
-    ['meta', { name: 'theme-color', content: '#0b9b7b' }],
-    ['meta', { property: 'og:image', content: new URL('filemint-icon.png', siteUrl).href }],
-    ['meta', { property: 'og:image:type', content: 'image/png' }],
-    ['meta', { property: 'og:image:width', content: '1024' }],
-    ['meta', { property: 'og:image:height', content: '1024' }],
-    ['meta', { name: 'twitter:card', content: 'summary' }],
-    ['meta', { name: 'twitter:image', content: new URL('filemint-icon.png', siteUrl).href }],
+    ['meta', { name: 'theme-color', content: '#203a2f' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'apple-mobile-web-app-title', content: 'FileMint' }],
     ['link', { rel: 'icon', href: publicAsset('favicon.ico'), sizes: 'any' }],
     ['link', { rel: 'icon', type: 'image/png', href: publicAsset('favicon-16x16.png'), sizes: '16x16' }],
@@ -91,8 +93,8 @@ export default defineConfig({
         nav: [
           { text: 'FileDraw', link: '/#file-drawer' },
           { text: '快捷搜索', link: '/#quick-search' },
-          { text: '功能', link: '/#features' },
-          { text: '设计理念', link: '/#privacy' },
+          { text: '工具箱', link: '/#features' },
+          { text: '隐私', link: '/#privacy' },
           { text: '使用指南', link: '/guide' },
           { text: '更新记录', link: `${repository}/releases` },
           { text: '下载', link: '/#download' }
@@ -113,8 +115,8 @@ export default defineConfig({
         nav: [
           { text: 'FileDraw', link: '/en/#file-drawer' },
           { text: 'Quick Search', link: '/en/#quick-search' },
-          { text: 'Features', link: '/en/#features' },
-          { text: 'Our approach', link: '/en/#privacy' },
+          { text: 'Toolkit', link: '/en/#features' },
+          { text: 'Privacy', link: '/en/#privacy' },
           { text: 'User Guide', link: '/en/guide' },
           { text: 'Releases', link: `${repository}/releases` },
           { text: 'Download', link: '/en/#download' }
@@ -128,7 +130,7 @@ export default defineConfig({
   },
   themeConfig: {
     search: { provider: 'local', options: { locales: { root: { translations: { button: { buttonText: '搜索指南', buttonAriaLabel: '搜索指南' }, modal: { noResultsText: '没有找到相关内容', resetButtonTitle: '清除搜索', footer: { selectText: '选择', navigateText: '切换', closeText: '关闭' } } } } } } },
-    logo: { src: '/filemint-icon.png', alt: 'FileMint' },
+    logo: { src: '/apple-touch-icon.png', alt: '' },
     siteTitle: 'FileMint',
     socialLinks: [{ icon: 'github', link: repository }],
     outline: { level: 'deep', label: 'On this page' },

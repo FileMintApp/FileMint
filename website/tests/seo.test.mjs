@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readFileSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import config from '../.vitepress/config.ts'
 
@@ -64,12 +65,16 @@ test('sitemap uses the official production base and excludes error pages', () =>
   ])
 })
 
-test('social previews use an absolute image URL including the production base', () => {
-  const image = site + 'filemint-icon.png'
-  assert.deepEqual(entries(config.head, 'meta', 'property', 'og:image'), [
-    { property: 'og:image', content: image }
-  ])
-  assert.deepEqual(entries(config.head, 'meta', 'name', 'twitter:image'), [
-    { name: 'twitter:image', content: image }
-  ])
+test('sharing a translated page uses the matching README cover at the production URL', async () => {
+  for (const [lang, relativePath, readme] of [
+    ['zh', 'index.md', 'README.zh-CN.md'], ['en', 'en/index.md', 'README.md']
+  ]) {
+    const head = await config.transformHead({ pageData: { relativePath }, title: 'FileMint', description: '' })
+    const path = `images/current/workspaces-${lang}.jpg`
+    const image = site + path
+    assert.deepEqual(entries(head, 'meta', 'property', 'og:image'), [{ property: 'og:image', content: image }])
+    assert.deepEqual(entries(head, 'meta', 'name', 'twitter:image'), [{ name: 'twitter:image', content: image }])
+    assert.ok(statSync(new URL('../public/' + path, import.meta.url)).size > 0)
+    assert.ok(readFileSync(new URL('../../' + readme, import.meta.url), 'utf8').includes('website/public/' + path))
+  }
 })

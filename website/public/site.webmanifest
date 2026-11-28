@@ -1,12 +1,12 @@
 {
   "name": "FileMint",
   "short_name": "FileMint",
-  "description": "Create a new file right where you are working.",
+  "description": "Browse folders with FileDraw and create files from Finder.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
-  "background_color": "#fbfcfa",
-  "theme_color": "#0b9b7b",
+  "background_color": "#f9f9f4",
+  "theme_color": "#203a2f",
   "icons": [
     {
       "src": "./web-app-manifest-192x192.png",

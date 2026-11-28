@@ -315,6 +315,12 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
 
 ## Product presentation
 
+- Carry the native redesign's porcelain, graphite and mint palette into the
+  website and bilingual READMEs. Introduce workflows with real windows using
+  curated example files. The website may frame a window against the design
+  study's coastline; keep its controls intact and offer the original capture
+  at a readable size. Identify development-build visuals until that UI ships
+  and keep stable downloads connected to the public release.
 - The bilingual website uses a workflow-led landing page: a real product capture,
   selectable File Drawer, creation, image, Open with App and Quick Search scenarios, a compact capability overview, local
   processing facts, installation FAQ and a clear download action. Keep the mint
@@ -327,16 +333,18 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   across the scenarios, with readable labels at narrow widths.
 - Lead both homepages and READMEs with FileDraw, the public name for the native
   file drawer. Use File Drawer / 文件抽屉 when referring to the in-app controls.
-  Put an entry to the walkthrough next to the hero download and the README
-  player ahead of the Finder and other tool workflows. Show real
+  Put an entry to the walkthrough next to the hero download and feature it
+  in the README before the Finder and other tool workflows. Show real
   matching-language captures of browsing, folder search and selected-item
   actions. Both homepages and READMEs use the same silent recording of the English
   interface, with on-screen shortcut labels, a text description and
   user-controlled playback.
   Record one continuous walkthrough from the closed drawer through opening,
   folder navigation, search, Quick Look and file actions, then show the drawer
-  closing and reopening from the screen edge. Embed the MP4 in the READMEs as a
-  GitHub video attachment and link to the repository MP4 for direct access.
+  closing and reopening from the screen edge. Link directly to the repository
+  MP4 in both READMEs. Use an embedded GitHub attachment when available for
+  the same recording, or a matching linked still that opens the website player.
+  Label earlier recordings separately if retained for GitHub playback.
   Link to setup and keyboard use in both guides. Explain that the drawer is off
   by default, opens while FileMint is running and browses folders with the
   user's authorization.

@@ -1,41 +1,38 @@
 ---
-title: Privacy
-description: Read how FileMint handles local files, images, explicit clipboard access, Finder folder permissions and update checks, without accounts or usage analytics.
+title: How FileMint handles your data
+description: See when FileMint reads files and the clipboard, which preferences stay on your Mac, and what GitHub receives during an update check.
 ---
 
-# Privacy should not be a guess
+# How FileMint handles your data
 
-FileMint creates files, stores document templates, batch renames items, calculates checksums and processes images on your Mac. It does not require an account or collect usage analytics.
+File creation, templates, image processing and text recognition run on your Mac. FileMint requires no account and includes no advertising or usage analytics. File names, paths and contents are never uploaded to FileMint.
 
-## Data access you initiate
+## When an action reads your data {#data-access-you-initiate}
 
-- **New File from Clipboard** reads plain text once only when you explicitly choose the action. It does not monitor the clipboard or save a file automatically.
-- **Open the current folder with an app** passes only Finder's captured, authorized directory to a local app you configured. The terminal controls what it does afterward.
+| Your action | What FileMint reads |
+| --- | --- |
+| Paste or create a file from the clipboard | Text is read when you paste or choose the command. New File from Clipboard uses one plain-text item to fill in a draft. Create writes the file. |
+| Paste Image as File | Choosing the command reads the clipboard image for a preview. Confirm to save a PNG. FileMint never monitors the clipboard or keeps a clipboard history. |
+| Copy File Contents | FileMint reads one supported text file you select. Source and decoded text are each limited to 8 MiB. Only a complete, validated result reaches the clipboard. Failure or cancellation publishes no partial text. |
+| Open File Info | Opening the window reads the selected file’s metadata. Clicking Calculate reads its contents. Checksums stay in that window until you choose to copy or compare them. |
+| Open FileDraw or Quick Search | The drawer lists the authorized folder you open, on demand, and filters its listing by name. Quick Search matches local actions, templates, favorites and settings. Its query and selection stay in memory for the current session. |
+| Use Resource Tools | FileMint reads only the local images you select. Previews and OCR results are released when the window closes. You choose when to copy text, save a TXT file or export an image. Metadata removal checks a new copy and preserves the original. |
 
-- **Favorite Locations** stores bookmarks and display details only for local items you add. It does not crawl folders or read file contents.
-- **Remove Private Metadata** processes only local images you choose and writes a new copy after a readback check. Images are not uploaded and the original stays unchanged.
-- **Toggle Hidden Files** sends `⌘⇧.` only to Finder when you choose the context-menu command. Finder changes the display. You manage the permission to send the shortcut under Device Control and Data Access on macOS 27 or later, or Accessibility on earlier versions.
-- **Batch Rename** acts only on files or folders you select and confirm, without reading their contents or traversing subfolders. Operation records needed for recovery and the most recent undo stay on your Mac and are not uploaded.
-- **File Info and checksums** reads metadata when opened and file contents only after you click Calculate. Results stay in the current window without a saved checksum history. Copying results and comparing an expected value require your action.
-- **Copy File Contents** reads the selected text file only after its explicit Finder action. Source and decoded text are each limited to 8 MiB. Content is fully validated before clipboard publication and is not uploaded, logged or cached. Failure or cancellation does not publish partial results.
-- **Quick Search** matches existing actions, templates, favorites and settings locally without crawling folders. Queries and selection remain in memory for the current app session. The optional global shortcut registers only the configured combination with macOS; it does not record unrelated keys or require Input Monitoring or Accessibility permission.
+## What stays on your Mac {#what-it-does-not-collect}
 
-## What it does not collect
+**Templates and preferences.** When you import a Word or Excel template, FileMint copies the chosen document into its private directory. It uses that independent copy for new files. Later edits to the source do not sync. Enabled templates, preferences and the favorite files and folders you add are also stored locally. FileMint never crawls or badges files in the background.
 
-- Filenames, paths and content are never uploaded.
-- It does not crawl folders, badge files or enumerate files in the background.
-- It does not monitor the clipboard. Text is read when pasted or when you choose New File from Clipboard; an image is read when you choose Paste Image as File. Copying names, paths, editor text or OCR results requires your explicit action. Previewing an image does not save a file.
-- Importing a Word or Excel template reads only the document you choose and stores an independent copy in the app’s private directory. Templates are not uploaded, and later changes to the original are not tracked.
-- Open with App passes selected items or the current directory to a local app you configured without changing default file associations. The target app is responsible for what it does next.
-- File & Folder Tools acts only on items you explicitly select inside an authorized scope, without crawling folders or uploading names, paths or operation state. Copying names or paths and batch renaming do not read file contents; checksum calculation reads the selected file as described above. Delete Permanently acts only on captured selected items and does not log paths or content. AirDrop hands selected file URLs only to macOS's system sharing service, which handles recipient selection.
-- Resource Tools acts only on images you explicitly choose. Conversion, compression, resizing, stitching and OCR run locally; originals stay intact, and images, text results and processing history are not uploaded or retained.
+**Folder access.** Your chosen folder locations and permission bookmarks are stored locally. Review or remove remembered folder grants in **File Access**. The drawer remembers the last location by default. A saved path alone grants no access.
+
+**File operations.** Copying names or paths and batch renaming use information about the selected items without reading file contents. Records for interrupted renames and the most recent undo stay on your Mac. Delete Permanently handles the selected items using your confirmation setting and does not log their paths or contents. **Open with App** hands selected items or the current folder to the local app you choose. That app controls what happens next.
+
+**Keyboard permissions.** The global shortcuts for File Drawer and Quick Search register while FileMint runs. Quick Search requires neither Input Monitoring nor Accessibility access. **Toggle Hidden Files** is a separate action that sends `⌘⇧.` to Finder when you click it. Manage that permission in **Device Control and Data Access** on macOS 27 and later, or **Accessibility** on earlier versions.
 
 ## When it uses the network
 
-The main app uses GitHub to check for and retrieve updates. Automatic checks are enabled by default and can be disabled in General. They run only while FileMint is running, at most once every 7 days, and fetch release metadata only. Manual checks are also available. Downloading, installing and relaunching require you to choose Update and Restart; there are no automatic background downloads. The Finder extension stays offline.
+- **Checking the version.** The main app requests public release information from GitHub. Automatic checks start enabled and run at most once every seven days while FileMint is running. Turn them off in **General** or check manually in **About**.
+- **Downloading an update.** Choosing **Update and Restart** requests the update feed and signed installer. GitHub receives ordinary connection information, such as the IP address and a User-Agent that includes the app version. Requests exclude filenames, folder paths, clipboard contents and account credentials. The Finder extension stays offline.
+- **Visiting the website.** Pages that display the latest stable version request its metadata from GitHub’s public API. This request does not read local files or include account credentials.
+- **Using system services.** AirDrop hands your selection to the macOS share service, where you choose the recipient. Checksums are calculated locally. Download known cloud placeholders in Finder first. Opening other cloud-backed files may cause their provider to retrieve the contents.
 
-When a website page opens, it requests the latest stable release metadata from GitHub’s public API to display the version and download link. This request does not read your local files or send account credentials.
-
-Checksum calculation does not send files to a remote processing service. Download known cloud placeholders in Finder first. Ordinary reads of other files may still cause macOS or a cloud provider to retrieve content; fully offline access is not guaranteed for every storage location.
-
-Read the complete [privacy policy on GitHub](https://github.com/FileMintApp/FileMint/blob/main/PRIVACY.md).
+[Read the full privacy policy on GitHub](https://github.com/FileMintApp/FileMint/blob/main/PRIVACY.md).

@@ -1,8 +1,8 @@
 ---
 layout: home
 titleTemplate: false
-title: FileMint — FileDraw and Finder Tools for Mac
-description: Open FileDraw from the screen edge with a shortcut. Find files by name, preview with Quick Look and act on them. FileMint also offers Finder file creation, Quick Search and local image tools.
+title: FileMint — FileDraw for macOS and a toolkit for Finder
+description: Preview FileDraw at the screen edge, then explore Finder file creation, reusable templates, batch renaming and local image tools in the native macOS app.
 ---
 
 <LandingPage lang="en">
