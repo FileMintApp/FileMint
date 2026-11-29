@@ -88,7 +88,7 @@ enum FileMintStyle {
     }
 
     private typealias FolderColors = (tab: NSColor, top: NSColor, bottom: NSColor, edge: NSColor)
-    static let folderGlyph = drawFolder {
+    @MainActor static let folderGlyph = drawFolder {
         (srgbColor(0x779F89), srgbColor(0xB7D0BF), srgbColor(0x88AD98), srgbColor(0x6F9681).withAlphaComponent(0.55))
     }
 
@@ -130,12 +130,12 @@ enum FileMintStyle {
     }
 }
 
-struct FileMintPalette {
+final class FileMintPalette: Sendable {
     let accentNS: NSColor
     let selectionNS: NSColor
     let strongNS: NSColor
     let onStrongNS: NSColor
-    let folderGlyph: NSImage
+    @MainActor private(set) lazy var folderGlyph = FileMintStyle.folderGlyph(accent: accentNS, selection: selectionNS)
 
     var accent: Color { Color(nsColor: accentNS) }
     var selection: Color { Color(nsColor: selectionNS) }
@@ -148,10 +148,9 @@ struct FileMintPalette {
         selectionNS = FileMintStyle.adaptive(selection.0, selection.1)
         strongNS = FileMintStyle.adaptive(strong.0, strong.1)
         onStrongNS = FileMintStyle.adaptive(0xFFFFFF, onStrongDark)
-        folderGlyph = FileMintStyle.folderGlyph(accent: accentNS, selection: selectionNS)
     }
 
-    private init(rgb: UInt32) {
+    private convenience init(rgb: UInt32) {
         let light = AppAccentPalette(rgb: rgb, dark: false)
         let dark = AppAccentPalette(rgb: rgb, dark: true)
         self.init(accent: (light.accent, dark.accent), selection: (light.selection, dark.selection),
