@@ -29,10 +29,11 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   wrapper name before replacement.
   Respect normal FileMint termination and leave the previous app installed if
   it declines to quit. Replace the bundle atomically and restore the prior
-  bundle if installed signature verification fails before launch. Use only the
-  installed path for launch, clean up the current run's temporary registrations,
-  and verify the resulting Finder registration. Finder enablement remains under
-  macOS user control. This workflow is local to the development Mac.
+  bundle if installed signature verification fails before launch. Clean up the
+  current run's temporary registrations, open only the installed app, then
+  verify the resulting Finder registration. Launch can trigger discovery of the
+  embedded extension. Finder enablement remains under macOS user control.
+  This workflow is local to the development Mac.
 
 ## Distribution
 

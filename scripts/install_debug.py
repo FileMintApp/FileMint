@@ -204,17 +204,18 @@ def installed_finder_registration():
 
 def launch_installed(previous_finder_pids, previous_election):
     run(LSREGISTER, "-f", APP)
+    # Launch Services may discover the embedded extension only at first launch.
+    run("/usr/bin/open", "-a", APP)
+    if not wait_for(lambda: process_ids(APP / "Contents/MacOS/FileMint"), 15):
+        raise InstallError(f"Launch did not produce a running FileMint at {APP}")
+    print(f"Running FileMint at {APP}", flush=True)
+
     registration = wait_for(installed_finder_registration, 10)
     if not registration:
         registered = ", ".join(str(path) for path, _ in finder_registrations()) or "none"
         raise InstallError(f"Expected one Finder extension at the installed path. Registrations: {registered}")
     extension_path, election = registration[0]
     print(f"Finder extension registered at {extension_path}", flush=True)
-
-    run("/usr/bin/open", "-a", APP)
-    if not wait_for(lambda: process_ids(APP / "Contents/MacOS/FileMint"), 15):
-        raise InstallError(f"Launch did not produce a running FileMint at {APP}")
-    print(f"Running FileMint at {APP}", flush=True)
     if previous_election in ("+", "-") and previous_election != election:
         print("Finder extension election changed. Check the system's Finder Extensions setting.", file=sys.stderr)
     if election == "+":
