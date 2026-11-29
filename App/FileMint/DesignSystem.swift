@@ -135,7 +135,16 @@ final class FileMintPalette: Sendable {
     let selectionNS: NSColor
     let strongNS: NSColor
     let onStrongNS: NSColor
-    @MainActor private(set) lazy var folderGlyph = FileMintStyle.folderGlyph(accent: accentNS, selection: selectionNS)
+
+    // Swift 6.1–6.3 require the backing storage itself to be actor-isolated.
+    @MainActor private var cachedFolderGlyph: NSImage?
+
+    @MainActor var folderGlyph: NSImage {
+        if let cachedFolderGlyph { return cachedFolderGlyph }
+        let image = FileMintStyle.folderGlyph(accent: accentNS, selection: selectionNS)
+        cachedFolderGlyph = image
+        return image
+    }
 
     var accent: Color { Color(nsColor: accentNS) }
     var selection: Color { Color(nsColor: selectionNS) }
