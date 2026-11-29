@@ -6,6 +6,7 @@ import SwiftUI
 final class FileDrawerBrowserFocus {
     weak var collection: NSCollectionView?
     weak var searchField: NSTextField?
+    weak var searchOutline: FileDrawerSearchOutlineView?
 
     func focusSearch(in model: FileDrawerModel) {
         guard model.presented, model.pathMenu == nil, model.actionPalette == nil, !model.interacting,
@@ -14,11 +15,17 @@ final class FileDrawerBrowserFocus {
         window.makeFirstResponder(searchField)
     }
 
-    func restore(_ model: FileDrawerModel) {
-        DispatchQueue.main.async { [weak self, weak collection, weak model] in
-            guard let model, let collection, self?.collection === collection else { return }
-            self?.focusFiles(in: model)
+    func restore(_ model: FileDrawerModel, search: Bool = false) {
+        DispatchQueue.main.async { [weak self, weak model] in
+            guard let model else { return }
+            if search { self?.focusSearch(in: model) }
+            else { self?.focusFiles(in: model) }
         }
+    }
+
+    func stepFiles(by delta: Int) {
+        guard let collection = collection as? DrawerCollection else { return }
+        collection.owner?.handleArrow(delta < 0 ? 126 : 125, in: collection)
     }
 
     func focusFiles(in model: FileDrawerModel) {
@@ -43,7 +50,7 @@ struct FileDrawerSearchField: NSViewRepresentable {
         field.isBezeled = false
         field.isBordered = false
         field.drawsBackground = false
-        field.focusRingType = .exterior
+        field.focusRingType = .none
         field.font = .systemFont(ofSize: 12)
         field.textColor = FileMintStyle.inkNS
         field.usesSingleLineMode = true
@@ -93,6 +100,60 @@ struct FileDrawerSearchField: NSViewRepresentable {
     }
 }
 
+/// Draw over the complete search bar while AppKit continues to own its text editor.
+struct FileDrawerSearchOutline: NSViewRepresentable {
+    @Environment(\.fileMintPalette) private var palette
+    let focus: FileDrawerBrowserFocus
+
+    func makeNSView(context: Context) -> FileDrawerSearchOutlineView {
+        let view = FileDrawerSearchOutlineView(focus: focus)
+        focus.searchOutline = view
+        return view
+    }
+
+    func updateNSView(_ view: FileDrawerSearchOutlineView, context: Context) {
+        view.accentColor = palette.accentNS
+    }
+}
+
+final class FileDrawerSearchOutlineView: NSView {
+    private let focus: FileDrawerBrowserFocus
+    var accentColor = FileMintPalette.mint.accentNS {
+        didSet { if oldValue != accentColor { needsDisplay = true } }
+    }
+
+    init(focus: FileDrawerBrowserFocus) {
+        self.focus = focus
+        super.init(frame: .zero)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    var isSearchFocused: Bool {
+        guard let window, window.isKeyWindow, let field = focus.searchField,
+              field.window === window, let editor = field.currentEditor() else { return false }
+        return window.firstResponder === editor
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let focused = isSearchFocused
+        let width: CGFloat = focused ? 1.5 : 0.7
+        let inset = width / 2
+        let outline = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset),
+                                   xRadius: 6 - inset, yRadius: 6 - inset)
+        outline.lineWidth = width
+        (focused ? accentColor : FileMintStyle.lineNS).setStroke()
+        outline.stroke()
+    }
+}
+
 /// One native collection owns keyboard selection and drag sessions in both layouts.
 struct FileDrawerBrowser: NSViewRepresentable {
     @Environment(\.fileMintPalette) private var palette
@@ -137,7 +198,8 @@ struct FileDrawerBrowser: NSViewRepresentable {
         guard let collection = scroll.documentView as? DrawerCollection else { return }
         collection.find = find
         context.coordinator.applyPalette(palette, to: collection)
-        context.coordinator.update(collection: collection, entries: entries, version: resultsVersion, mode: mode, chinese: chinese)
+        context.coordinator.update(collection: collection, entries: entries, version: resultsVersion,
+                                   mode: mode, dateFirst: model.sort == .date, chinese: chinese)
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
@@ -152,6 +214,7 @@ struct FileDrawerBrowser: NSViewRepresentable {
         private(set) var entries: [FileDrawerEntry] = []
         private(set) var chinese = false
         private var mode: FileDrawerViewMode = .list
+        private var dateFirst = false
         private var version: Int?
         private var palette: FileMintPalette
         private var revealVersion: Int
@@ -172,11 +235,12 @@ struct FileDrawerBrowser: NSViewRepresentable {
             for case let cell as DrawerFileCell in collection.visibleItems() { cell.applyPalette(palette) }
         }
 
-        func update(collection: NSCollectionView, entries next: [FileDrawerEntry], version: Int, mode: FileDrawerViewMode, chinese: Bool) {
+        func update(collection: NSCollectionView, entries next: [FileDrawerEntry], version: Int, mode: FileDrawerViewMode,
+                    dateFirst: Bool, chinese: Bool) {
             guard version == model.resultsVersion else { return }
             updating = true
             defer { updating = false }
-            if self.version != version || self.mode != mode || self.chinese != chinese {
+            if self.version != version || self.mode != mode || self.dateFirst != dateFirst || self.chinese != chinese {
                 // Remove obsolete native indices while the old data is still installed.
                 if next.count < entries.count, collection.selectionIndexPaths.contains(where: { $0.item >= next.count }) {
                     collection.selectionIndexPaths = []
@@ -184,6 +248,7 @@ struct FileDrawerBrowser: NSViewRepresentable {
                 entries = next
                 self.version = version
                 self.mode = mode
+                self.dateFirst = dateFirst
                 self.chinese = chinese
                 collection.collectionViewLayout?.invalidateLayout()
                 collection.reloadData()
@@ -260,7 +325,7 @@ struct FileDrawerBrowser: NSViewRepresentable {
         func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
             let item = collectionView.makeItem(withIdentifier: DrawerFileCell.identifier, for: indexPath)
             if let cell = item as? DrawerFileCell, entries.indices.contains(indexPath.item) {
-                cell.configure(entries[indexPath.item], mode: mode, chinese: chinese)
+                cell.configure(entries[indexPath.item], mode: mode, dateFirst: dateFirst, chinese: chinese)
                 cell.applyPalette(palette)
             }
             return item
@@ -399,7 +464,9 @@ private final class DrawerCollection: NSCollectionView {
     }
 
     @objc private func performAction(_ sender: NSMenuItem) {
-        if let owner, let action = FileDrawerAction(rawValue: sender.tag) { action.run(owner.model) }
+        guard let owner, let action = FileDrawerAction(rawValue: sender.tag) else { return }
+        if action == .findInFolder { find?() }
+        else { action.run(owner.model) }
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -417,6 +484,10 @@ private final class DrawerCollection: NSCollectionView {
             guard !model.isSearching else { return true }
             selectionIndexPaths = Set(owner.entries.indices.map { IndexPath(item: $0, section: 0) })
             owner.syncSelection(self)
+        case .deselectAll:
+            guard !model.isSearching else { return true }
+            selectionIndexPaths = []
+            owner.syncSelection(self)
         case .newFolder, .newFile, .close, .pin, .togglePlaces, .goToPlaceMenu, .actions, .place:
             return command.runWindowCommand(in: model)
         case .chooseFolder: model.chooseFolder()
@@ -427,9 +498,14 @@ private final class DrawerCollection: NSCollectionView {
         case .listView: model.setViewMode(.list)
         case .compactView: model.setViewMode(.compact)
         case .togglePreview:
-            if model.previewURL != nil { model.closePreview() } else { FileDrawerAction.preview.run(model) }
+            if !event.isARepeat {
+                if model.manualPreview != nil { model.closePreview() } else { FileDrawerAction.preview.run(model) }
+            }
         case .escape:
-            if model.previewURL != nil { model.closePreview() } else { model.close() }
+            if !event.isARepeat {
+                if model.hasPreview { model.closePreview() } else { model.close() }
+            }
+        case .file(.copyPaths) where model.selection.isEmpty: FileDrawerAction.copyDirectoryPath.run(model)
         case let .file(action): action.run(model)
         }
         return true
@@ -439,6 +515,11 @@ private final class DrawerCollection: NSCollectionView {
         guard let model = owner?.model else { return super.keyDown(with: event) }
         if let menu = model.pathMenu {
             if event.keyCode == 53 { model.closePathMenu(menu.id) }
+            return
+        }
+        if event.keyCode == 48, event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+           window?.firstResponder === self, model.manualPreview != nil {
+            model.focusPreviewContent?()
             return
         }
         if (123...126).contains(event.keyCode),
@@ -498,6 +579,7 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
     private let size = NSTextField(labelWithString: "")
     private let date = NSTextField(labelWithString: "")
     private var mode: FileDrawerViewMode = .list
+    private var dateFirst = false
     private var renameField: NSTextField?
     private var entry: FileDrawerEntry?
     private weak var renameModel: FileDrawerModel?
@@ -527,7 +609,10 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
     override var highlightState: NSCollectionViewItem.HighlightState { didSet { paintSelection() } }
 
     func applyPalette(_ palette: FileMintPalette) {
-        symbol.contentTintColor = palette.accentNS
+        if let entry, entry.isDirectory && !entry.isOffline && !entry.isLink {
+            symbol.image = palette.folderGlyph
+        }
+        symbol.contentTintColor = entry?.isOffline == true || entry?.isLink == true ? palette.accentNS : nil
         (view as? DrawerCellBackground)?.selectionColor = palette.selectionNS
         (view as? DrawerCellBackground)?.accentColor = palette.accentNS
     }
@@ -538,22 +623,27 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
         view.setAccessibilitySelected(isSelected)
     }
 
-    func configure(_ entry: FileDrawerEntry, mode: FileDrawerViewMode, chinese: Bool) {
+    func configure(_ entry: FileDrawerEntry, mode: FileDrawerViewMode, dateFirst: Bool, chinese: Bool) {
         if self.entry?.isSameItem(as: entry) != true { endRename() }
         self.entry = entry
         self.mode = mode
+        self.dateFirst = dateFirst
         name.stringValue = entry.name
         size.stringValue = entry.isOffline ? (chinese ? "未下载" : "Offline")
             : entry.isDirectory ? (chinese ? "文件夹" : "Folder")
             : entry.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "—"
-        date.stringValue = entry.modified?.formatted(date: .numeric, time: .omitted) ?? "—"
+        date.stringValue = entry.modified.map {
+            Calendar.current.isDateInToday($0) ? $0.formatted(date: .omitted, time: .shortened)
+                : $0.formatted(date: .numeric, time: .omitted)
+        } ?? "—"
         if entry.isOffline || entry.isLink {
             symbol.image = NSImage(systemSymbolName: entry.isOffline ? "icloud.slash" : "link", accessibilityDescription: nil)
-        } else {
-            symbol.image = entry.isDirectory ? FileMintStyle.folderGlyph : FileMintStyle.documentGlyph(entry.url.pathExtension)
+        } else if !entry.isDirectory {
+            symbol.image = FileMintStyle.documentGlyph(entry.url.pathExtension)
         }
         let kind = entry.isDirectory ? (chinese ? "文件夹" : "Folder") : (chinese ? "文件" : "File")
-        view.setAccessibilityLabel([entry.name, kind, size.stringValue, date.stringValue].joined(separator: ", "))
+        let fullDate = entry.modified?.formatted(date: .abbreviated, time: .shortened) ?? "—"
+        view.setAccessibilityLabel([entry.name, kind, size.stringValue, fullDate].joined(separator: ", "))
         view.toolTip = entry.name
         paintSelection()
         view.needsLayout = true
@@ -646,9 +736,9 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
             size.alignment = .center
             date.isHidden = true
         } else {
-            let showDate = mode == .list && width >= 420
-            let dateWidth: CGFloat = showDate ? 88 : 0
-            let sizeWidth: CGFloat = mode == .compact || width < 200 ? 0 : min(75, width / 4)
+            let showDate = dateFirst ? width >= 160 : mode == .list && width >= 420
+            let dateWidth: CGFloat = showDate ? min(96, width * 0.36) : 0
+            let sizeWidth: CGFloat = mode == .compact || width < (dateFirst ? 365 : 200) ? 0 : min(75, width / 4)
             size.isHidden = sizeWidth == 0
             let iconSize: CGFloat = mode == .compact ? 18 : 27
             symbol.frame = NSRect(x: 7, y: (height - iconSize) / 2, width: iconSize, height: iconSize)

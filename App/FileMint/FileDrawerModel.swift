@@ -21,6 +21,14 @@ struct FileDrawerPathMenu: Identifiable {
     var error: String?
 }
 
+struct FileDrawerManualPreview: Equatable {
+    enum Status: Equatable { case loading, ready, unavailable }
+    let entry: FileDrawerEntry
+    var index: Int
+    var count: Int
+    var status: Status
+}
+
 /// The chosen root owns the grant. Navigation, workers and drafts retain it
 /// independently, so a panel closing cannot revoke access underneath a worker.
 final class FileDrawerGrant: Sendable {
@@ -92,9 +100,11 @@ struct FileDrawerLocation: Sendable {
 final class FileDrawerModel: ObservableObject {
     let settings: PreferencesModel
     let favorites: FavoriteLocationsModel
+    let pasteboard: NSPasteboard
     private let placeHome: URL
     weak var window: NSWindow?
     var interactionEnded: (() -> Void)?
+    var focusPreviewContent: (() -> Void)?
     private var draftCloseObserver: AnyCancellable?
     weak var draftWindow: NSWindow? {
         didSet {
@@ -124,14 +134,16 @@ final class FileDrawerModel: ObservableObject {
             if selection != oldValue {
                 closeActionPalette()
                 if let renamingEntry, selection != [renamingEntry.url] { cancelRename() }
-                schedulePreview()
+                updateSelectionPreview()
             }
         }
     }
     @Published var query = "" { didSet { if oldValue != query { cancelRename(); updateSearch() } } }
     @Published var renamingEntry: FileDrawerEntry?
     @Published private(set) var actionPalette: FileDrawerActionSession?
+    private(set) var actionReturnsToSearch = false
     private var actionValidation: Task<Void, Error>?
+    @Published private(set) var moveDestinationList: FileDrawerMoveDestinationList?
     @Published private(set) var applicationList: FileDrawerApplicationList?
     private var applicationDiscovery: Task<Void, Never>?
     private var applicationTask: Task<Void, Never>?
@@ -140,9 +152,11 @@ final class FileDrawerModel: ObservableObject {
     private struct SortOrder: Equatable {
         let field: FileDrawerSort
         let ascending: Bool
+        let foldersFirst: Bool
         init(_ options: FileDrawerPreferences) {
             field = options.sort
             ascending = options.sortAscending
+            foldersFirst = options.foldersFirst
         }
     }
     @Published private var order: SortOrder
@@ -159,6 +173,15 @@ final class FileDrawerModel: ObservableObject {
         get { order.ascending }
         set { if order.ascending != newValue { saveSort(order.field, ascending: newValue) } }
     }
+    var foldersFirst: Bool {
+        get { order.foldersFirst }
+        set {
+            var options = settings.committedPreferences.fileDrawer
+            guard options.foldersFirst != newValue else { return }
+            options.foldersFirst = newValue
+            if !settings.setFileDrawer(options) { message = settings.lastError }
+        }
+    }
     @Published private(set) var isSearching = false
     @Published private(set) var resultsVersion = 0
     var viewMode: FileDrawerViewMode { settings.committedPreferences.fileDrawer.viewMode }
@@ -173,7 +196,13 @@ final class FileDrawerModel: ObservableObject {
     @Published var busy = false { didSet { if !busy { finishPendingRootChange() } } }
     @Published var message: String?
     @Published private(set) var defaultLocationNeedingAccess: URL?
-    @Published private(set) var previewURL: URL?
+    @Published private(set) var inlinePreviewURL: URL?
+    @Published private(set) var manualPreview: FileDrawerManualPreview?
+    var hasPreview: Bool { manualPreview != nil || inlinePreviewURL != nil }
+    var previewURL: URL? {
+        if let manualPreview { return manualPreview.status == .ready ? manualPreview.entry.url : nil }
+        return inlinePreviewURL
+    }
     @Published private(set) var location: FileDrawerLocation? {
         didSet {
             let components = directory?.pathComponents ?? []
@@ -269,11 +298,12 @@ final class FileDrawerModel: ObservableObject {
 
     init(settings: PreferencesModel, favorites: FavoriteLocationsModel,
          placeHome: URL = DefaultFolders.resolvedUserHomeDirectory(fileManager: .default),
-         lastLocationKey: String = "fileDrawer.lastLocation") {
+         lastLocationKey: String = "fileDrawer.lastLocation", pasteboard: NSPasteboard = .general) {
         self.settings = settings
         self.favorites = favorites
         self.placeHome = placeHome.standardizedFileURL
         self.lastLocationKey = lastLocationKey
+        self.pasteboard = pasteboard
         order = SortOrder(settings.committedPreferences.fileDrawer)
         rootObserver = settings.directoryAccessChanged.sink { [weak self] in
             guard let self, self.presented else { return }
@@ -331,14 +361,15 @@ final class FileDrawerModel: ObservableObject {
         closeActionPalette()
         cancelSearch()
         guard presented, listingTask == nil, let index = searchIndex else { return }
-        if query.isEmpty && sort == index.sort && sortAscending == index.ascending {
+        if query.isEmpty && sort == index.sort && sortAscending == index.ascending && foldersFirst == index.foldersFirst {
             applyResults(index.all)
             return
         }
         isSearching = true
         let generation = searchGeneration, requestedQuery = query, requestedOrder = order
         let search = Task.detached(priority: .userInitiated) {
-            let ordered = try index.ordered(by: requestedOrder.field, ascending: requestedOrder.ascending)
+            let ordered = try index.ordered(by: requestedOrder.field, ascending: requestedOrder.ascending,
+                                            foldersFirst: requestedOrder.foldersFirst)
             return (ordered, try ordered.matching(requestedQuery))
         }
         searchTask = search
@@ -363,8 +394,8 @@ final class FileDrawerModel: ObservableObject {
             let remaining = selection.filter { matches.index(of: $0) != nil }
             if remaining != selection {
                 selection = remaining
-            } else if previewURL == nil {
-                schedulePreview()
+            } else if manualPreview != nil || inlinePreviewURL == nil {
+                updateSelectionPreview()
             }
         }
     }
@@ -558,10 +589,10 @@ final class FileDrawerModel: ObservableObject {
 
     func copyDirectoryPath() {
         guard presented, let directory else { return }
-        NSPasteboard.general.clearContents()
-        if !NSPasteboard.general.setString(directory.path, forType: .string) {
-            message = text("Could not copy the folder path.", "无法拷贝文件夹路径。")
-        }
+        pasteboard.clearContents()
+        message = pasteboard.setString(directory.path, forType: .string)
+            ? text("Folder path copied.", "已复制当前目录路径。")
+            : text("Could not copy the folder path.", "无法复制文件夹路径。")
     }
 
     func back() { if canBack { jump(historyIndex - 1) } }
@@ -608,7 +639,8 @@ final class FileDrawerModel: ObservableObject {
                 guard rows.contains(where: { $0.isSameItem(as: item) }) else { throw FileMoveError.sourceChanged }
                 try destination.folder.validate(item)
             }
-            return (try FileDrawerSearchIndex(rows, sort: requestedOrder.field, ascending: requestedOrder.ascending), destination)
+            return (try FileDrawerSearchIndex(rows, sort: requestedOrder.field, ascending: requestedOrder.ascending,
+                                             foldersFirst: requestedOrder.foldersFirst), destination)
         }
         listingTask = listing
         Task {
@@ -805,22 +837,68 @@ final class FileDrawerModel: ObservableObject {
         p.autoPreview = value
         settings.setFileDrawer(p)
     }
-    func schedulePreview() { requestPreview(manual: false) }
-    func preview() { requestPreview(manual: true) }
+    func schedulePreview() {
+        if manualPreview == nil { requestAutomaticPreview() }
+    }
+
+    func preview() {
+        guard selectedEntries.count == 1, selectedEntries.first?.canPreview == true else { return }
+        updateManualPreview()
+    }
+
     func closePreview() {
+        cancelPreviewWork()
+        if manualPreview != nil { manualPreview = nil }
+        if inlinePreviewURL != nil { inlinePreviewURL = nil }
+    }
+
+    private func cancelPreviewWork() {
         previewTask?.cancel()
         previewTask = nil
         if let pendingThumbnail { QLThumbnailGenerator.shared.cancel(pendingThumbnail.request) }
         pendingThumbnail = nil
-        previewURL = nil
     }
-    private func requestPreview(manual: Bool) {
+
+    private func updateSelectionPreview() {
+        if manualPreview == nil { requestAutomaticPreview() }
+        else { updateManualPreview() }
+    }
+
+    private func updateManualPreview() {
+        guard presented, !busy, selection.count == 1, let item = selectedEntries.first,
+              let index = visibleIndex(for: item.url), let location else { closePreview(); return }
+        if var current = manualPreview, current.entry == item {
+            // Keep the reader's current page or scroll position when only the order changes.
+            if current.index != index || current.count != visibleEntries.count {
+                current.index = index
+                current.count = visibleEntries.count
+                manualPreview = current
+            }
+            return
+        }
+        cancelPreviewWork()
+        if inlinePreviewURL != nil { inlinePreviewURL = nil }
+        manualPreview = .init(entry: item, index: index, count: visibleEntries.count,
+                              status: item.canPreview ? .loading : .unavailable)
+        guard item.canPreview else { return }
+        previewTask = Task {
+            let available = await Task.detached(priority: .userInitiated) {
+                guard let fresh = try? location.folder.refreshed(item), fresh.canPreview else { return false }
+                return (try? FolderAccess.checkAccess(to: fresh.url, mode: R_OK)) != nil
+            }.value
+            guard !Task.isCancelled, presented, var current = manualPreview, current.entry == item else { return }
+            current.status = available ? .ready : .unavailable
+            manualPreview = current
+        }
+    }
+
+    private func requestAutomaticPreview() {
         closePreview()
-        guard presented, !busy, manual || settings.committedPreferences.fileDrawer.autoPreview,
+        guard presented, !busy, settings.committedPreferences.fileDrawer.autoPreview,
               selection.count == 1, let item = selectedEntries.first, item.canPreview, let location else { return }
         previewTask = Task {
             do {
-                if !manual { try await Task.sleep(for: .milliseconds(230)) }
+                try await Task.sleep(for: .milliseconds(230))
                 try Task.checkCancellation()
                 let fresh = try await Task.detached(priority: .userInitiated) {
                     let entry = try location.folder.refreshed(item)
@@ -828,11 +906,11 @@ final class FileDrawerModel: ObservableObject {
                     return entry
                 }.value
                 try Task.checkCancellation()
-                guard fresh.canPreview, manual || fresh.size.map({ (0...50_000_000).contains($0) }) == true else { return }
+                guard fresh.canPreview, fresh.size.map({ (0...50_000_000).contains($0) }) == true else { return }
                 let type = UTType(filenameExtension: fresh.url.pathExtension)
                 let standard = [UTType.text, .image, .pdf, .audiovisualContent].contains { type?.conforms(to: $0) == true }
-                if manual || standard {
-                    previewURL = fresh.url
+                if standard {
+                    inlinePreviewURL = fresh.url
                 } else {
                     prepareProviderPreview(fresh, at: location)
                 }
@@ -854,7 +932,7 @@ final class FileDrawerModel: ObservableObject {
                 guard self.pendingThumbnail?.id == id else { return }
                 self.pendingThumbnail = nil
                 guard let current, current.canPreview, current.size.map({ (0...50_000_000).contains($0) }) == true else { return }
-                self.previewURL = current.url
+                self.inlinePreviewURL = current.url
             }
         }
     }
@@ -891,15 +969,20 @@ extension FileDrawerModel {
         guard presented, !busy, !interacting, !dragging, !isSearching, pathMenu == nil,
               draftWindow?.isVisible != true, window?.attachedSheet == nil, let location else { return }
         let items = selectedEntries
-        guard !items.isEmpty, items.count == selection.count else { return }
+        guard items.count == selection.count else { return }
+        if manualPreview != nil { closePreview() }
         actionPalette = FileDrawerActionSession(location: location, items: items)
     }
 
-    func closeActionPalette() {
+    func closeActionPalette() { closeActionPalette(returningToSearch: false) }
+
+    private func closeActionPalette(returningToSearch: Bool) {
         actionValidation?.cancel()
         actionValidation = nil
         backFromApplications()
+        if moveDestinationList != nil { moveDestinationList = nil }
         if actionPalette != nil {
+            actionReturnsToSearch = returningToSearch
             actionPalette = nil
             interactionEnded?()
         }
@@ -907,8 +990,10 @@ extension FileDrawerModel {
 
     func performPaletteAction(_ action: FileDrawerAction, session id: UUID) {
         guard let session = actionPalette, session.id == id, actionValidation == nil, applicationList == nil,
+              moveDestinationList == nil,
               action.enabled(self), location?.folder === session.location.folder else { return }
         let validation = Task.detached(priority: .userInitiated) {
+            if session.items.isEmpty { try session.location.folder.validate() }
             for entry in session.items {
                 try Task.checkCancellation()
                 try session.location.folder.validate(entry)
@@ -924,6 +1009,11 @@ extension FileDrawerModel {
             switch result {
             case .success where action == .openWith:
                 showApplications(for: session)
+            case .success where action == .moveTo:
+                let selected = Set(session.items.map(\.url))
+                moveDestinationList = .init(folders: entries.filter { $0.canEnterDirectory && !selected.contains($0.url) })
+            case .success where action == .findInFolder:
+                closeActionPalette(returningToSearch: true)
             case .success:
                 closeActionPalette()
                 action.run(self)
@@ -933,6 +1023,32 @@ extension FileDrawerModel {
                 report(error)
             }
         }
+    }
+
+    func confirmPaletteMove(to child: FileDrawerEntry?, page id: UUID) {
+        guard let session = actionPalette, let page = moveDestinationList, page.id == id,
+              !busy, !interacting, location?.folder === session.location.folder,
+              session.items.elementsEqual(selectedEntries, by: { $0.isSameItem(as: $1) }) else { return }
+        let request = Transfer(source: session.location, items: session.items, move: true)
+        guard let child else {
+            closeActionPalette()
+            chooseDestination(for: request, reportMove: true)
+            return
+        }
+        guard page.folders.contains(where: { $0.isSameItem(as: child) }) else { return }
+        moveDestinationList?.error = nil
+        runTransfer(request, target: { try session.location.child(child) }, handleResult: { [weak self] completed, error in
+            guard let self, self.moveDestinationList?.id == id else { return false }
+            if completed.isEmpty, let error, error as? FileMoveError != .sourceChanged {
+                self.moveDestinationList?.error = self.errorText(error)
+                return true
+            }
+            self.closeActionPalette()
+            guard error == nil else { return false }
+            self.refresh()
+            self.reportMoveSuccess(completed.count, folder: child.name)
+            return true
+        })
     }
 
     func requestOpenWith() {
@@ -1033,6 +1149,12 @@ extension FileDrawerModel {
             }
         }
     }
+}
+
+struct FileDrawerMoveDestinationList: Identifiable {
+    let id = UUID()
+    let folders: [FileDrawerEntry]
+    var error: String?
 }
 
 struct FileDrawerApplicationList: Identifiable {

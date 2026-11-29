@@ -11,6 +11,7 @@ struct FileDrawerView: View {
     @ObservedObject var settings: PreferencesModel
     let browserFocus: FileDrawerBrowserFocus
     @State private var showingShortcuts = false
+    @State private var restoringActionFocus = false
 
     private var chinese: Bool { settings.preferences.language.resolved() == .chinese }
     private func label(_ english: String, _ mandarin: String) -> String { chinese ? mandarin : english }
@@ -30,19 +31,33 @@ struct FileDrawerView: View {
             if let session = model.actionPalette {
                 GeometryReader { frame in
                     ZStack(alignment: .bottomTrailing) {
-                        Color.clear.contentShape(Rectangle()).onTapGesture { model.closeActionPalette() }
+                        Color.clear.contentShape(Rectangle()).onTapGesture { if !model.writing { model.closeActionPalette() } }
                             .accessibilityHidden(true)
                         FileDrawerActionPalette(model: model, session: session, chinese: chinese, showsHints: showsHints,
                                                 availableHeight: frame.size.height - 56)
                             .id(session.id)
-                            .frame(width: max(1, min(model.applicationList == nil ? 300 : 360, frame.size.width - 24)))
+                            .frame(width: max(1, min(model.applicationList == nil && model.moveDestinationList == nil ? 300 : 360,
+                                                     frame.size.width - 24)))
                             .padding(.trailing, 12).padding(.bottom, 44)
                     }
                 }
             }
         }
         .onChange(of: model.actionPalette?.id) { id in
-            if id == nil { browserFocus.restore(model) } else { showingShortcuts = false }
+            if id != nil {
+                restoringActionFocus = false
+                showingShortcuts = false
+            } else if model.busy || model.isSearching {
+                restoringActionFocus = true
+            } else {
+                browserFocus.restore(model, search: model.actionReturnsToSearch)
+            }
+        }
+        .onChange(of: model.busy || model.isSearching) { loading in
+            if !loading, restoringActionFocus {
+                restoringActionFocus = false
+                browserFocus.restore(model, search: model.actionReturnsToSearch)
+            }
         }
         .onChange(of: showsHints) { if !$0 { showingShortcuts = false } }
     }
@@ -200,18 +215,14 @@ struct FileDrawerView: View {
         let entries = model.visibleEntries
         if let directory = model.directory {
             let name = directory.lastPathComponent.isEmpty ? directory.path : directory.lastPathComponent
-            HStack(spacing: 10) {
-                Image(nsImage: FileMintStyle.folderGlyph).resizable().scaledToFit()
-                    .frame(width: 36, height: 31).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: name).font(.system(size: 22, weight: .semibold)).tracking(-0.45)
-                        .lineLimit(1).truncationMode(.middle).help(name)
-                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("drawer.directoryTitle")
-                    Text(label("\(model.entries.count) items", "\(model.entries.count) 个项目"))
-                        .font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
-                }
+            HStack(spacing: 8) {
+                Image(nsImage: palette.folderGlyph).resizable().scaledToFit()
+                    .frame(width: 29, height: 24).accessibilityHidden(true)
+                Text(verbatim: name).font(.system(size: 18, weight: .semibold))
+                    .lineLimit(1).truncationMode(.middle).help(name)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("drawer.directoryTitle")
                 Spacer(minLength: 0)
-            }.padding(.horizontal, 3).padding(.top, 19).padding(.bottom, 6)
+            }.padding(.horizontal, 3).padding(.top, 12).padding(.bottom, 2)
         }
         HStack(spacing: 5) {
             HStack(spacing: 4) {
@@ -224,21 +235,25 @@ struct FileDrawerView: View {
                 if showsHints { keycap("⌘F").padding(.trailing, 6) }
             }.frame(height: 28)
                 .background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(FileMintStyle.line, lineWidth: 0.7)
-                    .allowsHitTesting(false))
+                .overlay(FileDrawerSearchOutline(focus: browserFocus).allowsHitTesting(false).accessibilityHidden(true))
             Menu {
                 Picker(label("Sort by", "排序方式"), selection: $model.sort) {
                     Text(label("Name", "名称")).tag(FileDrawerSort.name)
                     Text(label("Kind (extension)", "类型（扩展名）")).tag(FileDrawerSort.kind)
                     Text(label("Size", "大小")).tag(FileDrawerSort.size)
-                    Text(label("Modified", "修改日期")).tag(FileDrawerSort.date)
+                    Text(label("Modified", "修改时间")).tag(FileDrawerSort.date)
                 }.pickerStyle(.inline)
                 Divider()
                 Picker(label("Sort order", "排序顺序"), selection: $model.sortAscending) {
                     Text(label("Ascending", "升序")).tag(true)
                     Text(label("Descending", "降序")).tag(false)
                 }.pickerStyle(.inline)
-            } label: { Image(systemName: "arrow.up.arrow.down").foregroundStyle(FileMintStyle.muted) }
+                Divider()
+                Toggle(label("Folders First", "文件夹置顶"), isOn: $model.foldersFirst)
+            } label: {
+                Text(sortTitle + (model.sortAscending ? " ↑" : " ↓"))
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(FileMintStyle.muted)
+            }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .accessibilityLabel(label("Sort by", "排序方式")).accessibilityIdentifier("drawer.sort")
             .help(label("Sort by", "排序方式"))
@@ -270,7 +285,7 @@ struct FileDrawerView: View {
                     .font(.callout).foregroundStyle(.secondary).allowsHitTesting(false)
             }
         }
-        if let url = model.previewURL {
+        if let url = model.inlinePreviewURL {
             Divider()
             HStack {
                 Text(url.lastPathComponent).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
@@ -286,6 +301,15 @@ struct FileDrawerView: View {
         }
     }
 
+    private var sortTitle: String {
+        switch model.sort {
+        case .name: label("Name", "名称")
+        case .kind: label("Kind", "类型")
+        case .size: label("Size", "大小")
+        case .date: label("Modified", "修改时间")
+        }
+    }
+
     private var footer: some View {
         HStack(spacing: 5) {
             if model.directory != nil {
@@ -296,32 +320,21 @@ struct FileDrawerView: View {
             }
             Spacer(minLength: 1)
             if model.directory != nil {
-                if model.selection.isEmpty {
-                    Menu {
-                        ForEach([FileDrawerAction.reveal, .favorite, .paste, .restore], id: \.self) { action in
-                            Button(action.title(chinese)) { action.run(model) }.disabled(!action.enabled(model))
-                        }
-                    } label: { Image(systemName: "ellipsis.circle") }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .accessibilityLabel(label("Folder actions", "文件夹操作"))
-                    .accessibilityIdentifier("drawer.folderActions")
-                } else {
-                    let title = label("Actions", "操作")
-                    Button(action: model.toggleActionPalette) {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 5) {
-                                Image(systemName: "list.bullet").accessibilityHidden(true)
-                                Text(title)
-                                if showsHints { keycap("⌘K") }
-                            }.fixedSize()
-                            Image(systemName: "ellipsis.circle").frame(width: 24)
-                        }
+                let title = label("Actions", "操作")
+                Button(action: model.toggleActionPalette) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "list.bullet").accessibilityHidden(true)
+                            Text(title)
+                            if showsHints { keycap("⌘K") }
+                        }.fixedSize()
+                        Image(systemName: "ellipsis.circle").frame(width: 24)
                     }
-                    .buttonStyle(.borderless).foregroundStyle(palette.strong)
-                    .disabled(model.busy || model.isSearching || model.interacting)
-                    .help(FileDrawerCommand.actions.hint(for: title, shown: showsHints)).accessibilityLabel(title)
-                    .accessibilityIdentifier("drawer.actions")
                 }
+                .buttonStyle(.borderless).foregroundStyle(palette.strong)
+                .disabled(model.busy || model.isSearching || model.interacting)
+                .help(FileDrawerCommand.actions.hint(for: title, shown: showsHints)).accessibilityLabel(title)
+                .accessibilityIdentifier("drawer.actions")
             }
             if showsHints {
                 iconButton("keyboard", label("Keyboard Shortcuts", "快捷键用法"), id: "drawer.shortcuts") {
@@ -395,6 +408,7 @@ private struct FileDrawerPreview: NSViewRepresentable {
 
 enum FileDrawerAction: Int, CaseIterable {
     case open, openWith, newFileInFolder, preview, rename, copyPaths, favorite, reveal, copy, cut, paste, copyTo, moveTo, trash, restore
+    case newFolderHere, copyDirectoryPath, findInFolder, newFileHere
 
     var identifier: String { String(describing: self) }
     var command: FileDrawerCommand { self == .preview ? .togglePreview : .file(self) }
@@ -402,28 +416,33 @@ enum FileDrawerAction: Int, CaseIterable {
         switch self {
         case .open: "arrow.up.forward.app"
         case .openWith: "square.and.arrow.up"
-        case .newFileInFolder: "doc.badge.plus"
+        case .newFileInFolder, .newFileHere: "doc.badge.plus"
+        case .newFolderHere: "folder.badge.plus"
         case .preview: "eye"
         case .rename: "pencil"
-        case .copy, .copyPaths, .copyTo: "doc.on.doc"
+        case .copy, .copyTo: "doc.on.doc"
+        case .copyPaths, .copyDirectoryPath: "link"
         case .cut: "scissors"
         case .moveTo: "folder"
         case .favorite: "star"
-        case .reveal: "magnifyingglass"
+        case .reveal, .findInFolder: "magnifyingglass"
         case .paste: "doc.on.clipboard"
         case .trash: "trash"
         case .restore: "arrow.uturn.backward"
         }
     }
 
-    func title(_ chinese: Bool) -> String {
+    func title(_ chinese: Bool, selectionCount: Int? = nil, isFolder: Bool = false) -> String {
         let pair: (String, String) = switch self {
         case .open: ("Open", "打开")
         case .openWith: ("Open With…", "打开方式…")
         case .newFileInFolder: ("New File from Template Here…", "在此文件夹从模板新建…")
         case .preview: ("Preview", "预览")
         case .rename: ("Rename…", "重命名…")
-        case .copyPaths: ("Copy Paths", "拷贝路径")
+        case .copyPaths:
+            if let count = selectionCount, count > 1 { ("Copy \(count) Paths", "复制 \(count) 个路径") }
+            else if selectionCount == 1 { isFolder ? ("Copy Folder Path", "复制文件夹路径") : ("Copy File Path", "复制文件路径") }
+            else { ("Copy Paths", "复制路径") }
         case .favorite: ("Add to Favorite Locations", "添加到常用文件（夹）")
         case .reveal: ("Show in Finder", "在 Finder 中显示")
         case .copy: ("Copy Items", "拷贝项目")
@@ -433,6 +452,10 @@ enum FileDrawerAction: Int, CaseIterable {
         case .moveTo: ("Move to Folder…", "移动到文件夹…")
         case .trash: ("Move to Trash…", "移到废纸篓…")
         case .restore: ("Put Back Last Trashed Items", "放回上次移到废纸篓的项目")
+        case .newFolderHere: ("New Folder…", "新建文件夹…")
+        case .copyDirectoryPath: ("Copy Current Folder Path", "复制当前目录路径")
+        case .findInFolder: ("Find in Folder", "筛选当前目录")
+        case .newFileHere: ("New File…", "新建文件…")
         }
         return chinese ? pair.1 : pair.0
     }
@@ -440,6 +463,8 @@ enum FileDrawerAction: Int, CaseIterable {
     @MainActor func enabled(_ model: FileDrawerModel) -> Bool {
         guard !model.busy, !model.isSearching, !model.interacting else { return false }
         switch self {
+        case .newFolderHere, .copyDirectoryPath, .findInFolder, .newFileHere:
+            return model.directory != nil && model.selection.isEmpty
         case .rename: return model.selection.count == 1
         case .open:
             guard model.selection.count == 1, let item = model.selectedEntries.first else { return false }
@@ -472,6 +497,10 @@ enum FileDrawerAction: Int, CaseIterable {
         case .moveTo: model.chooseDestination(move: true)
         case .trash: model.trash()
         case .restore: model.restore()
+        case .newFolderHere: model.newFolder()
+        case .copyDirectoryPath: model.copyDirectoryPath()
+        case .newFileHere: model.newFile()
+        case .findInFolder: break // The palette hands focus to the folder search after closing.
         }
     }
 }

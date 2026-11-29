@@ -38,6 +38,9 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
                     print("PASS quick search: production settings, registration, stale results, modal priority and draft preservation")
                     fflush(nil); cleanup(); exit(0)
                 }
+                if ProcessInfo.processInfo.environment["FILEMINT_TEMPLATE_QA_MODE"] == "quick-search-drawer" {
+                    fflush(nil); cleanup(); exit(0)
+                }
                 if ProcessInfo.processInfo.environment["FILEMINT_TEMPLATE_QA_MODE"] == "quick-search-ui" {
                     print("READY quick search UI: isolated production settings and search")
                     fflush(nil); return
@@ -83,9 +86,9 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
             try await FinderHiddenFilesChecks.run(root: root)
             return
         }
-        if ["quick-search", "quick-search-ui"].contains(ProcessInfo.processInfo.environment["FILEMINT_TEMPLATE_QA_MODE"] ?? "") {
-            try await QuickSearchChecks.run(root: root,
-                interactive: ProcessInfo.processInfo.environment["FILEMINT_TEMPLATE_QA_MODE"] == "quick-search-ui")
+        if let mode = ProcessInfo.processInfo.environment["FILEMINT_TEMPLATE_QA_MODE"],
+           ["quick-search", "quick-search-ui", "quick-search-drawer"].contains(mode) {
+            try await QuickSearchChecks.run(root: root, interactive: mode == "quick-search-ui", drawerOnly: mode == "quick-search-drawer")
             return
         }
         if ProcessInfo.processInfo.environment["FILEMINT_TEMPLATE_QA_MODE"] == "opening-apps" {

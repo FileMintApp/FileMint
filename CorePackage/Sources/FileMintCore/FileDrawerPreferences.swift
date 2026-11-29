@@ -54,6 +54,7 @@ public struct FileDrawerPreferences: Codable, Equatable, Sendable {
     public var viewMode: FileDrawerViewMode = .list
     public var sort: FileDrawerSort = .name
     public var sortAscending = true
+    public var foldersFirst = false
     public var position: Position = .right
     public var animation: Animation = .genie
     public var glass = true
@@ -70,7 +71,7 @@ public struct FileDrawerPreferences: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case enabled, remembersLastLocation, shortcut, autoPreview, showsShortcutHints, viewMode, sort, sortAscending
+        case enabled, remembersLastLocation, shortcut, autoPreview, showsShortcutHints, viewMode, sort, sortAscending, foldersFirst
         case position = "side"
         case animation, glass, transparency, minimumWidth, maximumWidth, width, fitsDisplayWidth
         case fitsDisplayHeight, minimumHeight, maximumHeight, height
@@ -122,6 +123,7 @@ public struct FileDrawerPreferences: Codable, Equatable, Sendable {
         viewMode = (try? fields.decode(FileDrawerViewMode.self, forKey: .viewMode)) ?? viewMode
         sort = (try? fields.decode(FileDrawerSort.self, forKey: .sort)) ?? sort
         sortAscending = (try? fields.decode(Bool.self, forKey: .sortAscending)) ?? sort.defaultAscending
+        foldersFirst = (try? fields.decode(Bool.self, forKey: .foldersFirst)) ?? foldersFirst
         position = (try? fields.decode(Position.self, forKey: .position)) ?? position
         animation = (try? fields.decode(Animation.self, forKey: .animation)) ?? animation
         glass = (try? fields.decode(Bool.self, forKey: .glass)) ?? glass

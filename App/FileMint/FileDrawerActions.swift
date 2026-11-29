@@ -45,11 +45,11 @@ extension FileDrawerModel {
     func copyPaths() {
         let paths = selectedEntries.map { $0.url.path }
         guard !paths.isEmpty else { return }
-        let board = NSPasteboard.general
-        board.clearContents()
-        if !board.setString(paths.joined(separator: "\n"), forType: .string) {
-            message = text("Could not copy the paths.", "无法拷贝所选路径。")
-        }
+        pasteboard.clearContents()
+        message = pasteboard.setString(paths.joined(separator: "\n"), forType: .string)
+            ? (paths.count == 1 ? text("Path copied.", "已复制路径。")
+               : text("Copied \(paths.count) paths.", "已复制 \(paths.count) 个路径。"))
+            : text("Could not copy the paths.", "无法复制所选路径。")
     }
 
     func newFile() {
@@ -153,7 +153,7 @@ extension FileDrawerModel {
         alert.messageText = title
         alert.accessoryView = input
         alert.addButton(withTitle: title)
-        alert.addButton(withTitle: text("Cancel", "取消"))
+        alert.addButton(withTitle: text("Cancel", "取消")).keyEquivalent = "\u{1b}"
         alert.window.initialFirstResponder = input
         interacting = true
         alert.beginSheetModal(for: window) { [weak self] response in
@@ -183,15 +183,27 @@ extension FileDrawerModel {
 
     func chooseDestination(move: Bool) {
         guard let source = location, !selectedEntries.isEmpty else { return }
-        let request = Transfer(source: source, items: selectedEntries, move: move)
+        chooseDestination(for: Transfer(source: source, items: selectedEntries, move: move))
+    }
+
+    func chooseDestination(for request: Transfer, reportMove: Bool = false) {
         pickFolder { url in
             let grant = FileDrawerGrant.selected(url)
-            self.runTransfer(request, target: { try FileDrawerLocation(grant: grant) })
+            self.runTransfer(request, target: { try FileDrawerLocation(grant: grant) }, handleResult: { completed, error in
+                guard reportMove, error == nil else { return false }
+                self.refresh()
+                self.reportMoveSuccess(completed.count, folder: url.lastPathComponent)
+                return true
+            })
         }
     }
 
-    private func runTransfer(_ request: Transfer, target: @escaping @Sendable () throws -> FileDrawerLocation,
-                             fromClipboard: Bool = false) {
+    func reportMoveSuccess(_ count: Int, folder: String) {
+        message = text("Moved \(count) items to “\(folder)”.", "已将 \(count) 项移到「\(folder)」。")
+    }
+
+    func runTransfer(_ request: Transfer, target: @escaping @Sendable () throws -> FileDrawerLocation,
+                     fromClipboard: Bool = false, handleResult: (([URL], Error?) -> Bool)? = nil) {
         guard !busy else { return }
         // Resolve the destination just once, before starting the batch.
         performBatch(request.items, prepare: {
@@ -201,7 +213,7 @@ extension FileDrawerModel {
                 try request.source.folder.transfer(item, to: destination.folder, move: request.move)
                 return item.url
             }
-        }, finished: { completed in
+        }, handleResult: handleResult, finished: { completed in
             if fromClipboard, request.move {
                 let done = Set(completed)
                 let pending = request.items.filter { !done.contains($0.url) }
@@ -256,6 +268,7 @@ extension FileDrawerModel {
 
     private func performBatch<Item: Sendable, Value: Sendable>(_ items: [Item],
                 prepare: @escaping @Sendable () throws -> (@Sendable (Item) throws -> Value),
+                handleResult: (([Value], Error?) -> Bool)? = nil,
                 finished: @escaping ([Value]) -> Void) {
         guard !items.isEmpty else { return }
         runWrite({
@@ -266,6 +279,7 @@ extension FileDrawerModel {
                 return (values, nil as Error?)
             } catch { return (values, error) }
         }) { values, error in
+            if handleResult?(values, error) == true { return }
             self.refresh()
             finished(values)
             if let error {

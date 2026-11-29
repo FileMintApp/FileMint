@@ -37,14 +37,17 @@ final class QuickSearchPanelController: NSObject, NSWindowDelegate {
     private var frontmostApplicationAtPresentation: pid_t?
     private let performFavoriteActivation: @MainActor (UUID, Bool, FavoriteLocationsModel) async throws -> Void
     private let openSettings: (PreferencesModel.Pane) -> Void
+    private let openDrawer: () -> Void
 
     init(openSettings: @escaping (PreferencesModel.Pane) -> Void = { SettingsWindowController.shared.show(pane: $0) },
+         openDrawer: @escaping () -> Void = { FileDrawerController.shared.show() },
          activateFavorite: @escaping @MainActor (UUID, Bool, FavoriteLocationsModel) async throws -> Void = { id, openFile, favorites in
         if openFile { try await favorites.openFile(id) }
         else { try await favorites.locate(id) }
     }) {
         self.performFavoriteActivation = activateFavorite
         self.openSettings = openSettings
+        self.openDrawer = openDrawer
         super.init()
     }
 
@@ -306,6 +309,15 @@ final class QuickSearchPanelController: NSObject, NSWindowDelegate {
                     pasteboard: pasteboard ?? .general, showErrorAlert: false) {
                     self.isCurrent(context)
                 }
+            case .openFileDrawer:
+                guard settings.committedPreferences.fileDrawer.enabled,
+                      context.owner == nil || isCurrent(context) else { throw QuickSearchExecutionError.unavailable }
+                guard NSApp.modalWindow == nil, NSApp.windows.allSatisfy({ $0.attachedSheet == nil }) else {
+                    throw QuickSearchExecutionError.busy
+                }
+                completeSearch(context)
+                openDrawer()
+                return
             }
         case .template(let templateID):
             guard settings.committedPreferences.templates.contains(where: { $0.id == templateID && $0.isEnabled }) else {
@@ -346,7 +358,7 @@ enum QuickSearchSettingsCatalog {
             case .fileTools: ["rename", "checksum", "hash", "move", "file info", "重命名", "校验", "移动", "文件信息"]
             case .resourceTools: ["images", "ocr", "compress", "convert", "图片", "压缩", "转换", "文字识别"]
             case .openWith: ["open with", "terminal", "应用", "终端"]
-            case .fileDrawer: ["drawer", "preview", "文件抽屉", "预览"]
+            case .fileDrawer: ["drawer", "preview", "file drawer settings", "文件抽屉", "文件抽屉设置", "预览"]
             case .favoriteLocations: ["favorites", "locations", "常用", "收藏", "分组"]
             case .about: ["about", "version", "update", "license", "关于", "版本", "更新", "许可"]
             }
@@ -627,6 +639,8 @@ private struct QuickSearchView: View {
     private var actionTitle: String {
         guard let result = selectedResult else { return QuickSearchText.results.text(language) }
         switch result.id {
+        case .command(.openFileDrawer):
+            return FileMintStrings.text(.openFileDrawer, language: language)
         case .command, .template: return QuickSearchText.create.text(language)
         case .favorite: return QuickSearchText.locate.text(language)
         case .settings: return QuickSearchText.openSettings.text(language)
@@ -656,6 +670,8 @@ private struct QuickSearchView: View {
         case .command(.newFile): return CreationMenuAction.newFile.detail(language)
         case .command(.clipboardText): return CreationMenuAction.clipboardText.detail(language)
         case .command(.clipboardImage): return CreationMenuAction.clipboardImage.detail(language)
+        case .command(.openFileDrawer):
+            return language.resolved() == .chinese ? "打开或聚焦文件抽屉" : "Open or focus the file drawer"
         case .template: return result.detail + " · " + QuickSearchText.templateDetail.text(language)
         case .favorite: return (result.detail as NSString).abbreviatingWithTildeInPath
         default: return result.detail

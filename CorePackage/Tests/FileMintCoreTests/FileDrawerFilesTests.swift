@@ -49,7 +49,7 @@ struct FileDrawerFilesTests {
                                                       ofItemAtPath: file.path)
             }
             try Data().write(to: root.appendingPathComponent("Résumé ＱＡ/nested-only.pdf"))
-            let index = try FileDrawerSearchIndex(drawer.list(), sort: .name, ascending: true)
+            let index = try FileDrawerSearchIndex(drawer.list(), sort: .name, ascending: true, foldersFirst: true)
             let matches = try index.matching("  qa    resuME ")
             #expect(matches.entries.map(\.name) == ["Résumé ＱＡ", "Résumé 2 ＱＡ.PDF", "Résumé 10 ＱＡ.PDF"])
             #expect(matches.index(of: matches.entries[1].url) == 1)
@@ -72,6 +72,28 @@ struct FileDrawerFilesTests {
             // Querying an existing snapshot never reads the filesystem again.
             try FileManager.default.removeItem(at: root.appendingPathComponent("会议纪要.txt"))
             #expect(try index.matching("会议").entries.map(\.name) == ["会议纪要.txt"])
+        }
+    }
+
+    @Test func modificationTimeMixesFoldersAndFilesUnlessPinned() throws {
+        try workspace { root, drawer in
+            let names = ["报价-C.pdf", "报价归档", "报价-B.pdf", "报价-A.pdf"]
+            for (index, name) in names.enumerated() {
+                let url = root.appendingPathComponent(name)
+                if index == 1 { _ = try drawer.createFolder(named: name) }
+                else { try Data(name.utf8).write(to: url) }
+                try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 400 - Double(index) * 10)],
+                                                      ofItemAtPath: url.path)
+            }
+            let newest = try FileDrawerSearchIndex(drawer.list(), sort: .date, ascending: false)
+            #expect(try newest.matching("报价").entries.map(\.name) == names)
+            #expect(try newest.matching("报价 pdf").entries.map(\.name) == [names[0], names[2], names[3]])
+            let oldest = try newest.ordered(by: .date, ascending: true)
+            #expect(oldest.all.entries.map(\.name) == Array(names.reversed()))
+            let pinned = try oldest.ordered(by: .date, ascending: true, foldersFirst: true)
+            #expect(pinned.all.entries.map(\.name) == [names[1], names[3], names[2], names[0]])
+            let reset = try pinned.ordered(by: .date, ascending: false, foldersFirst: false)
+            #expect(reset.all.entries.map(\.name) == names)
         }
     }
 

@@ -182,4 +182,24 @@ struct QuickSearchTests {
         selection.move(1, in: refreshed)
         #expect(selection.id == .template("prefix"))
     }
+
+    @Test("FileDraw search resolves an enabled launcher command without browsing files")
+    func drawerLauncherCommand() {
+        var preferences = FileMintPreferences.default
+        preferences.language = .chinese
+        let settings = [QuickSearchResult(id: .settings("fileDrawer"), title: "文件抽屉", detail: "", symbol: "sidebar.right",
+                                          keywords: ["文件抽屉设置", "drawer"])]
+        func search(_ text: String) -> [QuickSearchID] {
+            QuickSearchCatalog.search(text, preferences: preferences, favorites: .init(), settings: settings).map(\.id)
+        }
+        #expect(search("FileDraw").isEmpty)
+        #expect(search("文件抽屉") == [.settings("fileDrawer")])
+        preferences.fileDrawer.enabled = true
+        for alias in ["FileDraw", "File Draw", "打开文件抽屉", "打开 FileDraw"] {
+            #expect(search(alias) == [.command(.openFileDrawer)])
+        }
+        #expect(search("文件抽屉") == [.command(.openFileDrawer), .settings("fileDrawer")])
+        #expect(search("文件抽屉设置") == [.settings("fileDrawer")])
+        #expect(search("报价-B.pdf").isEmpty)
+    }
 }

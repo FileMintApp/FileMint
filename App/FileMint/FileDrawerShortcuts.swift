@@ -4,7 +4,7 @@ import SwiftUI
 /// The file collection and its keyboard guide share the same key bindings.
 enum FileDrawerCommand: Hashable {
     case find, back, forward, refresh, chooseFolder, togglePlaces, goToPlaceMenu, actions, newFile, newFolder
-    case selectAll, iconView, listView, compactView, pin, close, escape, togglePreview
+    case selectAll, deselectAll, iconView, listView, compactView, pin, close, escape, togglePreview
     case place(FileDrawerPlace)
     case file(FileDrawerAction)
 
@@ -25,6 +25,12 @@ enum FileDrawerCommand: Hashable {
 
         /// Keep ordinary editing keys available to the action search field.
         var paletteAction: FileDrawerAction? {
+            switch command {
+            case .find: return .findInFolder
+            case .newFile: return .newFileHere
+            case .newFolder: return .newFolderHere
+            default: break
+            }
             guard case let .file(action) = command else { return nil }
             switch action {
             case .open where key == "O": return action
@@ -49,7 +55,7 @@ enum FileDrawerCommand: Hashable {
         .init(.compactView, "3", [.command, .option]), .init(.escape, "Esc", [])
     ]
     static let files: [Binding] = [
-        .init(.selectAll, "A"), .init(.file(.open), "O"),
+        .init(.selectAll, "A"), .init(.deselectAll, "A", [.option, .command]), .init(.file(.open), "O"),
         .init(.file(.rename), "↩", []), .init(.togglePreview, "Space", []),
         .init(.file(.reveal), "R", [.option, .command]), .init(.file(.favorite), "D", [.command, .shift]),
         .init(.file(.copy), "C"), .init(.file(.cut), "X"), .init(.file(.paste), "V"),
@@ -98,10 +104,11 @@ enum FileDrawerCommand: Hashable {
         case .chooseFolder: ("Choose Folder…", "选择文件夹…")
         case .togglePlaces: ("Show or Hide Locations", "显示或隐藏位置")
         case .goToPlaceMenu: ("Go to Location", "前往位置")
-        case .actions: ("Selection Actions", "选区操作")
+        case .actions: ("File and Folder Actions", "文件和目录操作")
         case .newFile: ("New File…", "新建文件…")
         case .newFolder: ("New Folder…", "新建文件夹…")
         case .selectAll: ("Select All", "全选")
+        case .deselectAll: ("Deselect All", "取消选择")
         case .iconView: ("Icon View", "图标视图")
         case .listView: ("List View", "列表视图")
         case .compactView: ("Compact List", "紧凑列表")

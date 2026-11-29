@@ -24,28 +24,30 @@ public struct FileDrawerSearchIndex: Sendable {
     }
     public let sort: FileDrawerSort
     public let ascending: Bool
+    public let foldersFirst: Bool
     public let all: FileDrawerSearchResults
     private let rows: [Row]
     private let locale: Locale
 
-    public init(_ entries: [FileDrawerEntry], sort: FileDrawerSort, ascending: Bool) throws {
+    public init(_ entries: [FileDrawerEntry], sort: FileDrawerSort, ascending: Bool, foldersFirst: Bool = false) throws {
         let locale = Locale.current
         let rows = try entries.map { entry in
             try Task.checkCancellation()
             return Row(entry: entry, foldedName: Self.fold(entry.name, locale: locale),
                        kind: entry.isDirectory ? "" : Self.fold(entry.url.pathExtension, locale: locale))
         }
-        try self.init(rows: rows, sort: sort, ascending: ascending, locale: locale)
+        try self.init(rows: rows, sort: sort, ascending: ascending, foldersFirst: foldersFirst, locale: locale)
     }
 
-    private init(rows: [Row], sort: FileDrawerSort, ascending: Bool, locale: Locale) throws {
+    private init(rows: [Row], sort: FileDrawerSort, ascending: Bool, foldersFirst: Bool, locale: Locale) throws {
         self.sort = sort
         self.ascending = ascending
+        self.foldersFirst = foldersFirst
         self.locale = locale
         self.rows = try rows.sorted { left, right in
             try Task.checkCancellation()
             let lhs = left.entry, rhs = right.entry
-            if lhs.isDirectory != rhs.isDirectory { return lhs.isDirectory }
+            if foldersFirst, lhs.isDirectory != rhs.isDirectory { return lhs.isDirectory }
             switch sort {
             case .kind where left.kind != right.kind:
                 return ascending ? left.kind < right.kind : left.kind > right.kind
@@ -73,9 +75,10 @@ public struct FileDrawerSearchIndex: Sendable {
         all = .init(entries: entries, positions: positions)
     }
 
-    public func ordered(by sort: FileDrawerSort, ascending: Bool) throws -> Self {
-        if sort == self.sort && ascending == self.ascending { return self }
-        return try Self(rows: rows, sort: sort, ascending: ascending, locale: locale)
+    public func ordered(by sort: FileDrawerSort, ascending: Bool, foldersFirst: Bool? = nil) throws -> Self {
+        let foldersFirst = foldersFirst ?? self.foldersFirst
+        if sort == self.sort && ascending == self.ascending && foldersFirst == self.foldersFirst { return self }
+        return try Self(rows: rows, sort: sort, ascending: ascending, foldersFirst: foldersFirst, locale: locale)
     }
 
     public func matching(_ query: String) throws -> FileDrawerSearchResults {

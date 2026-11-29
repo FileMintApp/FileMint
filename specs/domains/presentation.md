@@ -58,11 +58,19 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   and familiar shortcuts. Treat document and image content according to their
   actual formats.
 - The File Drawer separates window actions, navigation and the file workspace.
-  Show the active directory above the search field with a folder glyph and
-  item count, and give file names priority over subdued metadata. Use 39-point
+  Show the active directory and its folder glyph above the search field,
+  put the item or selection count in the footer, and give file names priority
+  over subdued metadata. Derive the two
+  layers of the drawer's folder glyph from the committed FileMint accent and
+  the drawing appearance. Use it in the directory heading, file cells and
+  action palettes, including folder destinations. Repaint existing rows without
+  discarding selection or inline editing. Use 39-point
   list rows and 28-point compact rows. Keep the locations list, all three native
   layouts, selection-specific actions and
-  existing keyboard routes. Section surfaces preserve the window-wide focus tint
+  existing keyboard routes. Draw one rounded outline in the current app accent
+  around the entire folder search bar while its native editor is focused in the
+  key drawer. Use the neutral outline when focus leaves and retain native text
+  editing. Section surfaces preserve the window-wide focus tint
   and the native glass or solid backdrop. Its settings show the eight positions as a spatial
   selector with the current position named and each target accessible. The
   action palette places search between the selection heading and the results.

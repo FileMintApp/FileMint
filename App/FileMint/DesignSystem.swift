@@ -87,20 +87,46 @@ enum FileMintStyle {
         }
     }
 
-    static let folderGlyph = NSImage(size: NSSize(width: 36, height: 28), flipped: false) { _ in
-        let tab = NSBezierPath()
-        tab.move(to: .init(x: 1, y: 2)); tab.line(to: .init(x: 1, y: 25))
-        tab.curve(to: .init(x: 3, y: 27), controlPoint1: .init(x: 1, y: 26), controlPoint2: .init(x: 2, y: 27))
-        tab.line(to: .init(x: 14, y: 27)); tab.line(to: .init(x: 17, y: 23))
-        tab.line(to: .init(x: 34, y: 23)); tab.line(to: .init(x: 35, y: 2)); tab.close()
-        srgbColor(0x779F89).setFill()
-        tab.fill()
-        let front = NSBezierPath(roundedRect: NSRect(x: 0.7, y: 1, width: 34.6, height: 20.5), xRadius: 2.8, yRadius: 2.8)
-        NSGradient(starting: srgbColor(0xB7D0BF), ending: srgbColor(0x88AD98))?.draw(in: front, angle: -65)
-        srgbColor(0x6F9681).withAlphaComponent(0.55).setStroke()
-        front.lineWidth = 0.7
-        front.stroke()
-        return true
+    private typealias FolderColors = (tab: NSColor, top: NSColor, bottom: NSColor, edge: NSColor)
+    static let folderGlyph = drawFolder {
+        (srgbColor(0x779F89), srgbColor(0xB7D0BF), srgbColor(0x88AD98), srgbColor(0x6F9681).withAlphaComponent(0.55))
+    }
+
+    static func folderGlyph(accent: NSColor, selection: NSColor) -> NSImage {
+        let image = drawFolder {
+            let dark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let accent = accent.usingColorSpace(.sRGB) ?? accent
+            let selection = selection.usingColorSpace(.sRGB) ?? selection
+            func tone(_ fraction: CGFloat) -> NSColor {
+                accent.blended(withFraction: fraction, of: selection) ?? accent
+            }
+            return (tone(dark ? 0.64 : 0.22), tone(dark ? 0.24 : 0.80), tone(0.48), accent.withAlphaComponent(0.72))
+        }
+        image.cacheMode = .never
+        return image
+    }
+
+    private static func drawFolder(colors: @escaping () -> FolderColors) -> NSImage {
+        NSImage(size: NSSize(width: 36, height: 28), flipped: false) { _ in
+            let colors = colors()
+            let tab = NSBezierPath()
+            tab.move(to: .init(x: 1, y: 2))
+            tab.line(to: .init(x: 1, y: 25))
+            tab.curve(to: .init(x: 3, y: 27), controlPoint1: .init(x: 1, y: 26), controlPoint2: .init(x: 2, y: 27))
+            tab.line(to: .init(x: 14, y: 27))
+            tab.line(to: .init(x: 17, y: 23))
+            tab.line(to: .init(x: 34, y: 23))
+            tab.line(to: .init(x: 35, y: 2))
+            tab.close()
+            colors.tab.setFill()
+            tab.fill()
+            let front = NSBezierPath(roundedRect: NSRect(x: 0.7, y: 1, width: 34.6, height: 20.5), xRadius: 2.8, yRadius: 2.8)
+            NSGradient(starting: colors.top, ending: colors.bottom)?.draw(in: front, angle: -65)
+            colors.edge.setStroke()
+            front.lineWidth = 0.7
+            front.stroke()
+            return true
+        }
     }
 }
 
@@ -109,6 +135,7 @@ struct FileMintPalette {
     let selectionNS: NSColor
     let strongNS: NSColor
     let onStrongNS: NSColor
+    let folderGlyph: NSImage
 
     var accent: Color { Color(nsColor: accentNS) }
     var selection: Color { Color(nsColor: selectionNS) }
@@ -121,6 +148,7 @@ struct FileMintPalette {
         selectionNS = FileMintStyle.adaptive(selection.0, selection.1)
         strongNS = FileMintStyle.adaptive(strong.0, strong.1)
         onStrongNS = FileMintStyle.adaptive(0xFFFFFF, onStrongDark)
+        folderGlyph = FileMintStyle.folderGlyph(accent: accentNS, selection: selectionNS)
     }
 
     private init(rgb: UInt32) {

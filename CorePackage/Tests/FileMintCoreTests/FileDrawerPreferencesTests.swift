@@ -30,6 +30,7 @@ struct FileDrawerPreferencesTests {
             #expect(!settings.enabled && !settings.autoPreview)
             #expect(settings.showsShortcutHints)
             #expect(settings.viewMode == .list && settings.sort == .name && settings.sortAscending)
+            #expect(!settings.foldersFirst)
             #expect(settings.position == .right && settings.glass)
             #expect(settings.minimumWidth == 320 && settings.maximumWidth == 640 && settings.width == 520)
             #expect(settings.fitsDisplayWidth && settings.fitsDisplayHeight && settings.height == 640)
@@ -92,9 +93,9 @@ struct FileDrawerPreferencesTests {
         #expect(settings.enabled && !settings.autoPreview && !settings.glass && settings.position == .right)
         #expect(settings.showsShortcutHints)
         let invalidView = try JSONDecoder().decode(FileDrawerPreferences.self, from:
-            Data(#"{"viewMode":"bad","sort":"date","sortAscending":"bad","showsShortcutHints":null}"#.utf8))
+            Data(#"{"viewMode":"bad","sort":"date","sortAscending":"bad","foldersFirst":"true","showsShortcutHints":null}"#.utf8))
         #expect(invalidView.viewMode == .list && invalidView.sort == .date && !invalidView.sortAscending)
-        #expect(invalidView.showsShortcutHints)
+        #expect(invalidView.showsShortcutHints && !invalidView.foldersFirst)
         #expect(settings.minimumWidth == 400 && settings.maximumWidth == 640 && settings.width == 640)
         #expect(settings.transparency == 0.3)
         let reversed = Data(#"{"minimumWidth":900,"maximumWidth":800,"side":"left"}"#.utf8)
@@ -110,6 +111,7 @@ struct FileDrawerPreferencesTests {
         prefs.fileDrawer.showsShortcutHints = false
         prefs.fileDrawer.sort = .kind
         prefs.fileDrawer.sortAscending = false
+        prefs.fileDrawer.foldersFirst = true
         prefs.fileDrawer.viewMode = .compact
         prefs.fileDrawer.glass = false
         prefs.fileDrawer.transparency = 0.55

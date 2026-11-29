@@ -151,11 +151,12 @@ The optional [File Drawer](file-drawer.md) owns its settings, main-app menu comm
   until an explicit settings result is chosen. No Finder selection is inferred.
 - Quick Search is also available in the menu bar and app File menu (Command-Shift-K)
   independently of the global switch. Command-K opens Favorite Locations outside the file drawer. The key drawer uses Command-K for its selection actions.
-  Results cover the three app creation actions, enabled templates, saved favorites
+  Results cover the three app creation actions, Open File Drawer when the drawer is enabled,
+  enabled templates, saved favorites
   and settings destinations. Match bilingual action/settings aliases, template
   names/suffixes/aliases and saved favorite names/groups/path text. Group results by
   kind, preserve existing within-kind match ordering and stable IDs. Empty search
-  shows creation actions and bounded pinned/recent favorites.
+  shows available commands and bounded pinned/recent favorites.
 - The panel starts in All and offers Actions, Templates, Favorites and Settings
   scopes. Switching scope retains the query and selects the first current match;
   Command-1 through Command-5 select those scopes in order. Empty scoped searches
@@ -197,7 +198,10 @@ The optional [File Drawer](file-drawer.md) owns its settings, main-app menu comm
   Arrow keys select, Return activates, Escape closes, and IME composition consumes
   its own navigation/confirmation first. Query/result updates never make Return
   execute a different stale row. Use a lazy result list with native accessibility.
-- Commands call their existing app flows. Favorite activation retains its bookmark,
+- Commands call their existing app flows. Open File Drawer matches its bilingual
+  name and FileDraw alias, closes Quick Search, and opens or focuses the drawer
+  with its normal location and file-list focus. File browsing, filtering and
+  selection actions stay in the drawer. Favorite activation retains its bookmark,
   identity, error and operation guards. Template results open the one creation
   draft with the exact template ID after directory choice; only Create writes.
   Settings results navigate the existing settings window without changing a setting.

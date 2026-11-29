@@ -259,8 +259,11 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
     let lastLocationKey = "fileDrawer.qa.lastLocation." + UUID().uuidString
     defer { UserDefaults.standard.removeObject(forKey: lastLocationKey) }
+    let pasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
     var reduceMotionOverride: Bool?
     let controller = FileDrawerController(settings: settings, favorites: favorites, placeHome: home, lastLocationKey: lastLocationKey,
+                                          pasteboard: pasteboard,
                                           reduceMotion: { reduceMotionOverride ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion })
     let model = controller.model
     controller.toggleFromShortcut()
@@ -451,21 +454,41 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
 
     let accent = settings.preferenceBinding(\.accentColor)
     let originalAccent = accent.wrappedValue
-    if let first = model.visibleEntries.first,
+    if let first = model.visibleEntries.first(where: \.isDirectory), let rowIndex = model.visibleIndex(for: first.url),
        let collection = views(of: NSCollectionView.self, in: container).first {
-        let index = IndexPath(item: 0, section: 0)
+        let index = IndexPath(item: rowIndex, section: 0)
         model.selection = [first.url]
         try await wait("Drawer did not display the selected row") { collection.selectionIndexPaths == [index] }
         guard let row = collection.item(at: index), let icon = views(of: NSImageView.self, in: row.view).first,
-              let originalTint = icon.contentTintColor, let originalFill = row.view.layer?.backgroundColor else {
-            throw failure("Selected drawer row has no tint or fill")
+              let originalGlyph = icon.image, let originalFill = row.view.layer?.backgroundColor else {
+            throw failure("Selected drawer row has no folder glyph or fill")
         }
         accent.wrappedValue = originalAccent == .blue ? .purple : .blue
         try await wait("Changing the accent did not repaint the open drawer") {
-            icon.contentTintColor != originalTint && row.view.layer?.backgroundColor != originalFill
+            icon.image !== originalGlyph && row.view.layer?.backgroundColor != originalFill
         }
         try require(collection.item(at: index) === row && collection.selectionIndexPaths == [index] && model.selection == [first.url],
                     "Changing the accent replaced or deselected the active row")
+        guard let changedGlyph = icon.image else { throw failure("Missing themed folder glyph") }
+        func pixels(_ image: NSImage, appearance: NSAppearance.Name) -> [NSColor] {
+            let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 36, pixelsHigh: 28, bitsPerSample: 8,
+                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+            NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+                image.draw(in: NSRect(origin: .zero, size: image.size))
+            }
+            return [3, 24].compactMap { bitmap.colorAt(x: 8, y: $0) }
+        }
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let before = pixels(originalGlyph, appearance: appearance)
+            let after = pixels(changedGlyph, appearance: appearance)
+            try require(before.count == 2 && after.count == 2 && zip(before, after).allSatisfy {
+                $0.0.alphaComponent > 0.5 && $0.1.alphaComponent > 0.5 && $0.0 != $0.1
+            },
+                        "The two folder layers did not repaint in \(appearance)")
+        }
         accent.wrappedValue = originalAccent
     } else { throw failure("Missing drawer row for accent repaint") }
 
@@ -492,7 +515,26 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     }
     model.selection = []
     try sendWindowKey("k", 40)
-    try require(model.actionPalette == nil, "Command-K opened an action panel with no selection")
+    let (directoryField, directoryEditor) = try await actionSearch()
+    try require(model.actionPalette?.items.isEmpty == true && axElement("drawer.action.newFolderHere") != nil
+                && axElement("drawer.action.copyDirectoryPath") != nil, "Command-K did not show current-directory actions")
+    filterActions(directoryField, "拷贝当前目录路径")
+    try actionKey(#selector(NSResponder.insertNewline(_:)), directoryField, directoryEditor)
+    try await wait("Directory action did not copy the current folder and restore focus") {
+        model.actionPalette == nil && model.selection.isEmpty && window.firstResponder is NSCollectionView
+            && pasteboard.string(forType: .string) == model.directory?.path
+    }
+    try sendWindowKey("k", 40)
+    let (findField, findEditor) = try await actionSearch()
+    filterActions(findField, "筛选当前目录")
+    try actionKey(#selector(NSResponder.insertNewline(_:)), findField, findEditor)
+    try await wait("Find from the directory actions did not focus the folder filter") {
+        model.actionPalette == nil && views(of: NSTextField.self, in: container).contains {
+            $0.accessibilityIdentifier() == "drawer.filter" && $0.currentEditor() === window.firstResponder
+        }
+    }
+    window.sendEvent(try drawerKeyEvent("\u{1b}", 53, []))
+    try await wait("Escape from the directory filter did not return to the files") { window.firstResponder is NSCollectionView }
     guard let targetFolder = model.entries.first(where: { $0.name == "Nested" }),
           let targetFile = model.entries.first(where: { $0.name == "Notes.txt" }),
           let secondFile = model.entries.first(where: { $0.name == "Large.txt" }),
@@ -552,6 +594,90 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         model.actionPalette == nil && model.presented && window.firstResponder is NSCollectionView
             && model.selection == [targetFile.url, secondFile.url]
     }
+    try sendWindowKey("k", 40)
+    (actionField, actionEditor) = try await actionSearch()
+    filterActions(actionField, "拷贝路径")
+    try actionKey(#selector(NSResponder.insertNewline(_:)), actionField, actionEditor)
+    let pair = Set([targetFile.url, secondFile.url])
+    let expectedPaths = model.visibleEntries.filter { pair.contains($0.url) }.map(\.url.path).joined(separator: "\n")
+    try await wait("Batch copy did not retain both selected paths") {
+        model.actionPalette == nil && model.selection == pair && window.firstResponder is NSCollectionView
+            && pasteboard.string(forType: .string) == expectedPaths
+    }
+    let notes = try Data(contentsOf: targetFile.url)
+    let movedNote = targetFolder.url.appendingPathComponent(targetFile.name)
+    let movedLarge = targetFolder.url.appendingPathComponent(secondFile.name)
+    model.query = ".txt"
+    try await wait("Move fixture did not filter the destination out of the source listing") {
+        !model.isSearching && model.selection == pair && model.visibleEntries.count == 2
+    }
+    func openMovePage() async throws -> (NSSearchField, NSTextView) {
+        try sendWindowKey("k", 40)
+        let (field, editor) = try await actionSearch()
+        filterActions(field, "归档")
+        try actionKey(#selector(NSResponder.insertNewline(_:)), field, editor)
+        func destinationSearch() -> NSSearchField? {
+            views(of: NSSearchField.self, in: container).first { $0.accessibilityIdentifier() == "drawer.moveSearch" }
+        }
+        try await wait("Move page did not focus its destination field") {
+            model.moveDestinationList?.folders.map(\.url) == [targetFolder.url] &&
+                destinationSearch()?.currentEditor() === window.firstResponder
+        }
+        guard let field = destinationSearch(), let editor = field.currentEditor() as? NSTextView else {
+            throw failure("Missing destination search control")
+        }
+        return (field, editor)
+    }
+    let (cancelMoveField, cancelMoveEditor) = try await openMovePage()
+    try actionKey(#selector(NSResponder.cancelOperation(_:)), cancelMoveField, cancelMoveEditor)
+    try await wait("Cancelling Move did not preserve the two selected source files and filter") {
+        model.actionPalette == nil && model.selection == pair && model.query == ".txt" && window.firstResponder is NSCollectionView
+    }
+    try require(try Data(contentsOf: targetFile.url) == notes && FileManager.default.fileExists(atPath: secondFile.url.path) &&
+                !FileManager.default.fileExists(atPath: movedNote.path) && !FileManager.default.fileExists(atPath: movedLarge.path),
+                "Cancelling Move changed the source or target")
+    let collision = Data("keep existing file".utf8)
+    try collision.write(to: movedNote, options: .withoutOverwriting)
+    let (moveField, moveEditor) = try await openMovePage()
+    try actionKey(#selector(NSResponder.insertNewline(_:)), moveField, moveEditor)
+    try await wait("A same-name destination did not offer a retry with the original selection") {
+        !model.busy && model.moveDestinationList?.error == model.errorText(FileMoveError.destinationExists) && model.selection == pair
+    }
+    try require(try Data(contentsOf: movedNote) == collision && Data(contentsOf: targetFile.url) == notes
+                && FileManager.default.fileExists(atPath: secondFile.url.path) && !FileManager.default.fileExists(atPath: movedLarge.path),
+                "A conflicting batch moved a file before preflight or overwrote the destination")
+    try FileManager.default.removeItem(at: movedNote)
+    try actionKey(#selector(NSResponder.insertNewline(_:)), moveField, moveEditor)
+    do {
+        try await wait("Both files did not move to the chosen folder and restore the source list") {
+            !model.busy && !model.isSearching && model.moveDestinationList == nil && model.actionPalette == nil
+                && model.directory == targetFolder.url.deletingLastPathComponent() && model.query == ".txt"
+                && model.selection.isEmpty && model.visibleEntries.isEmpty && model.message?.contains(targetFolder.name) == true
+                && window.firstResponder is NSCollectionView
+        }
+    } catch {
+        throw failure("Move completion: busy=\(model.busy) searching=\(model.isSearching) palette=\(model.actionPalette != nil) "
+                      + "query=\(model.query) selected=\(model.selection.count) rows=\(model.visibleEntries.count) "
+                      + "feedback=\(model.message ?? "nil") key=\(window.isKeyWindow) responder=\(String(describing: type(of: window.firstResponder)))")
+    }
+    try require(try Data(contentsOf: movedNote) == notes
+                && movedLarge.resourceValues(forKeys: [.fileSizeKey]).fileSize == 50_000_001
+                && !FileManager.default.fileExists(atPath: targetFile.url.path) && !FileManager.default.fileExists(atPath: secondFile.url.path),
+                "Confirmed batch move did not retain destination contents and remove the source paths")
+    model.navigate(targetFolder.url)
+    try await wait("Moved files did not appear inside the destination") {
+        model.directory == targetFolder.url && !model.busy && Set(model.visibleEntries.map(\.url)) == Set([movedNote, movedLarge])
+    }
+    try FileManager.default.moveItem(at: movedNote, to: targetFile.url)
+    try FileManager.default.moveItem(at: movedLarge, to: secondFile.url)
+    model.up()
+    try await wait("Could not restore the isolated move fixtures") {
+        model.directory == targetFolder.url.deletingLastPathComponent() && !model.busy
+            && model.entries.contains { $0.isSameItem(as: targetFile) }
+    }
+    print("PASS drawer palette: current folder and selected paths, destination focus, Escape, collision retry and two-file move")
+    fflush(nil)
+    try await checkContinuousPreview()
     model.selection = [targetFile.url]
     try sendWindowKey("k", 40)
     (actionField, actionEditor) = try await actionSearch()
@@ -559,11 +685,21 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try FileManager.default.moveItem(at: targetFile.url, to: retained)
     try Data("replacement".utf8).write(to: targetFile.url, options: .withoutOverwriting)
     filterActions(actionField, "重命名")
-    try actionKey(#selector(NSResponder.insertNewline(_:)), actionField, actionEditor)
-    try await wait("A stale action used the same-name replacement") {
-        model.actionPalette == nil && !model.busy && model.renamingEntry == nil &&
-            model.message == model.errorText(FileMoveError.sourceChanged)
+    try await wait("Rename query did not narrow the already-captured action palette") {
+        axElement("drawer.action.rename") != nil && axElement("drawer.action.copyPaths") == nil
     }
+    try actionKey(#selector(NSResponder.insertNewline(_:)), actionField, actionEditor)
+    do {
+        try await wait("A stale action did not refresh the listing and reject its captured file") {
+            model.actionPalette == nil && !model.busy && model.renamingEntry == nil && model.selection.isEmpty &&
+                model.message == model.errorText(FileMoveError.sourceChanged)
+        }
+    } catch {
+        throw failure("Stale action: presented=\(model.presented) busy=\(model.busy) palette=\(model.actionPalette != nil) "
+                       + "renaming=\(model.renamingEntry != nil) selected=\(model.selection.count) message=\(model.message ?? "nil")")
+    }
+    try require(try Data(contentsOf: targetFile.url) == Data("replacement".utf8)
+        && Data(contentsOf: retained) == notes, "A stale action altered the original or its replacement")
     try FileManager.default.removeItem(at: targetFile.url)
     try FileManager.default.moveItem(at: retained, to: targetFile.url)
     model.refresh()
@@ -690,7 +826,11 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try require(editor.string == expectedContent, "Draft text could not be entered")
     try require(try FileManager.default.contentsOfDirectory(atPath: nestedEntry.url.path).isEmpty,
                 "Presentation or editing wrote a file")
+    // Exercise writing and return to the drawer. Finder reveal is covered separately.
+    let completion = creationController.completeCreation
+    creationController.completeCreation = { _, _, _ in }
     create.performClick(nil)
+    creationController.completeCreation = completion
     try await wait("Create did not finish or open the file list again") {
         !draft.isVisible && !model.busy && model.entries.map(\.name) == [filename]
     }
@@ -820,22 +960,45 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                                       context: nil, characters: " ", charactersIgnoringModifiers: " ",
                                       isARepeat: false, keyCode: 49) else { throw failure("Could not focus the native file list") }
     list.keyDown(with: space)
-    try await wait("Manual preview did not admit the large selection") { model.previewURL == movie.url }
+    try await wait("Manual preview did not admit the large selection in a separate pane") {
+        guard let preview = controller.previewPanel, let view = preview.contentView else { return false }
+        return preview.isVisible && window.firstResponder === list && model.previewURL == movie.url && views(of: QLPreviewView.self, in: view)
+            .contains { ($0.previewItem as? NSURL) == movie.url as NSURL }
+    }
+    guard let searchField = views(of: NSTextField.self, in: host).first(where: { $0.accessibilityIdentifier() == "drawer.filter" }),
+          let searchOutline = views(of: FileDrawerSearchOutlineView.self, in: host).first else {
+        throw failure("Missing native folder search field or outline")
+    }
+    try require(searchField.focusRingType == .none && searchOutline.bounds.width > searchField.bounds.width,
+                "The search outline should span the entire bar")
+    func renderedOutline() throws -> Data {
+        guard let bitmap = searchOutline.bitmapImageRepForCachingDisplay(in: searchOutline.bounds) else {
+            throw failure("Could not capture the search outline")
+        }
+        searchOutline.cacheDisplay(in: searchOutline.bounds, to: bitmap)
+        guard let data = bitmap.representation(using: .png, properties: [:]) else {
+            throw failure("Could not encode the search outline")
+        }
+        return data
+    }
+    let unfocusedOutline = try renderedOutline()
     window.sendEvent(try drawerKeyEvent("f", 3))
-    try await wait("Command-F did not focus the folder search") { window.firstResponder is NSTextView }
+    try await wait("Command-F did not focus the empty field and its enclosing outline") {
+        searchOutline.isSearchFocused && window.firstResponder === searchField.currentEditor()
+    }
+    try require(try renderedOutline() != unfocusedOutline, "Folder search focus did not repaint the enclosing outline")
+    try captureDrawer("filter-focused")
     window.sendEvent(try drawerKeyEvent("\u{1b}", 53, []))
     try await wait("Escape from empty Command-F search did not return to files and leave the preview open") {
-        window.isVisible && model.presented && window.firstResponder === list && model.query.isEmpty
+        window.isVisible && model.presented && window.firstResponder === list && !searchOutline.isSearchFocused && model.query.isEmpty
             && model.selection == [movie.url] && model.previewURL == movie.url
     }
+    try require(try renderedOutline() == unfocusedOutline, "The neutral search outline was not restored after Escape")
     window.sendEvent(try drawerKeyEvent("\u{1b}", 53, []))
     try await wait("Escape in the file list did not close only the preview") { model.previewURL == nil && model.presented }
-    guard let searchField = views(of: NSTextField.self, in: host).first(where: { $0.accessibilityIdentifier() == "drawer.filter" }) else {
-        throw failure("Missing native folder search field")
-    }
     searchField.selectText(nil)
     try await wait("The folder search field did not take focus directly") {
-        searchField.currentEditor() != nil && window.firstResponder === searchField.currentEditor()
+        searchOutline.isSearchFocused && window.firstResponder === searchField.currentEditor()
     }
     guard let searchEditor = searchField.currentEditor() as? NSTextView else { throw failure("Missing folder search editor") }
     searchEditor.insertText("Large", replacementRange: searchEditor.selectedRange())
@@ -855,6 +1018,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     }
     print("PASS drawer keyboard: Command-F and direct search focus, Escape, Return and preview priority")
     model.query = ""
+    model.foldersFirst = true
     model.sort = .size
     try await wait("Size sort did not show folders first and the largest file next") {
         !model.isSearching && model.visibleEntries.map(\.name) == ["Nested", "Large.txt", "Notes.txt"]
@@ -862,6 +1026,12 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     model.sortAscending = true
     try await wait("Changing sort direction lost selection or returned the wrong order") {
         !model.isSearching && model.visibleEntries.map(\.name) == ["Nested", "Notes.txt", "Large.txt"] && model.selection == [movie.url]
+    }
+    model.foldersFirst = false
+    model.sort = .date
+    try await wait("Modification sort and the folders-first switch did not preserve the selected file") {
+        !model.isSearching && model.selection == [movie.url] && !model.foldersFirst && model.sort == .date &&
+            model.visibleEntries.compactMap(\.modified) == model.visibleEntries.compactMap(\.modified).sorted(by: >)
     }
     model.sort = .name
     try await wait("Name sort did not settle") { !model.isSearching }
@@ -1166,6 +1336,43 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try await checkFileArrows()
     try await checkDimensionEditors()
     try await checkAnimationEffects()
+
+    func checkContinuousPreview() async throws {
+        let previousSelection = model.selection
+        let pinned = model.pinned
+        guard let list = views(of: NSCollectionView.self, in: container).first,
+              let index = model.visibleIndex(for: targetFile.url), model.visibleEntries.count > 1,
+              window.makeFirstResponder(list) else { throw failure("Missing file list for continuous preview") }
+        let next = model.visibleEntries[(index + 1) % model.visibleEntries.count]
+        try require(next.canPreview, "Next preview fixture must be previewable")
+        model.selection = [targetFile.url]
+        list.keyDown(with: try drawerKeyEvent(" ", 49, []))
+        try await wait("Manual preview did not open with the list still focused") {
+            model.previewURL == targetFile.url && controller.previewPanel?.isVisible == true && window.firstResponder === list
+        }
+        guard let preview = controller.previewPanel else { throw failure("Missing continuous preview pane") }
+        list.keyDown(with: try drawerKeyEvent("\u{f701}", 125, []))
+        try await wait("Down closed the manual preview or showed the wrong item") {
+            model.selection == [next.url] && model.previewURL == next.url && controller.previewPanel === preview
+                && window.firstResponder === list
+        }
+        model.pinned = false
+        window.sendEvent(try drawerKeyEvent("\t", 48, []))
+        try await wait("Tab did not focus the manual preview while the drawer was unpinned") {
+            guard let root = preview.contentView, let reader = views(of: QLPreviewView.self, in: root).first,
+                  let responder = preview.firstResponder as? NSView else { return false }
+            return preview.isKeyWindow && window.isVisible && model.presented &&
+                (responder === reader || responder.isDescendant(of: reader))
+        }
+        preview.sendEvent(try drawerKeyEvent("\u{1b}", 53, []))
+        try await wait("Escape from the preview did not restore the same file and list focus") {
+            controller.previewPanel == nil && model.selection == [next.url] && window.isKeyWindow && window.firstResponder === list
+        }
+        model.selection = previousSelection
+        model.pinned = pinned
+        print("PASS drawer manual preview: continued selection, native reader focus and Escape back to the same file")
+        fflush(nil)
+    }
     prefs = settings.committedPreferences.fileDrawer
     prefs.enabled = false
     try require(settings.setFileDrawer(prefs), "Disabling drawer failed")
@@ -1222,6 +1429,13 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             try require(authButton?.responds(to: NSSelectorFromString("isAccessibilityEnabled")) == true &&
                         authButton?.value(forKey: "accessibilityEnabled") as? Bool == true,
                         "Disabling the drawer disabled the global authorization action")
+            try await wait("Access Permissions was not above Opening Behavior in the drawer settings") {
+                guard let access = axElement(buttonID, in: host),
+                      let opening = axElement("drawer.remembersLastLocation", in: host),
+                      let accessFrame = (access.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue,
+                      let openingFrame = (opening.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue else { return false }
+                return accessFrame.midY > openingFrame.midY
+            }
             try settings.rememberedFileAccess.rememberWriteDirectory(folder, expected: folder)
             try await wait("A saved grant did not replace the authorization action in all three pages") {
                 pages.allSatisfy { axElement(buttonID, in: $0) == nil && axElement(statusID, in: $0) != nil }
@@ -1300,7 +1514,9 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         }
         guard let content = opened.contentView, let list = views(of: NSCollectionView.self, in: content).first,
               let filter = views(of: NSTextField.self, in: content).first(where: { $0.accessibilityIdentifier() == "drawer.filter" }),
-              opened.makeFirstResponder(filter), opened.firstResponder === filter.currentEditor() else {
+              let outline = views(of: FileDrawerSearchOutlineView.self, in: content).first,
+              opened.makeFirstResponder(filter), opened.firstResponder === filter.currentEditor(),
+              outline.isSearchFocused else {
             throw failure("Could not leave the filter as the drawer's last responder")
         }
         model.selectFirstSearchResult()
@@ -1327,7 +1543,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         let activeFill = try backgroundColors()
         owner.makeKeyAndOrderFront(nil)
         try await wait("A pinned drawer did not relinquish focus while staying visible") {
-            owner.isKeyWindow && opened.isVisible && !opened.isKeyWindow
+            owner.isKeyWindow && opened.isVisible && !opened.isKeyWindow && !outline.isSearchFocused
         }
         let inactiveFill = try backgroundColors()
         // Sidebar and browser have their own surface shades. The focus tint must
@@ -1348,11 +1564,11 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         print("PASS drawer refocus: distinct surface colors, pinned window and filtered selection preserved, arrow reached the file list")
 
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            try require(opened.makeFirstResponder(filter) && filter.currentEditor() != nil,
+            try require(opened.makeFirstResponder(filter) && filter.currentEditor() != nil && outline.isSearchFocused,
                         "Search did not acquire focus before dismissal")
             try sendWindowKey("w", 13)
             try require(opened.isVisible && !views(of: FileDrawerGenieTransition.self, in: content).isEmpty &&
-                        filter.currentEditor() == nil, "Genie started closing with the search's field editor still attached")
+                        filter.currentEditor() == nil && !outline.isSearchFocused, "Genie started closing with the search still focused")
             controller.show(on: opened.screen)
             try await wait("Reversing search dismissal lost keyboard input or filtered selection") {
                 opened.isKeyWindow && opened.firstResponder === list && model.query == "txt" && model.selection == [nextFile]
@@ -1995,15 +2211,17 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             let name = String(format: "Item-%02d.txt", index)
             try Data().write(to: base.appendingPathComponent(name))
         }
+        model.foldersFirst = true
         model.openFolder(base)
         try await wait("File arrow fixture did not load its folder") { model.entries.count == 51 && !model.busy }
         model.pinned = true
         guard let panel = model.window, let content = panel.contentView else { throw failure("Missing file arrow fixture window") }
-        func arrow(_ key: UInt16) throws {
+        func arrow(_ key: UInt16, modifiers: NSEvent.ModifierFlags = []) throws {
             let characters: [UInt16: String] = [123: "\u{f702}", 124: "\u{f703}", 125: "\u{f701}", 126: "\u{f700}"]
             guard let list = views(of: NSCollectionView.self, in: content).first, panel.firstResponder === list,
                   let character = characters[key],
-                  let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.numericPad, .function],
+                  let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
+                      modifierFlags: modifiers.union([.numericPad, .function]),
                       timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: character,
                       charactersIgnoringModifiers: character, isARepeat: false, keyCode: key) else {
                 throw failure("File collection did not have keyboard focus")
@@ -2043,6 +2261,14 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             try require(model.selection == [entry.url], "Down did not start at the first visible folder")
             try arrow(125)
             try require(model.selectedEntries.first?.name == "Item-00.txt", "Down did not follow the visible sort order")
+            if mode == .list {
+                try arrow(125, modifiers: .shift)
+                try require(model.selectedEntries.map(\.name) == ["Item-00.txt", "Item-01.txt"],
+                            "Shift-Down did not extend the file list selection")
+                try arrow(126, modifiers: .shift)
+                try require(model.selectedEntries.map(\.name) == ["Item-00.txt"],
+                            "Reversing Shift-Down did not restore the original item")
+            }
             try arrow(124)
             try require(!model.busy && model.directory?.path == entry.url.deletingLastPathComponent().path,
                         "Right on a regular file navigated away")

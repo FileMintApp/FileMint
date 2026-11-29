@@ -10,6 +10,12 @@ private final class DrawerPanel: NSPanel {
     let browserFocus = FileDrawerBrowserFocus()
     var requestClose: (() -> Void)?
     weak var drawer: FileDrawerModel?
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let accepted = super.makeFirstResponder(responder)
+        browserFocus.searchOutline?.needsDisplay = true
+        return accepted
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard isKeyWindow, let drawer, drawer.presented, let binding = FileDrawerCommand.binding(for: event) else {
             return super.performKeyEquivalent(with: event)
@@ -26,7 +32,8 @@ private final class DrawerPanel: NSPanel {
         }
         if let palette = drawer.actionPalette {
             if let action = binding.paletteAction {
-                drawer.performPaletteAction(action, session: palette.id)
+                let contextual = action == .copyPaths && palette.items.isEmpty ? .copyDirectoryPath : action
+                drawer.performPaletteAction(contextual, session: palette.id)
                 return true
             }
             switch command {
@@ -47,14 +54,19 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
 
     /// AppKit can deliver a menu equivalent before the key panel's responder chain.
     static func handleFavoriteMenuKey(_ event: NSEvent?) -> Bool {
-        guard let event, event.type == .keyDown, FileDrawerCommand.match(event) == .actions,
-              let panel = NSApp.keyWindow as? DrawerPanel else { return false }
-        return panel.performKeyEquivalent(with: event)
+        guard let event, event.type == .keyDown, FileDrawerCommand.match(event) == .actions else { return false }
+        switch NSApp.keyWindow {
+        case let panel as DrawerPanel: return panel.performKeyEquivalent(with: event)
+        case let panel as FileDrawerPreviewPanel: return panel.performKeyEquivalent(with: event)
+        default: return false
+        }
     }
     let model: FileDrawerModel
     private let settings: PreferencesModel
     private let reduceMotion: @MainActor () -> Bool
     private(set) var panel: NSPanel?
+    private(set) var previewPanel: FileDrawerPreviewPanel?
+    private var previewObserver: AnyCancellable?
     private var preferenceObserver: AnyCancellable?
     private var previousApp: pid_t?
     private var background: DrawerBackground?
@@ -76,11 +88,12 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
 
     init(settings: PreferencesModel, favorites: FavoriteLocationsModel,
          placeHome: URL = DefaultFolders.resolvedUserHomeDirectory(fileManager: .default),
-         lastLocationKey: String = "fileDrawer.lastLocation",
+         lastLocationKey: String = "fileDrawer.lastLocation", pasteboard: NSPasteboard = .general,
          reduceMotion: @escaping @MainActor () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }) {
         self.settings = settings
         self.reduceMotion = reduceMotion
-        self.model = FileDrawerModel(settings: settings, favorites: favorites, placeHome: placeHome, lastLocationKey: lastLocationKey)
+        self.model = FileDrawerModel(settings: settings, favorites: favorites, placeHome: placeHome,
+                                     lastLocationKey: lastLocationKey, pasteboard: pasteboard)
         super.init()
         model.interactionEnded = { [weak self] in self?.applyPendingPosition() }
         preferenceObserver = settings.$committedPreferences.map(\.fileDrawer).removeDuplicates().sink { [weak self] _ in
@@ -102,7 +115,7 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
         }
         guard !hasActiveInteraction, model.pathMenu == nil,
               (panel?.firstResponder as? NSTextView)?.hasMarkedText() != true else { return }
-        if let panel, panel.isKeyWindow, !closing {
+        if let panel, (panel.isKeyWindow || previewPanel?.isKeyWindow == true), !closing {
             dismiss()
         } else {
             show()
@@ -127,8 +140,9 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
                 layout(settings.committedPreferences.fileDrawer, force: true)
             }
             if reopening { transition(opening: true) }
+            let refocusing = !panel.isKeyWindow
             panel.makeKeyAndOrderFront(nil)
-            if reopening, panel.firstResponder === panel {
+            if refocusing || (reopening && panel.firstResponder === panel) {
                 (panel as? DrawerPanel)?.browserFocus.focusFiles(in: model)
             }
             return
@@ -185,6 +199,8 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
         p.contentView = clip
         panel = p
         model.window = p
+        model.focusPreviewContent = { [weak self] in self?.previewPanel?.focusContent() }
+        previewObserver = model.$manualPreview.sink { [weak self] value in self?.showPreview(value) }
         background = backdrop
         grip = handle
         apply(settings.committedPreferences.fileDrawer)
@@ -220,6 +236,40 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
             autoPreview = value.autoPreview
             model.schedulePreview()
         }
+        if let state = model.manualPreview { previewPanel?.display(state, grant: model.location?.grant, model: model) }
+    }
+
+    private func showPreview(_ state: FileDrawerManualPreview?) {
+        guard let panel = panel as? DrawerPanel else { return }
+        guard let state else {
+            guard let preview = previewPanel else { return }
+            let wasKey = preview.isKeyWindow
+            previewPanel = nil
+            panel.removeChildWindow(preview)
+            preview.close()
+            preview.clearContent()
+            if wasKey, model.presented, !closing {
+                panel.makeKeyAndOrderFront(nil)
+                panel.browserFocus.restore(model)
+            }
+            return
+        }
+        let preview: FileDrawerPreviewPanel
+        if let existing = previewPanel {
+            preview = existing
+        } else {
+            guard !closing, let screen = display ?? panel.screen else { return }
+            preview = FileDrawerPreviewPanel()
+            preview.delegate = self
+            preview.dismissPreview = { [weak model] in model?.closePreview() }
+            preview.showActions = { [weak model] in model?.toggleActionPalette() }
+            preview.step = { [weak panel] in panel?.browserFocus.stepFiles(by: $0) }
+            previewPanel = preview
+            preview.place(beside: panel.frame, on: screen)
+            panel.addChildWindow(preview, ordered: .above)
+        }
+        preview.display(state, grant: model.location?.grant, model: model)
+        if !preview.isVisible { preview.orderFront(nil) }
     }
 
     private var pointerScreen: NSScreen? {
@@ -246,6 +296,7 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
             edgeConstraint?.isActive = true
         }
         if panel.frame != next.frame { panel.setFrame(next.frame, display: true) }
+        previewPanel?.place(beside: panel.frame, on: screen)
     }
 
     private func resize(by dx: CGFloat, finished: Bool) {
@@ -292,14 +343,19 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
         dismissWhenIdle()
     }
     func windowDidBecomeKey(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow, window === panel else { return }
+        guard let window = notification.object as? NSWindow, window === panel || window === previewPanel else { return }
         background?.setKeyAppearance(true)
+        (panel as? DrawerPanel)?.browserFocus.searchOutline?.needsDisplay = true
+        if let state = model.manualPreview { previewPanel?.display(state, grant: model.location?.grant, model: model) }
     }
     func windowDidResignKey(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow, window === panel else { return }
+        guard let window = notification.object as? NSWindow, let owner = panel,
+              window === owner || window === previewPanel else { return }
         background?.setKeyAppearance(false)
-        DispatchQueue.main.async { [weak self, weak window] in
-            guard let self, let window, self.panel === window, !window.isKeyWindow else { return }
+        (owner as? DrawerPanel)?.browserFocus.searchOutline?.needsDisplay = true
+        DispatchQueue.main.async { [weak self, weak owner] in
+            guard let self, let owner, self.panel === owner,
+                  !owner.isKeyWindow, self.previewPanel?.isKeyWindow != true else { return }
             self.dismissWhenIdle()
         }
     }
@@ -314,6 +370,9 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
     }
     func windowDidEndSheet(_ notification: Notification) {
         applyPendingPosition()
+        if let owner = panel as? DrawerPanel, notification.object as? NSWindow === owner {
+            owner.browserFocus.restore(model)
+        }
     }
     private var canReposition: Bool {
         !hasActiveInteraction && model.pathMenu == nil && panel?.attachedSheet == nil
@@ -333,18 +392,18 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
     }
     private func dismissWhenIdle() {
         guard !model.pinned, !hasActiveInteraction, model.pathMenu == nil,
-              panel?.attachedSheet == nil, NSApp.modalWindow == nil else { return }
+              panel?.attachedSheet == nil, previewPanel?.attachedSheet == nil, NSApp.modalWindow == nil else { return }
         dismiss()
     }
 
     private func dismiss() {
         guard let panel, !closing else { return }
         closing = true
+        model.closePreview()
         if let search = (panel as? DrawerPanel)?.browserFocus.searchField,
            let editor = search.currentEditor(), panel.firstResponder === editor {
-            // AppKit draws the field's focus ring separately from the animated controls.
+            // Clear the editor and its enclosing search outline before taking the closing snapshot.
             panel.makeFirstResponder(nil)
-            search.setKeyboardFocusRingNeedsDisplay(search.bounds)
         }
         transition(opening: false)
     }
@@ -466,6 +525,8 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
         self.closing = false
         resetTransition(revealDrawer: false)
         model.end()
+        previewObserver = nil
+        model.focusPreviewContent = nil
         if let sheet = closing.attachedSheet { closing.endSheet(sheet, returnCode: .cancel) }
         model.interacting = false
         NSWorkspace.shared.notificationCenter.removeObserver(self)

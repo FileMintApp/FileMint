@@ -85,16 +85,23 @@ and closing motions at right, top and top-right with live glass and the solid
 background. The fixture log
 records the display mode, backing scale and presentation intervals. The 60 Hz
 threshold applies on a display reporting a mode between 59 and 61 Hz.
-The selection action panel fixture checks keyboard focus,
-filtering, template drafts targeting a selected child folder, cancellation, direct
-shortcuts, multi-selection and rejection of a same-name replacement. Its Open With
-page covers the app list, filtering, Other Application, cancellation and stale rows.
+The action panel fixture checks keyboard focus, current-folder and selected-item
+commands, path copies into an isolated pasteboard, template drafts targeting a
+selected child folder, cancellation, direct shortcuts and rejection of a
+same-name replacement. Its multi-file move keeps a source filter and selection
+on Escape, rejects a collision before moving either file, and retries against the
+captured child folder. The Open With page covers the app list, filtering, Other
+Application, cancellation and stale rows.
 The signed `open-with` suite checks delivery of file and folder URLs to a receiver.
 The drawer fixture creates a file from
 an unpinned drawer, edits a filename in place, checks collision and stale-identity
-handling, and checks quiet preview admission and cleanup. Physical display
+handling, and checks quiet automatic preview and the manual pane's keyboard
+handoff between the file list and the Quick Look reader. Physical display
 changes, real protected-folder consent and full-screen Spaces require live
 acceptance on the corresponding setup.
+The Quick Search fixture covers the FileDraw launch command and its handoff to
+the file list. With the same signed fixture, `FILEMINT_TEMPLATE_QA_MODE=quick-search-drawer`
+checks that command in isolation from global shortcut registration.
 The focused `update-summary` suite reuses the design fixture with `--verify-updates`,
 injected release metadata and isolated preferences. It covers language switching,
 missing-summary fallback, install availability and minimum-size About/sidebar

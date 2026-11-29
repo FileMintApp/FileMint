@@ -18,7 +18,7 @@ enum QuickSearchChecks {
         model = nil; search = nil; window = nil
     }
 
-    static func run(root: URL, interactive: Bool) async throws {
+    static func run(root: URL, interactive: Bool, drawerOnly: Bool = false) async throws {
         let store = FileMintPreferencesStore(fileURL: root.appendingPathComponent("preferences.json"))
         var preferences = FileMintPreferences.default
         preferences.language = .chinese; preferences.launchAtLogin = false
@@ -45,10 +45,16 @@ enum QuickSearchChecks {
         window.title = "FileMint · 快捷搜索与通用设置验收（隔离）"
         window.isReleasedWhenClosed = false
         self.window = window
+        let drawerKey = "fileDrawer.quickSearchQA." + UUID().uuidString
+        let drawer = FileDrawerController(settings: model, favorites: favorites, lastLocationKey: drawerKey, reduceMotion: { true })
+        defer {
+            drawer.panel?.close()
+            UserDefaults.standard.removeObject(forKey: drawerKey)
+        }
         let search = QuickSearchPanelController(openSettings: { [weak model, weak window] pane in
             model?.selectedPane = pane; window?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
-        })
+        }, openDrawer: { drawer.show() })
         self.search = search
         let updater = UpdateModel(preferencesModel: model, checkRelease: { _ in nil })
         window.contentView = NSHostingView(rootView: ContentView(favoriteLocations: favorites, quickSearch: search)
@@ -68,6 +74,11 @@ enum QuickSearchChecks {
         if interactive {
             NSApp.setActivationPolicy(.regular)
             window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        if drawerOnly {
+            try await checkDrawerLaunch(root: root, model: model, favorites: favorites, search: search, drawer: drawer)
+            cleanup()
             return
         }
 
@@ -187,8 +198,45 @@ enum QuickSearchChecks {
         search.show(settings: model, favorites: favorites)
         try check(search.panel == nil, "search replaced modal sheet")
         window.endSheet(sheet); sheet.orderOut(nil)
+        try await checkDrawerLaunch(root: root, model: model, favorites: favorites, search: search, drawer: drawer)
         try check(try Data(contentsOf: example) == Data("isolated fixture".utf8), "search modified fixture content")
         cleanup()
+    }
+
+    private static func checkDrawerLaunch(root: URL, model: PreferencesModel, favorites: FavoriteLocationsModel,
+                                          search: QuickSearchPanelController, drawer: FileDrawerController) async throws {
+        let destination = root.resolvingSymlinksInPath()
+        var settings = model.committedPreferences.fileDrawer
+        settings.enabled = false
+        settings.shortcut.isEnabled = false
+        try check(model.setFileDrawer(settings), "could not disable the fixture drawer")
+        do {
+            try await search.execute(.command(.openFileDrawer), settings: model, favorites: favorites)
+            throw Failure(message: "a disabled drawer command executed")
+        } catch QuickSearchExecutionError.unavailable {
+            try check(drawer.panel == nil, "a disabled drawer was opened")
+        }
+        try model.rememberedFileAccess.rememberWriteDirectory(destination, expected: destination)
+        settings.enabled = true
+        settings.defaultDirectoryPath = destination.path
+        try check(model.setFileDrawer(settings), "could not configure the fixture drawer")
+        search.show(settings: model, favorites: favorites)
+        guard let panel = search.panel else { throw Failure(message: "search was unavailable for the drawer launch") }
+        let field = try await searchField(in: panel)
+        guard let editor = field.currentEditor() as? NSTextView else { throw Failure(message: "drawer launch query had no editor") }
+        editor.insertText("FileDraw", replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
+        try postKeys([("\r", 36)], to: panel)
+        try await waitUntilClosed(search, failure: "the FileDraw command did not close Quick Search")
+        for _ in 0..<150 {
+            if drawer.model.directory?.path == destination.path && !drawer.model.busy,
+               drawer.panel?.isKeyWindow == true, drawer.panel?.firstResponder is NSCollectionView {
+                try check(drawer.model.query.isEmpty && drawer.model.selection.isEmpty, "the launcher imported a search query or selection")
+                print("PASS Quick Search FileDraw launch: native Return, normal directory and file-list focus")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        throw Failure(message: "Quick Search handoff did not give the loaded drawer list keyboard focus")
     }
 
     private static func checkDrawerShortcut(_ model: PreferencesModel, store: FileMintPreferencesStore) throws {

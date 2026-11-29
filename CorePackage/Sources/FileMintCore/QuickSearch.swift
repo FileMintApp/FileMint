@@ -1,12 +1,13 @@
 import Foundation
 
 public enum QuickSearchCommand: String, CaseIterable, Sendable {
-    case newFile, clipboardText, clipboardImage
+    case newFile, clipboardText, clipboardImage, openFileDrawer
     public var title: FileMintTextKey {
         switch self {
         case .newFile: .customNewFile
         case .clipboardText: .newFileFromClipboard
         case .clipboardImage: .pasteImageFile
+        case .openFileDrawer: .openFileDrawer
         }
     }
     public var symbol: String {
@@ -14,6 +15,7 @@ public enum QuickSearchCommand: String, CaseIterable, Sendable {
         case .newFile: "doc.badge.plus"
         case .clipboardText: "doc.on.clipboard"
         case .clipboardImage: "photo"
+        case .openFileDrawer: "sidebar.right"
         }
     }
 }
@@ -63,11 +65,15 @@ public enum QuickSearchCatalog {
                               scope: QuickSearchGroup? = nil) -> [QuickSearchResult] {
         let language = preferences.language
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let actions = QuickSearchCommand.allCases.map { command in
-            QuickSearchResult(id: .command(command), title: FileMintStrings.text(command.title, language: language),
-                detail: QuickSearchGroup.actions.title(language), symbol: command.symbol,
-                keywords: [FileMintStrings.text(command.title, language: .english),
-                           FileMintStrings.text(command.title, language: .chinese)])
+        let actions = QuickSearchCommand.allCases.compactMap { command -> QuickSearchResult? in
+            var keywords = [FileMintStrings.text(command.title, language: .english),
+                            FileMintStrings.text(command.title, language: .chinese)]
+            if command == .openFileDrawer {
+                guard preferences.fileDrawer.enabled else { return nil }
+                keywords += ["FileDraw", "File Draw", "File Drawer", "Drawer", "文件抽屉", "打开 FileDraw"]
+            }
+            return QuickSearchResult(id: .command(command), title: FileMintStrings.text(command.title, language: language),
+                detail: QuickSearchGroup.actions.title(language), symbol: command.symbol, keywords: keywords)
         }
         let favoriteItems = term.isEmpty && scope == nil ? favorites.quickItems() : favorites.search(term)
         let locations = favoriteItems.map { item in

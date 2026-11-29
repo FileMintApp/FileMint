@@ -33,6 +33,9 @@ struct FileDrawerSettingsPane: View {
                         Toggle(title, isOn: binding(\.enabled)).labelsHidden().accessibilityIdentifier("drawer.enabled")
                     }
                 }
+                SettingsSection(title: text("Access Permissions", "访问权限")) {
+                    DiskRootAccessRow(checkAccess: checkDiskRootAccess)
+                }
                 openingControls.disabled(!settings.enabled)
                 SettingsSection(title: model.text(.appearance)) {
                     let title = text("Screen position", "出现位置")
@@ -54,9 +57,6 @@ struct FileDrawerSettingsPane: View {
                            detail: text("Files larger than 50 MB or of unknown size can be previewed on demand with Space.",
                                         "超过 50 MB 或大小未知的文件可按空格按需预览。"))
                 }.disabled(!settings.enabled)
-                SettingsSection(title: text("Access Permissions", "访问权限")) {
-                    DiskRootAccessRow(checkAccess: checkDiskRootAccess)
-                }
                 SettingsSection(title: text("Global Shortcut", "全局快捷键")) {
                     GlobalShortcutControls(controller: model.drawerShortcuts, destination: .drawer)
                     Divider()
