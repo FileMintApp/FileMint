@@ -69,6 +69,8 @@ While the drawer owns keyboard focus, Command-K opens or closes actions for its 
 
 In the action panel, Return runs the highlighted row. Other visible key hints invoke their corresponding actions directly. Preserve native text editing in the action search, including copy, paste and composing text.
 
+Command-Delete in the file list and Move to Trash in the action panel open the same native confirmation sheet. Leave initial control focus to AppKit. A fresh Return activates the primary Move to Trash button, and Escape cancels while preserving the selection.
+
 The drawer handles Command-W to close, Command-Shift-P to pin, Command-N to create a file and Command-Shift-N to create a folder while it is the key window, including when folder search has focus. Command-1 through 9 open the first nine standard places in sidebar order. In the file list, Command-Option-1, 2 and 3 switch to icons, list and compact list. Use plain Left to go to the parent, plain Right to enter a selected folder and Command-O to open a selection. Name editing, IME composition, menus, sheets and drafts retain priority. File selection, rename, preview, copy/move, copy paths, reveal, favorites, Trash and restoration remain local to the file list.
 
 Command-F focuses folder search. Return from search selects a result and moves focus to the file list. While folder search owns focus, Escape returns focus to the file list and preserves the query and filtered results, including when the field is empty. Escape in the file list closes an open preview first, or closes the drawer when there is no preview.

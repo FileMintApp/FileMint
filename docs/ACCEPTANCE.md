@@ -3,6 +3,14 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## Drawer Trash confirmation — 2026-11-30
+
+The signed drawer fixture on arm64 macOS 27.2.1 verified native sheet focus and
+the default Move to Trash button from Command-Delete and the action panel. Escape
+preserved the selection, and a separate Return reached identity validation with
+an isolated fixture. Offline checks and unsigned Release compilation passed on
+the worktree based on `dc036e0`. [Verification record](tasks/2026-11-20-file-drawer.md#native-sheet-focus-follow-up).
+
 ## FileMint 0.9.0 release — 2026-11-30
 
 The signed build 34 at `2d8e199` became public Latest at 09:43:52 Asia/Shanghai.

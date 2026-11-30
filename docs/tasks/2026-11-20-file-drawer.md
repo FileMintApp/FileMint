@@ -10,6 +10,36 @@ Acceptance follows the app, Core and native rows of the [Harness](../../specs/HA
 
 ## Drawer refinements
 
+### Trash confirmation keyboard — 2026-11-30
+
+On arm64 macOS 27.2.1 with Xcode 27.2, the worktree based on `dc036e0` passed
+`make verify` and unsigned Release compilation for FileMint and its embedded
+Finder extension. Logs are in `build/drawer-trash-keyboard.qpZomB/`.
+
+The signed `file-drawer` suite passed in
+`build/native-checks.noindex/run.6figt4mi/report.json`. Both keyboard routes
+gave the primary Move to Trash button focus. Escape preserved the selection
+and file. A held Return kept the sheet open. A fresh Return reached identity
+validation and rejected a same-name fixture replacement before system Trash.
+
+The first run `run.z4bmrrth` stopped before Command-Delete because the fixture
+had not established file-list focus. `run.zbzs16fz` reached the sheet and failed
+the focus assertion. Setting the first responder after attaching the sheet
+resolved it in the final run.
+
+#### Native sheet focus follow-up
+
+The follow-up leaves initial control focus to AppKit and uses the native default
+button for Return. The signed drawer suite passed in
+`build/native-checks.noindex/run.lesllooi/report.json` on the same host. It
+opened the sheet from both routes, verified the default button and native
+focus, and exercised Escape, repeat suppression and a fresh Return. The first
+run `run.iua6w0df` stopped at the folder search focus check before the Trash
+scenario. The passing run reused that signed fixture.
+
+The worktree based on `dc036e0` also passed `make verify` and the unsigned Release
+build. Logs are in `build/drawer-native-confirmation.9sEEJd/`.
+
 ### Drawer keyboard navigation — 2026-11-23
 
 The native folder search field returns focus to the files on Escape and keeps

@@ -279,11 +279,12 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     controller.toggleFromShortcut()
     try await wait("Drawer did not appear") { model.window?.isVisible == true }
     guard let window = model.window, let screen = window.screen else { throw failure("No drawer screen") }
-    func drawerKeyEvent(_ key: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [.command]) throws -> NSEvent {
-        guard let target = model.window,
+    func drawerKeyEvent(_ key: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [.command],
+                        in target: NSWindow? = nil, isARepeat: Bool = false) throws -> NSEvent {
+        guard let target = target ?? model.window,
               let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
                   timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber, context: nil,
-                  characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code) else {
+                  characters: key, charactersIgnoringModifiers: key, isARepeat: isARepeat, keyCode: code) else {
             throw failure("Could not create drawer key event: " + key)
         }
         return event
@@ -703,7 +704,68 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try FileManager.default.removeItem(at: targetFile.url)
     try FileManager.default.moveItem(at: retained, to: targetFile.url)
     model.refresh()
-    try await wait("Action fixtures did not refresh") { !model.busy && model.entries.contains { $0.isSameItem(as: targetFile) } }
+    try await wait("Action fixtures did not refresh") {
+        !model.busy && !model.isSearching && model.visibleEntries.contains { $0.isSameItem(as: targetFile) }
+    }
+
+    func trashConfirmation() async throws -> NSWindow {
+        try await wait("Trash confirmation did not become the key sheet") { window.attachedSheet?.isKeyWindow == true }
+        guard let sheet = window.attachedSheet, let content = sheet.contentView,
+              let confirm = views(of: NSButton.self, in: content).first(where: {
+                  $0.title == model.text("Move to Trash", "移到废纸篓")
+              }) else { throw failure("Missing Trash confirmation button") }
+        try require(confirm.cell === sheet.defaultButtonCell, "Move to Trash was not the default button")
+        try require(sheet.firstResponder !== confirm, "Move to Trash took control focus when the sheet opened")
+        return sheet
+    }
+    guard let fileList = views(of: NSCollectionView.self, in: container).first else {
+        throw failure("Missing the file list for Command-Delete")
+    }
+    model.selection = [targetFile.url]
+    window.makeKeyAndOrderFront(nil)
+    try require(window.makeFirstResponder(fileList), "Could not focus the file list for Command-Delete")
+    try await wait("The file list did not regain focus for Command-Delete") {
+        window.isKeyWindow && window.firstResponder === fileList
+    }
+    try sendWindowKey("\u{7f}", 51)
+    let directTrashSheet = try await trashConfirmation()
+    NSApp.postEvent(try drawerKeyEvent("\u{1b}", 53, [], in: directTrashSheet), atStart: false)
+    try await wait("Escape did not cancel Trash and return to the selected file") {
+        window.attachedSheet == nil && !model.interacting && window.isKeyWindow && window.firstResponder === fileList
+            && model.selection == [targetFile.url]
+    }
+    try require(try Data(contentsOf: targetFile.url) == notes, "Cancelling Trash changed the selected file")
+
+    try sendWindowKey("k", 40)
+    let (trashSearch, _) = try await actionSearch()
+    filterActions(trashSearch, "移到废纸篓")
+    try await wait("Trash did not match the action search") {
+        axElement("drawer.action.trash") != nil && axElement("drawer.action.copyPaths") == nil
+    }
+    window.sendEvent(try drawerKeyEvent("\r", 36, []))
+    let paletteTrashSheet = try await trashConfirmation()
+    try require(model.actionPalette == nil && (try Data(contentsOf: targetFile.url)) == notes,
+                "Running the palette action skipped the Trash confirmation")
+    // Replace the captured file after opening the sheet so the real write rejects it before calling system Trash.
+    let replacement = Data("replacement before Trash confirmation".utf8)
+    try FileManager.default.moveItem(at: targetFile.url, to: retained)
+    try replacement.write(to: targetFile.url, options: .withoutOverwriting)
+    NSApp.postEvent(try drawerKeyEvent("\r", 36, [], in: paletteTrashSheet, isARepeat: true), atStart: false)
+    try await Task.sleep(for: .milliseconds(120))
+    try require(window.attachedSheet === paletteTrashSheet && model.interacting, "A repeated Return confirmed Trash")
+    NSApp.postEvent(try drawerKeyEvent("\r", 36, [], in: paletteTrashSheet), atStart: false)
+    let rejectedTrash = model.text("Completed 0/1. ", "已完成 0/1 项。") + model.errorText(FileMoveError.sourceChanged)
+    try await wait("Return did not confirm Trash through the existing identity check") {
+        window.attachedSheet == nil && !model.interacting && !model.busy && model.message == rejectedTrash
+    }
+    try require(try Data(contentsOf: targetFile.url) == replacement && Data(contentsOf: retained) == notes,
+                "Confirming Trash changed the replacement or the original")
+    try FileManager.default.removeItem(at: targetFile.url)
+    try FileManager.default.moveItem(at: retained, to: targetFile.url)
+    model.refresh()
+    try await wait("Trash fixture did not refresh") { !model.busy && model.entries.contains { $0.isSameItem(as: targetFile) } }
+    print("PASS drawer Trash keyboard: native sheet focus from both routes, Escape, fresh Return and stale-file protection")
+    fflush(nil)
 
     // Exercise the picker with the QA bundle itself as an explicitly configured app.
     // Native document delivery is checked separately with the signed Open With receiver.

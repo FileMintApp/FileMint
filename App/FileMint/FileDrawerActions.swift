@@ -229,13 +229,20 @@ extension FileDrawerModel {
         guard !items.isEmpty else { return }
         let alert = NSAlert()
         alert.messageText = text("Move \(items.count) items to Trash?", "将 \(items.count) 项移到废纸篓？")
-        alert.addButton(withTitle: text("Cancel", "取消"))
         alert.addButton(withTitle: text("Move to Trash", "移到废纸篓"))
+        alert.addButton(withTitle: text("Cancel", "取消")).keyEquivalent = "\u{1b}"
+        // Require a separate Return press after the action palette opens the sheet.
+        let repeatMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak sheet = alert.window] event in
+            guard sheet?.isKeyWindow == true, event.isARepeat,
+                  event.keyCode == 36 || event.keyCode == 76 else { return event }
+            return nil
+        }
         interacting = true
         alert.beginSheetModal(for: window) { [weak self] response in
+            if let repeatMonitor { NSEvent.removeMonitor(repeatMonitor) }
             guard let self else { return }
             self.interacting = false
-            guard self.presented, response == .alertSecondButtonReturn else { return }
+            guard self.presented, response == .alertFirstButtonReturn else { return }
             self.batch(items, work: { try source.folder.trash($0) }, finished: { receipts in
                 let available = receipts.compactMap { $0 }
                 if !available.isEmpty { self.trashReceipts.append((available, source.grant)) }

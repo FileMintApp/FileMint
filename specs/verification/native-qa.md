@@ -92,6 +92,11 @@ same-name replacement. Its multi-file move keeps a source filter and selection
 on Escape, rejects a collision before moving either file, and retries against the
 captured child folder. The Open With page covers the app list, filtering, Other
 Application, cancellation and stale rows.
+The Trash confirmation check opens the sheet from Command-Delete and from the
+action panel. It checks native sheet focus, the primary default button, Escape
+cancellation, key repeat and a fresh Return. It replaces the captured fixture
+before confirming. Identity validation rejects the write before the system
+Trash call.
 The signed `open-with` suite checks delivery of file and folder URLs to a receiver.
 The drawer fixture creates a file from
 an unpinned drawer, edits a filename in place, checks collision and stale-identity
