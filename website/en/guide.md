@@ -8,11 +8,9 @@ pageClass: guide-page
 
 Looking for a file? Start with [FileDraw](#file-drawer). To start writing in the folder you already have open, [enable the Finder menu](#complete-the-first-time-setup), then [create a file](#create-a-file-where-you-are). New to FileMint? [Install the app](./install).
 
-The screenshots show the redesigned native windows with sample files. Some controls may be in different places in the stable download.
-
 ## Open FileDraw from the screen edge {#file-drawer}
 
-Open **Extensions → File Drawer** and enable the drawer. It starts off. Click **Open File Drawer** or press **Control + Option + D (⌃⌥D)** while FileMint is running. Choose a folder in the locations sidebar. If macOS requests access, confirm that folder in the picker.
+Open **Extensions → File Drawer** and enable the drawer. It starts off. Click **Open File Drawer** or press **Control + Option + D (⌃⌥D)** while FileMint is running. You can also type **FileDraw** in Quick Search and press Return. Choose a folder in the locations sidebar. If macOS requests access, confirm that folder in the picker.
 
 ![Coastal Journal open in File Drawer, with locations on the left and its files and folders on the right](/images/current/drawer-en.webp)
 
@@ -20,7 +18,8 @@ Open **Extensions → File Drawer** and enable the drawer. It starts off. Click 
 | --- | --- |
 | Enter or leave a folder | Use ↑ and ↓ to select, → to enter a folder and ← to go up a level. Press ⌘0 to jump to another location. |
 | Find a file by name | Press ⌘F and type part of a name in the open folder. Return selects the first result. Esc returns to the list with the filter intact. |
-| Look inside a file | Select it and press Space for Quick Look. Esc returns to the list. |
+| Preview several files | Select a file and press Space for a larger Quick Look preview. Use ↑ and ↓ to switch files, Tab to enter the preview, and Esc to return to the list. |
+| Rename an item | Select one item and press Return to edit its name in place. Press Return again to save. |
 | Copy a path, move an item or choose an app | Select the items, press ⌘K and type an action name. Return runs the selected action. |
 
 Choose an edge or a corner under **File Drawer → Appearance → Screen position**. You can set width and height separately. The drawer remembers the last folder by default, or you can set a location to use each time. In the file list, ⌘⌥1, ⌘⌥2 and ⌘⌥3 switch between icons, list and compact list.

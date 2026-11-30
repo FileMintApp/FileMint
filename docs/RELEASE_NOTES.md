@@ -1,6 +1,60 @@
 <!-- Future releases after 0.8.0 use docs/RELEASE_NOTES_TEMPLATE.md.
 Keep released entries unchanged; add the next version only during release preparation. -->
 
+# FileMint 0.9.0
+
+## 更新摘要
+
+FileMint 换上新版界面，FileDraw 可以用键盘连续预览、重命名和整理文件。
+
+- 更新设置、模板检查器、快捷搜索、新建文件、批量重命名和图片工具界面。
+- 在 FileDraw 按空格打开大预览，用方向键查看上一份或下一份文件。选中项目后按回车可原地改名。
+- FileDraw 的操作面板可以按名称搜索命令。选中多个项目时，可一起复制路径或移到同一目录。
+- 启用文件抽屉后，可以从快捷搜索打开 FileDraw，接着用键盘浏览文件。
+
+## 开始使用
+
+新版界面升级后即可使用。在 **扩展功能 → 文件抽屉** 开启抽屉，运行 FileMint 时按默认快捷键 **⌃⌥D** 打开。也可以在 FileMint 中按 **⌘⇧K** 打开快捷搜索，输入 **FileDraw** 后按回车。进入需要授权的目录时，在 macOS 选择器中确认位置。[FileDraw 使用指南](https://filemintapp.github.io/FileMint/guide.html#file-drawer)
+
+## 详细改进
+
+- 在抽屉按 **⌘F** 筛选当前目录的文件名和扩展名，按回车选中第一条结果。按空格查看支持的文件，按 **Tab** 进入预览内容，按 **Esc** 回到列表并保留筛选和选区。
+- **⌘K** 根据当前目录、单选或多选显示对应操作。操作面板支持按名称搜索和按回车执行。「移动到文件夹」会列出当前目录的可用子文件夹，包括被来源筛选隐藏的目录。
+- 文件和文件夹默认按同一规则混排，可单独启用「文件夹置顶」。按修改时间排序时，窄列表会优先显示时间，今天修改的项目显示时分。
+- 「Finder 与文件夹」「文件访问」与「文件抽屉」统一显示「磁盘根目录授权」的状态和入口。可按需在系统文件夹选择器中选择磁盘根目录，实际读写范围受 macOS 权限限制。
+
+## 升级须知
+
+支持搭载 Apple M 系列芯片并运行 macOS 13.0 或更新版本的 Mac。快捷指令与启动器功能要求 macOS 13.3 或更新版本。Intel Mac 可继续使用兼容的旧版本。
+
+升级会保留偏好、模板和已保存的文件夹授权。已有抽屉设置保留排序字段和方向，尚未设置「文件夹置顶」时会采用混排。从 0.5.7 或 0.5.8 升级时，请手动下载安装一次。
+
+## Highlights
+
+FileMint has a refreshed interface, and FileDraw lets you preview, rename and organize files from the keyboard.
+
+- Redesigned settings, template inspector, Quick Search, file creation, Batch Rename and image tools.
+- Press Space in FileDraw for a larger preview and use the arrow keys to browse nearby files. Press Return on a selected item to rename it in place.
+- Search commands in FileDraw's action panel. With multiple items selected, copy their paths together or move them to the same folder.
+- When FileDraw is enabled, launch it from Quick Search and continue browsing with the keyboard.
+
+## Getting started
+
+The redesigned interface is ready when you update. Enable the drawer in **Extensions → File Drawer**, then press the default shortcut **⌃⌥D** while FileMint is running. You can also press **⌘⇧K** in FileMint, type **FileDraw** and press Return. When macOS asks for folder access, confirm the folder in the picker. [FileDraw user guide](https://filemintapp.github.io/FileMint/en/guide.html#file-drawer)
+
+## Details
+
+- Press **⌘F** to filter the current folder by filename and extension. Return selects the first match. Press Space to preview a supported file, **Tab** to enter the preview and **Esc** to return to the file list with your filter and selection intact.
+- **⌘K** shows commands for the current folder or selection. Type an action name and press Return to run it. Move to Folder lists eligible subfolders in the current directory, including those hidden by the source filter.
+- Files and folders now share the same sort order by default. Turn on Folders First to group them separately. A narrow list prioritizes the modification time when it is the sort field and shows the time of day for items modified today.
+- Finder & Folders, File Access and File Drawer share the Disk Root Access status and controls. You can select the root in the system folder picker when needed. macOS permissions govern which locations the app can read and write.
+
+## Before you update
+
+FileMint supports Apple M-series Macs on macOS 13.0 or later. Shortcuts and Launchers require macOS 13.3 or later. Intel Macs can continue using the last compatible release.
+
+Updating keeps preferences, templates and saved folder access. Your drawer keeps its sort field and direction. If no Folders First preference is saved, files and folders appear together in sort order. If you are updating from 0.5.7 or 0.5.8, download and install this release manually once.
+
 # FileMint 0.8.4
 
 ## 更新摘要
