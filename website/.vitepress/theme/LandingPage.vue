@@ -149,7 +149,7 @@ const poster = withBase('/images/current/walkthrough-poster.webp')
           <button type="button" @click="enlarge(scene.photo)" :aria-label="t('放大截图', 'Enlarge screenshot') + ' · ' + scene.label">
             <img v-bind="scene.photo" :fetchpriority="active === 0 ? 'high' : undefined">
           </button>
-          <figcaption>{{ t('开发版实机预览', 'Development build preview') }} <span aria-hidden="true">/</span> {{ scene.label }}</figcaption>
+          <figcaption>{{ t('实机截图', 'App screenshot') }} <span aria-hidden="true">/</span> {{ scene.label }}</figcaption>
         </figure>
       </div>
       <div id="workflows" ref="tabs" class="scene-tabs" role="tablist" :aria-label="t('切换工作区', 'Choose a workspace')">
@@ -245,7 +245,7 @@ const poster = withBase('/images/current/walkthrough-poster.webp')
       <div>
         <details v-for="question in questions" :key="question[0]"><summary>{{ question[0] }}</summary><p>{{ question[1] }}</p></details>
         <details id="roadmap"><summary>{{ t('未来计划', 'What’s on the roadmap?') }}</summary>
-          <div class="roadmap-content"><p>{{ t('以下功能仍在计划中。', 'These items are planned for future work.') }}</p><slot /></div>
+          <div class="roadmap-content"><slot /></div>
         </details>
       </div>
     </section>

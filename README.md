@@ -73,38 +73,28 @@ The Finder extension stays offline. While the app is running, automatic update c
 
 ## On the roadmap
 
-These checklists cover planned work.
-
 <!-- #region roadmap -->
 <div class="roadmap-group">
 
 ### Templates and naming
 
-- [ ] **Filename rules** — Build names from dates, project names and other fields, with a preview of the result.
+- [ ] **Filename rules** — Generate a template’s default filename from dates, project names and other fields, and preview it before creating the file.
 
 </div>
 <div class="roadmap-group">
 
-### Folders and tool integrations
+### Project folders
 
 - [ ] **Project folder templates** — Create a familiar folder structure and starter files in one action.
-- [ ] **Shortcuts and Raycast setup** — Verify that first-time users can set up and repeat the draft workflows available since 0.8.2.
 
 </div>
 <div class="roadmap-group">
 
 ### Finding templates and everyday use
 
-- [ ] **Template groups and favorites** — Group templates by purpose, pin favorites and find them through search.
-- [ ] **First-file walkthrough** — Follow clear steps from enabling the extension and authorizing a folder to creating your first file.
-- [ ] **Troubleshooting and compatibility notes** — Get specific help when menus or creation fail, with verified external-drive notes.
-
-</div>
-<div class="roadmap-group">
-
-### Installation and distribution
-
-- [ ] **Homebrew upgrade and migration** — Verify upgrade, migration from a manual installation and removal on an isolated Mac.
+- [ ] **Custom template groups and pinned templates** — Organize templates by purpose, pin the ones you use often and search within the template library.
+- [ ] **In-app first-file walkthrough** — Follow the steps to enable the Finder extension, grant folder access and see when your first file is created.
+- [ ] **Recovery guidance for failed creation** — Get specific steps when the destination folder is unavailable or a write fails.
 
 </div>
 <!-- #endregion roadmap -->
