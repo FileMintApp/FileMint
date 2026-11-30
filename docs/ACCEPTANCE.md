@@ -3,6 +3,15 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## FileMint 0.9.0 release — 2026-11-30
+
+The signed build 34 at `2d8e199` became public Latest at 09:43:52 Asia/Shanghai.
+Apple notarization, source CI, verification of both draft archives, Pages
+deployment and official Homebrew tap CI passed. The FileDraw fixture covered
+the new preview and move workflows across runs. Its full suite still had
+window-focus failures. Installed upgrade, Finder callbacks and macOS 13/14
+runtime remain unverified. [Release evidence](tasks/release-0.9.0.md).
+
 ## FileMint 0.8.4 release — 2026-11-25
 
 The signed build 33 at `512761f` became public Latest at 15:36:38 Asia/Shanghai.
