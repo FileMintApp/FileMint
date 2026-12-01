@@ -24,14 +24,19 @@ export default defineConfig({
     const englishSource = `en/${chineseSource}`
     const translatedSource = english ? chineseSource : englishSource
     const canonical = pageUrl(pageData.relativePath)
-    const cover = new URL(`images/current/workspaces-${english ? 'en' : 'zh'}.jpg`, siteUrl).href
+    const language = english ? 'en' : 'zh'
+    const finderCreation = chineseSource === 'new-file.md'
+    const coverPath = finderCreation
+      ? `images/finder-create-menu-${language}.jpg`
+      : `images/current/workspaces-${language}.jpg`
+    const cover = new URL(coverPath, siteUrl).href
     const head: HeadConfig[] = [
       ['link', { rel: 'canonical', href: canonical }],
       ['meta', { property: 'og:type', content: 'website' }],
       ['meta', { property: 'og:image', content: cover }],
       ['meta', { property: 'og:image:type', content: 'image/jpeg' }],
-      ['meta', { property: 'og:image:width', content: '1520' }],
-      ['meta', { property: 'og:image:height', content: '760' }],
+      ['meta', { property: 'og:image:width', content: finderCreation ? '920' : '1520' }],
+      ['meta', { property: 'og:image:height', content: finderCreation ? '365' : '760' }],
       ['meta', { name: 'twitter:image', content: cover }],
       ['meta', { property: 'og:site_name', content: 'FileMint' }],
       ['meta', { property: 'og:title', content: title }],

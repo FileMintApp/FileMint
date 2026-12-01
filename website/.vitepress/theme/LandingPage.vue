@@ -27,7 +27,7 @@ const workspaces = computed(() => ({
     line: t('在当前目录', 'A new file,'), accent: t('写下第一行。', 'right here.'),
     text: t('在 Finder 的文件夹空白处点右键，选「新建文件…」。填好文件名、格式和第一段内容，按 ⌘↩ 创建。', 'Right-click the background of a Finder folder and choose New File…. Set the name and format, write the first few lines, then press ⌘↩ to create.'),
     photo: capture('create', 1160, 1120, '新建文件面板中的名称、格式、保存位置与内容编辑区', 'The New File panel with name, format, destination and starter content'),
-    link: guide('自己填写名称与内容', 'choose-the-name-and-starter-content')
+    link: page('new-file')
   },
   templates: {
     label: t('模板库', 'Templates'), name: t('模板与类型', 'Templates & Types'),

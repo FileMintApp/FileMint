@@ -37,6 +37,16 @@
 .VPDoc .vp-doc :is(h1, h2, h3) { text-wrap: pretty; }
 .VPDoc .vp-doc p img { border-radius: 8px; margin-inline: auto; max-height: 510px; object-fit: contain; }
 
+.new-file-page .new-file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 24px; }
+.new-file-page .new-file-download {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 7px;
+  background: var(--vp-button-brand-bg); color: var(--vp-button-brand-text); text-decoration: none;
+}
+.new-file-page .new-file-download:hover { background: var(--vp-button-brand-hover-bg); color: var(--vp-button-brand-hover-text); }
+.new-file-page .new-file-menu { margin: 24px 0 0; }
+.new-file-page .new-file-menu img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.new-file-page .new-file-menu figcaption { margin-top: 8px; color: var(--vp-c-text-2); font-size: 14px; }
+
 .mint-home { --ink: var(--vp-c-text-1); --muted: var(--vp-c-text-2); color: var(--ink); }
 .mint-home *, .mint-home *::before, .mint-home *::after { box-sizing: border-box; }
 .mint-home :is(h1, h2, h3, p, figure, dl, dt, dd, ul, li) { margin: 0; padding: 0; border: 0; }

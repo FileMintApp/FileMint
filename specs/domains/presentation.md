@@ -427,6 +427,12 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   address, and reciprocal language links only for existing translations. Generate
   a sitemap with the production base path; exclude 404 pages and mark them noindex.
   Search metadata adds no tracking or build-time network requests.
+- Provide a bilingual Finder file-creation page at `new-file.html` and
+  `en/new-file.html`, linked from the homepage creation scenario and tool
+  overview. Show the matching-language Finder menu in the page and its social
+  preview. Explain how to enable the extension, select a working folder, and
+  create text or Office files from enabled templates. Use the existing stable
+  release download link and link to the installation and detailed setup guides.
 - Both README languages and website homepages show a future roadmap as grouped
   TODO checklists. Describe concrete user outcomes without priorities, release
   assignments or delivery dates, and distinguish planned work from available

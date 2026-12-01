@@ -6,6 +6,7 @@ import config from '../.vitepress/config.ts'
 const site = 'https://filemintapp.github.io/FileMint/'
 const pairs = [
   ['index.md', ''],
+  ['new-file.md', 'new-file.html'],
   ['guide.md', 'guide.html'],
   ['install.md', 'install.html'],
   ['privacy.md', 'privacy.html']
@@ -58,11 +59,25 @@ test('404 pages are noindex without a canonical or language alternative', async 
 
 test('sitemap uses the official production base and excludes error pages', () => {
   assert.equal(config.sitemap.hostname, site)
-  const pages = ['', 'en/', 'guide.html', 'en/guide.html', '404.html', 'en/404.html']
-    .map((url) => ({ url }))
-  assert.deepEqual(config.sitemap.transformItems(pages).map(({ url }) => url), [
-    '', 'en/', 'guide.html', 'en/guide.html'
-  ])
+  const publicPages = ['', 'en/', 'new-file.html', 'en/new-file.html', 'guide.html', 'en/guide.html']
+  const pages = [...publicPages, '404.html', 'en/404.html'].map((url) => ({ url }))
+  assert.deepEqual(config.sitemap.transformItems(pages).map(({ url }) => url), publicPages)
+})
+
+test('Finder file creation pages share the same localized menu shown on the page', async () => {
+  for (const [language, relativePath] of [['zh', 'new-file.md'], ['en', 'en/new-file.md']]) {
+    const head = await config.transformHead({
+      pageData: { relativePath }, title: 'Create files in Finder', description: ''
+    })
+    const path = `images/finder-create-menu-${language}.jpg`
+    const image = site + path
+    for (const [property, content] of [
+      ['og:image', image], ['og:image:width', '920'], ['og:image:height', '365']
+    ]) assert.deepEqual(entries(head, 'meta', 'property', property), [{ property, content }])
+    assert.deepEqual(entries(head, 'meta', 'name', 'twitter:image'), [{ name: 'twitter:image', content: image }])
+    assert.ok(statSync(new URL('../public/' + path, import.meta.url)).size > 0)
+    assert.ok(readFileSync(new URL('../' + relativePath, import.meta.url), 'utf8').includes('/' + path))
+  }
 })
 
 test('sharing a translated page uses the matching README cover at the production URL', async () => {

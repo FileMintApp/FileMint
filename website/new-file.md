@@ -1,0 +1,41 @@
+---
+title: Mac Finder 右键新建文件
+description: 在 Mac 的 Finder 右键菜单直接新建 TXT、Markdown、Word 或 Excel 文件。查看 FileMint 的实机菜单、安装步骤和模板用法。
+pageClass: new-file-page
+aside: false
+---
+
+<script setup>
+import { withBase } from 'vitepress'
+import { LATEST_RELEASE_URL } from './.vitepress/theme/release.mjs'
+</script>
+
+# Mac Finder 右键新建文件
+
+在 Finder 的文件夹空白处右键，从 **新建文件** 里选 TXT、Markdown、Word 或 Excel。新文件会直接出现在当前目录。
+
+<div class="new-file-actions">
+  <a class="new-file-download" :href="LATEST_RELEASE_URL">下载 macOS 版</a>
+  <a :href="withBase('/install.html')">查看安装步骤</a>
+</div>
+
+M 系列 Mac · macOS 13.0 及以上 · 个人及非商业使用免费
+
+<figure class="new-file-menu">
+  <img :src="withBase('/images/finder-create-menu-zh.jpg')" width="920" height="365" fetchpriority="high" alt="Finder 右键菜单展开了「新建文件」子菜单，其中有文本和 Markdown 选项。">
+  <figcaption>示例菜单显示文本和 Markdown。可在「模板与类型」中选择菜单里出现的格式。</figcaption>
+</figure>
+
+## 创建第一份文件
+
+1. 打开 FileMint，在 **Finder 与文件夹** 按提示启用 Finder 扩展，并确认当前文件夹在菜单显示范围内。
+2. 回到 Finder，在该文件夹的**空白处**右键，选择 **新建文件 → Markdown (.md)** 或其他已启用的格式。
+3. 如果 macOS 提示授权，在系统选择器中确认该文件夹。创建完成后，文件会出现在你刚才右键的位置。
+
+想先写好名字和内容，可以选 **新建文件…**，再填写文件名、格式与正文。[查看 Finder 首次设置](./guide#先完成首次设置)
+
+## 用 Word 或 Excel 模板
+
+右键选择 **Word 文档** 或 **Excel 工作簿**，即可创建空白文档或含一个空白工作表的工作簿。两项在全新安装时默认启用。生成这些文件无需安装 Microsoft Office。
+
+也可以在 **模板与类型 → 管理 → 导入文档模板…** 导入自己的 `.docx` 或 `.xlsx`。FileMint 会在本机保存模板副本，下次右键新建时沿用它的内容和格式。[查看文档模板用法](./guide#create-word-excel-in-finder)
