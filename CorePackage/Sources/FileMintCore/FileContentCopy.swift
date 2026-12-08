@@ -49,7 +49,7 @@ public enum FileContentCopyPolicy {
     public static func isEnabled(for selection: FileInfoSelection, preferences: FileMintPreferences) -> Bool {
         preferences.fileTools.allows(.copyContents) && FileInfoPolicy.canSelect([selection.source])
             && format(for: selection.source) != nil
-            && FolderScope.contains(selection.source, in: preferences.monitoredFolderURLs)
+            && FolderScope.contains(selection.source, in: preferences.finderFolderURLs)
     }
 
     public static func decodeText(_ data: Data) throws -> String {

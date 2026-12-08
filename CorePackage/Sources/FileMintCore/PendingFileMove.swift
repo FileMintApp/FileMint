@@ -56,6 +56,7 @@ public struct PendingFileMove: Codable, Equatable, Sendable {
     public var id: UUID
     public var items: [FileMoveItem]
     public var bookmarks: [String: Data]
+    public var finderVolumes: [FinderExternalVolume]?
     // Optional so pending selections from older versions remain usable.
     var progress: FileMoveProgress?
 
@@ -124,7 +125,7 @@ public enum FileMovePolicy {
                                    isItemMenu: Bool, preferences: FileMintPreferences) -> URL? {
         guard let target, target.isFileURL,
               isContainer || (isItemMenu && selectionCount == 1 && targetIsDirectory && !targetIsPackage),
-              FolderScope.contains(target, in: preferences.monitoredFolderURLs) else { return nil }
+              FolderScope.contains(target, in: preferences.finderFolderURLs) else { return nil }
         return target
     }
 

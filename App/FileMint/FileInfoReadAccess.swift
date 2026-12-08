@@ -17,7 +17,7 @@ final class FileInfoReadAccess {
         activeScopes += FolderAccess.startSavedAccess(to: selection.source.deletingLastPathComponent(),
                                                        resolved: selection.parent, in: preferences)
         activeScopes += remembered.start(for: selection.resolvedSource, folder: false, mode: .read,
-                                         roots: preferences.monitoredFolderURLs)
+                                         roots: preferences.finderFolderURLs)
     }
 
     func request(for selection: FileInfoSelection, language: AppLanguage, currentRoots: () throws -> [URL]) throws -> Bool {

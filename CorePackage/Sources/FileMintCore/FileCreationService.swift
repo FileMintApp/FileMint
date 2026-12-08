@@ -14,6 +14,7 @@ public struct FileCreationRequest: Sendable {
     public var fileData: Data?
     public var capturedAt: Date?
     public var finderRoots: [URL]?
+    public var finderVolumes: [FinderExternalVolume]
     public var expectedDirectoryIdentity: CreationDirectoryIdentity?
 
     public init(
@@ -25,7 +26,8 @@ public struct FileCreationRequest: Sendable {
         fileData: Data? = nil,
         capturedAt: Date? = nil,
         expectedDirectoryIdentity: CreationDirectoryIdentity? = nil,
-        finderRoots: [URL]? = nil
+        finderRoots: [URL]? = nil,
+        finderVolumes: [FinderExternalVolume] = []
     ) {
         self.destinationDirectory = destinationDirectory
         self.template = template
@@ -36,6 +38,7 @@ public struct FileCreationRequest: Sendable {
         self.capturedAt = capturedAt
         self.expectedDirectoryIdentity = expectedDirectoryIdentity
         self.finderRoots = finderRoots
+        self.finderVolumes = finderVolumes
     }
 }
 
@@ -98,17 +101,17 @@ public final class FileCreationService {
             let documentName = FilenamePolicy.fileName(name, applyingFileExtension: ext)!
             return try PinnedCreationWriter.create(in: directory, expected: expected, name: documentName, fileExtension: ext,
                 collision: request.collisionStrategy, kind: .officeDocument, contentDependsOnName: false,
-                finderRoots: request.finderRoots) { _ in data }
+                finderRoots: request.finderRoots, finderVolumes: request.finderVolumes) { _ in data }
         }
         if let data = request.fileData {
             return try PinnedCreationWriter.create(in: directory, expected: expected, name: name, fileExtension: ext,
                 collision: request.collisionStrategy, kind: .binary, contentDependsOnName: false,
-                finderRoots: request.finderRoots) { _ in data }
+                finderRoots: request.finderRoots, finderVolumes: request.finderVolumes) { _ in data }
         }
         return try PinnedCreationWriter.create(in: directory, expected: expected, name: name, fileExtension: ext,
             collision: request.collisionStrategy, kind: .text,
             contentDependsOnName: request.contentMode == .template && request.template.content.contains("{{fileName}}"),
-            finderRoots: request.finderRoots) { candidate in
+            finderRoots: request.finderRoots, finderVolumes: request.finderVolumes) { candidate in
                 Data(CreationContentResolver.text(template: request.template, fileName: candidate,
                     mode: request.contentMode, capturedAt: request.capturedAt ?? now).utf8)
             }

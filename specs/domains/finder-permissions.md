@@ -18,6 +18,26 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   access. Both menus and quick requests must still check the configured folder
   scope; unrelated home folders receive no FileMint menu. Never scan directory
   contents or badge files, and do not request broad filesystem entitlements.
+- Finder & Folders offers **Show Finder menus on external disks**, off by default
+  for new, older and invalid settings. Use currently mounted, visible local
+  external hardware volumes with confirmed identity. Disk images, network
+  shares, system volumes and unclassified mounts remain eligible for manual
+  selection according to the normal rules. Explain possible sidebar icon changes
+  and on-demand file access near the switch. Save only the switch in preferences.
+- The Finder extension observes mounts, unmounts, volume renames and settings
+  changes independently of main-app startup. Register the actual mount roots
+  alongside the existing observation roots. Update menu scope from the same
+  cached snapshot and merge it with manually configured directories. Turning the
+  switch off removes automatic coverage. Read only mount and device metadata.
+- An action relying on automatic volume scope captures the relevant mount roots
+  and volume identities in its private one-use request. The main app rechecks
+  the switch and bound mounts when using that scope, including after a picker
+  or confirmation and at deferred operation or draft submission. A legacy
+  request without mount bindings can use manually configured paths. A replaced,
+  unmounted or renamed automatic target cannot be used through a stale request.
+  Pending moves retain the binding for the source and obtain the destination
+  binding from the second menu action. Validate each side against its own
+  captured scope. Existing grants and operation-specific checks are still required.
 - Menu construction may use path-only scope checks to stay fast in Finder. Before
   the main app accesses files, resolve the configured roots and the selected
   item's parent or destination directory on disk. Reject a path that enters an

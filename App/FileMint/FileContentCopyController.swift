@@ -19,6 +19,7 @@ final class FileContentCopyController: NSObject, ObservableObject, NSWindowDeleg
     private var cleanupWaiters: [CheckedContinuation<Void, Never>] = []
     private var generation = UUID()
     private var language: AppLanguage = .system
+    private var finderVolumes: [FinderExternalVolume] = []
 
     init(preferencesFile: URL? = nil, pasteboard: NSPasteboard = .general,
          reader: @escaping Reader = { try FileContentRead.read($0, cancellation: $1) }) {
@@ -30,13 +31,16 @@ final class FileContentCopyController: NSObject, ObservableObject, NSWindowDeleg
     var title: String { FileMintStrings.text(.copyFileContents, language: language) }
     var closeTitle: String { FileInfoText.close.text(language) }
     var cancelTitle: String { FileInfoText.cancel.text(language) }
-    private var preferences: FileMintPreferences { FileMintPreferencesStore(fileURL: preferencesFile).load() }
+    private var preferences: FileMintPreferences {
+        FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: finderVolumes)
+    }
     private func text(_ en: String, _ zh: String) -> String { language.resolved() == .chinese ? zh : en }
 
     /// The coordinator owns the guard across this entire call, including all
     /// detached-worker cleanup. Only the final synchronous step writes the board.
-    func copy(_ selection: FileInfoSelection, expectedChangeCount: Int) async {
+    func copy(_ selection: FileInfoSelection, expectedChangeCount: Int, finderVolumes: [FinderExternalVolume] = []) async {
         guard !isWorking else { showBusy(); return }
+        self.finderVolumes = finderVolumes
         language = preferences.language
         generation = UUID(); let current = generation
         panel?.close(); panel = nil
@@ -49,6 +53,7 @@ final class FileContentCopyController: NSObject, ObservableObject, NSWindowDeleg
             showPanel()
         }
         defer {
+            self.finderVolumes = []
             delayedPanel.cancel()
             readAccess.release()
             worker = nil; cancellation = nil; isWorking = false
@@ -70,14 +75,14 @@ final class FileContentCopyController: NSObject, ObservableObject, NSWindowDeleg
                 guard pasteboard.changeCount == expectedChangeCount else { throw FileContentCopyError.clipboardChanged }
                 let authorized = try readAccess.request(for: selection, language: language) {
                     try token.check(); try validatePolicy(selection)
-                    return preferences.monitoredFolderURLs
+                    return preferences.finderFolderURLs
                 }
                 guard authorized else { throw FileInfoError.cancelled }
                 try token.check(); try validatePolicy(selection)
                 (contents, payload) = try await read(selection, cancellation: token)
             }
             try token.check(); try validatePolicy(selection)
-            let latestRoots = preferences.monitoredFolderURLs
+            let latestRoots = preferences.finderFolderURLs
             try await Task.detached(priority: .userInitiated) {
                 guard FolderScope.containsResolvedItem(selection.source, in: latestRoots) else { throw FileInfoError.disabled }
                 try contents.validate()
@@ -133,7 +138,7 @@ final class FileContentCopyController: NSObject, ObservableObject, NSWindowDeleg
 
     private func read(_ selection: FileInfoSelection, cancellation: FileDigestCancellation) async throws
         -> (FileContentRead, FileContentClipboardPayload) {
-        let roots = preferences.monitoredFolderURLs
+        let roots = preferences.finderFolderURLs
         let reader = self.reader
         let operation = Task.detached(priority: .userInitiated) {
             try cancellation.check()

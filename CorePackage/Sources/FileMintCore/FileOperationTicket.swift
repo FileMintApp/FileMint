@@ -39,9 +39,10 @@ public enum FileOperationRequest: Codable, Equatable, Sendable {
     }
 }
 
-private struct FileOperationTicket: Codable {
-    let request: FileOperationRequest
+public struct FileOperationTicket: Codable, Sendable {
+    public let request: FileOperationRequest
     let issuedAt: Date
+    public let finderVolumes: [FinderExternalVolume]?
 }
 
 public enum FileOperationTicketError: Error, Equatable, Sendable {
@@ -63,13 +64,15 @@ public struct FileOperationTicketStore: Sendable {
         self.directory = directory
     }
 
-    public func enqueue(_ request: FileOperationRequest, now: Date = Date()) throws -> URL {
+    public func enqueue(_ request: FileOperationRequest, now: Date = Date(),
+                        finderVolumes: [FinderExternalVolume] = []) throws -> URL {
         if case .batchRename(let selection) = request {
             guard FileToolsPolicy.canBatchRename(selection.items.map(\.source)) else {
                 throw FileOperationTicketError.batchRenameSelectionLimit
             }
         }
-        let data = try JSONEncoder().encode(FileOperationTicket(request: request, issuedAt: now))
+        let data = try JSONEncoder().encode(FileOperationTicket(request: request, issuedAt: now,
+                                                                 finderVolumes: finderVolumes.isEmpty ? nil : finderVolumes))
         guard data.count <= 1_048_576 else {
             if case .batchRename = request { throw FileOperationTicketError.batchRenameTicketLimit }
             throw FileMoveError.invalidSelection
@@ -111,6 +114,10 @@ public struct FileOperationTicketStore: Sendable {
     }
 
     public func consume(_ url: URL, now: Date = Date()) throws -> FileOperationRequest? {
+        try consumeTicket(url, now: now)?.request
+    }
+
+    public func consumeTicket(_ url: URL, now: Date = Date()) throws -> FileOperationTicket? {
         guard Self.handlesRoute(url), let host = url.host,
               let id = Self.ticketID(url, expectedHost: host) else { return nil }
         let source = directory.appendingPathComponent("\(id.uuidString).json")
@@ -123,7 +130,7 @@ public struct FileOperationTicketStore: Sendable {
         defer { try? FileManager.default.removeItem(at: claimed) }
         let ticket = try JSONDecoder().decode(FileOperationTicket.self, from: Data(contentsOf: claimed))
         guard (0...60).contains(now.timeIntervalSince(ticket.issuedAt)), ticket.request.ticketHost == host else { return nil }
-        return ticket.request
+        return ticket
     }
 
     private static func ticketID(_ url: URL, expectedHost: String) -> UUID? {

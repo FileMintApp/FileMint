@@ -129,7 +129,7 @@ public enum FileToolsPolicy {
     public static func allowsHiddenFilesToggle(in directory: URL, preferences: FileMintPreferences) -> Bool {
         preferences.fileTools.allows(.fileVisibility)
             && (directory.host == nil || directory.host == "" || directory.host == "localhost")
-            && FolderScope.contains(directory, in: preferences.monitoredFolderURLs)
+            && FolderScope.contains(directory, in: preferences.finderFolderURLs)
     }
 
     public static func target(directory: URL, selection: [URL], isItemMenu: Bool,
@@ -146,7 +146,7 @@ public enum FileToolsPolicy {
             return availableTools(selection: selection, isItemMenu: true, preferences: preferences)
         case .directory(let directory):
             guard directory.isFileURL,
-                  FolderScope.contains(directory, in: preferences.monitoredFolderURLs),
+                  FolderScope.contains(directory, in: preferences.finderFolderURLs),
                   preferences.fileTools.allows(.copyPaths) else { return [] }
             return [.copyPaths]
         }
@@ -155,7 +155,7 @@ public enum FileToolsPolicy {
     public static func availableTools(selection: [URL], isItemMenu: Bool,
                                       preferences: FileMintPreferences) -> [FileTool] {
         guard isItemMenu, !selection.isEmpty,
-              selection.allSatisfy({ $0.isFileURL && FolderScope.contains($0, in: preferences.monitoredFolderURLs) })
+              selection.allSatisfy({ $0.isFileURL && FolderScope.contains($0, in: preferences.finderFolderURLs) })
         else { return [] }
         return FileTool.allCases.filter {
             $0 != .fileVisibility && preferences.fileTools.allows($0) && ($0 != .batchRename || canBatchRename(selection))

@@ -32,6 +32,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
     private let preferencesFile: URL?
     private let preview: @Sendable (ImageInput) throws -> ImagePreview
     private var fromFinder = true
+    private var finderVolumes: [FinderExternalVolume] = []
     private var previewOrder: [URL] = []
 
     init(preferencesFile: URL? = nil,
@@ -67,7 +68,8 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         return true
     }
 
-    func present(selection: [URL], tool: ResourceTool, fromFinder: Bool = true, expected: [FileMoveItem]? = nil) async throws {
+    func present(selection: [URL], tool: ResourceTool, fromFinder: Bool = true, expected: [FileMoveItem]? = nil,
+                 finderVolumes: [FinderExternalVolume] = []) async throws {
         guard panel == nil else {
             if let panel { activatePanel(panel) }
             return
@@ -77,6 +79,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         }.value
         self.tool = tool
         self.fromFinder = fromFinder
+        self.finderVolumes = finderVolumes
         language = FileMintPreferencesStore(fileURL: preferencesFile).load().language
         inputs = captured
         options = ImageJobOptions()
@@ -182,7 +185,8 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
     private func authorizeOutputs() throws -> [URL]? {
         let directories = tool == .stitch ? [destination ?? inputs[0].url.deletingLastPathComponent()]
             : inputs.map { destination ?? $0.url.deletingLastPathComponent() }
-        let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load()
+        let settings = FileMintPreferencesStore(fileURL: preferencesFile)
+        let preferences = settings.load(finderVolumes: finderVolumes)
         let remembered = RememberedFileAccess(preferencesFile: preferencesFile)
         var scopes: [URL] = []
         var authorized = false
@@ -190,7 +194,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         var seen = Set<URL>()
         for directory in directories where seen.insert(directory.standardizedFileURL).inserted {
             let requiresFinderScope = fromFinder && destination == nil
-            let roots = requiresFinderScope ? preferences.monitoredFolderURLs : nil
+            let roots = requiresFinderScope ? preferences.finderFolderURLs : nil
             scopes += FolderAccess.startSavedAccess(to: directory, in: preferences, requiresFinderScope: requiresFinderScope)
             scopes += remembered.start(for: directory, folder: true, mode: .write, roots: roots)
             do { try FolderAccess.checkDirectory(directory, mode: W_OK); continue }
@@ -206,7 +210,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
             try FolderAccess.checkDirectory(directory, mode: W_OK)
             let canonical = directory.resolvingSymlinksInPath().standardizedFileURL
             let currentRoots = requiresFinderScope
-                ? FileMintPreferencesStore(fileURL: preferencesFile).load().monitoredFolderURLs : nil
+                ? settings.load(finderVolumes: finderVolumes).finderFolderURLs : nil
             scopes.append(try remembered.remember(chosen, target: canonical, folder: true, mode: .write, roots: currentRoots))
         }
         authorized = true
@@ -215,6 +219,11 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
 
     func run() {
         guard !isRunning, !isPreparing, result == nil, !inputs.isEmpty else { return }
+        if !finderVolumes.isEmpty,
+           FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: finderVolumes).finderFolderURLs.isEmpty {
+            message = ResourceError.disabled.message(language)
+            return
+        }
         do { try options.validate(for: tool) }
         catch { message = ResourceError.invalidOptions.message(language); return }
         let outputScopes: [URL]
@@ -230,6 +239,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         let selection = inputs.map(\.url)
         let preferencesFile = preferencesFile
         let fromFinder = fromFinder
+        let finderVolumes = finderVolumes
         let id = generation
         let progress: @Sendable (Int) -> Void = { [weak self] count in
             Task { @MainActor in
@@ -243,10 +253,10 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
             ImageProcessor.run(tool: tool, inputs: inputs, options: options, destination: destination,
                 canContinue: {
                     guard fromFinder else { return ResourceToolsPolicy.allowsAppSelection(selection, tool: tool) }
-                    let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load()
+                    let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: finderVolumes)
                     return ResourceToolsPolicy.availableTools(selection: selection, isItemMenu: true,
                         preferences: preferences).contains(tool) &&
-                        selection.allSatisfy { FolderScope.containsResolvedItem($0, in: preferences.monitoredFolderURLs) }
+                        selection.allSatisfy { FolderScope.containsResolvedItem($0, in: preferences.finderFolderURLs) }
                 }, progress: progress)
         }
         self.worker = worker
@@ -323,6 +333,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         grantedFolders = []
         panel = nil
         inputs = []
+        finderVolumes = []
         result = nil
         thumbnails = [:]
         dimensions = [:]

@@ -29,6 +29,7 @@ public struct FileMenuAction: Equatable, Sendable {
     public var favoriteAction: FavoriteMenuAction? = nil
     public let selection: [URL]
     public let moveBatchID: UUID?
+    public var finderVolumes: [FinderExternalVolume] = []
     public init(directory: URL, templateID: String?) {
         self.directory = directory
         self.templateID = templateID

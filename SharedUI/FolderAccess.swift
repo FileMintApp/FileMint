@@ -13,7 +13,7 @@ enum FolderAccess {
                                              in preferences: FileMintPreferences,
                                              requiresFinderScope: Bool = true) -> [URL] {
         startLegacyAccess(to: directory, resolved: resolved, bookmarks: preferences.monitoredFolderBookmarks,
-                          finderRoots: requiresFinderScope ? preferences.monitoredFolderURLs : nil)
+                          finderRoots: requiresFinderScope ? preferences.finderFolderURLs : nil)
     }
 
     /// File Access status and the drawer restore the same directory grants.
@@ -157,7 +157,7 @@ enum FolderAccess {
     nonisolated static func externalDirectory(_ directory: URL, preferences: FileMintPreferences,
                                               remembered: RememberedFileAccess? = nil) throws -> ExternalDirectoryResolution {
         let scopes = startSavedAccess(to: directory, in: preferences) + (remembered?.start(for: directory,
-            folder: true, mode: .write, roots: preferences.monitoredFolderURLs, allowExactOutsideScope: true) ?? [])
+            folder: true, mode: .write, roots: preferences.finderFolderURLs, allowExactOutsideScope: true) ?? [])
         defer { scopes.forEach { $0.stopAccessingSecurityScopedResource() } }
         return try ExternalDraftDirectoryAccess.resolveDirectory(directory)
     }

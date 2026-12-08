@@ -104,9 +104,12 @@ final class PreferencesModel: ObservableObject {
         CustomFileSavePanelController.shared.updateFeatures(preferences)
     }
     private func configureCreationPanel() {
-        CustomFileSavePanelController.shared.finderRoots = { [weak self] in self?.committedPreferences.monitoredFolderURLs ?? [] }
-        CustomFileSavePanelController.shared.startFolderAccess = { [weak self] directory, source in
-            self?.startCreationAccess(to: directory, fromFinder: source == .finder, external: source == .external) ?? []
+        CustomFileSavePanelController.shared.finderRoots = { [weak self] volumes in
+            self?.committedPreferences.validatingFinderVolumes(volumes).finderFolderURLs ?? []
+        }
+        CustomFileSavePanelController.shared.startFolderAccess = { [weak self] directory, source, volumes in
+            self?.startCreationAccess(to: directory, fromFinder: source == .finder, external: source == .external,
+                                      finderVolumes: volumes) ?? []
         }
         CustomFileSavePanelController.shared.rememberAuthorizedFolder = { [weak self] chosen in
             guard let self else { throw FileInfoError.accessSaveFailed }
@@ -640,6 +643,13 @@ final class PreferencesModel: ObservableObject {
         }
     }
 
+    func setShowsFinderMenusOnExternalDisks(_ enabled: Bool) {
+        guard preferences.showsFinderMenusOnExternalDisks != enabled else { return }
+        let previous = preferences
+        preferences.showsFinderMenusOnExternalDisks = enabled
+        if !save() { preferences = previous }
+    }
+
     func addMonitoredFolder() {
         let picker = NSOpenPanel()
         picker.title = text(.menuFolders)
@@ -798,7 +808,7 @@ final class PreferencesModel: ObservableObject {
 
     @discardableResult
     func presentClipboardText(in directory: URL?, pasteboard: NSPasteboard = .general, fromFinder: Bool = false,
-                              showErrorAlert: Bool = true) -> CreationPresentation {
+                              finderVolumes: [FinderExternalVolume] = [], showErrorAlert: Bool = true) -> CreationPresentation {
         if CustomFileSavePanelController.shared.focusExistingPanel() { return .presented }
         guard !isPreparingCreation, externalInvocations.pendingRequestCount == 0, launcherWork.isEmpty else { return .busy }
         isPreparingCreation = true
@@ -808,7 +818,7 @@ final class PreferencesModel: ObservableObject {
             let content = try ClipboardTextReader.capture(from: pasteboard)
             let destination = directory ?? initialCreationDirectory
             CustomFileSavePanelController.shared.present(in: destination, preferences: preferences,
-                initialText: content, documentTemplates: documentTemplates, fromFinder: fromFinder)
+                initialText: content, documentTemplates: documentTemplates, fromFinder: fromFinder, finderVolumes: finderVolumes)
             return .presented
         } catch {
             let key: FileMintTextKey
@@ -831,7 +841,8 @@ final class PreferencesModel: ObservableObject {
 
     @discardableResult
     func presentClipboardImage(in directory: URL, pasteboard: NSPasteboard = .general, fromFinder: Bool = false,
-                               showErrorAlert: Bool = true, shouldPresent: () -> Bool = { true }) async -> CreationPresentation {
+                               finderVolumes: [FinderExternalVolume] = [], showErrorAlert: Bool = true,
+                               shouldPresent: () -> Bool = { true }) async -> CreationPresentation {
         if CustomFileSavePanelController.shared.focusExistingPanel() { return .presented }
         guard !isPreparingCreation, externalInvocations.pendingRequestCount == 0, launcherWork.isEmpty else { return .busy }
         isPreparingCreation = true
@@ -850,7 +861,7 @@ final class PreferencesModel: ObservableObject {
             guard shouldPresent() else { return .busy }
             if CustomFileSavePanelController.shared.focusExistingPanel() { return .presented }
             CustomFileSavePanelController.shared.present(in: directory, preferences: preferences,
-                imageData: image.png, imagePreview: NSImage(data: image.preview), fromFinder: fromFinder)
+                imageData: image.png, imagePreview: NSImage(data: image.preview), fromFinder: fromFinder, finderVolumes: finderVolumes)
             return .presented
         } catch {
             let key: FileMintTextKey
@@ -908,23 +919,28 @@ final class PreferencesModel: ObservableObject {
                 guard externalInvocations.pendingRequestCount == 0, launcherWork.isEmpty,
                       CustomFileSavePanelController.shared.externalWindow == nil else { return }
                 let originalFollowUp = CreationFollowUp(template: snapshot.templates.first { $0.id == ticket.templateID }, preferences: snapshot, gate: originalGate)
-                let configuredAccess = startCreationAccess(to: ticket.directory, fromFinder: true)
+                let finderVolumes = ticket.finderVolumes ?? []
+                let configuredAccess = startCreationAccess(to: ticket.directory, fromFinder: true, finderVolumes: finderVolumes)
                 defer { configuredAccess.forEach { $0.stopAccessingSecurityScopedResource() } }
-                let access = FolderScope.directoryAccess(ticket.directory, in: preferences.monitoredFolderURLs)
+                let scoped = committedPreferences.validatingFinderVolumes(finderVolumes)
+                let access = FolderScope.directoryAccess(ticket.directory, in: scoped.finderFolderURLs)
                 guard access != .outsideScope else { return }
                 if access == .requiresAuthorization, intent == .template {
                     guard preferences.templates.contains(where: { $0.id == ticket.templateID && $0.isEnabled }) else { return }
                     // Open the draft first; its Create action requests access
                     // only if writing to the selected destination needs it.
                     CustomFileSavePanelController.shared.present(in: ticket.directory, preferences: preferences,
-                        templateID: ticket.templateID, initialFollowUp: originalFollowUp, documentTemplates: documentTemplates, fromFinder: true)
+                        templateID: ticket.templateID, initialFollowUp: originalFollowUp, documentTemplates: documentTemplates,
+                        fromFinder: true, finderVolumes: finderVolumes)
                     return
                 }
-                switch ticket.resolvedIntent {
-                case .clipboardImage: await presentClipboardImage(in: ticket.directory, fromFinder: true)
-                case .clipboardText: presentClipboardText(in: ticket.directory, fromFinder: true)
+                switch intent {
+                case .clipboardImage: await presentClipboardImage(in: ticket.directory, fromFinder: true, finderVolumes: finderVolumes)
+                case .clipboardText: presentClipboardText(in: ticket.directory, fromFinder: true, finderVolumes: finderVolumes)
                 case .template: await quickCreate(ticket, originalFollowUp: originalFollowUp)
-                case nil: break
+                case .draft:
+                    CustomFileSavePanelController.shared.present(in: ticket.directory, preferences: preferences,
+                        documentTemplates: documentTemplates, fromFinder: true, finderVolumes: finderVolumes)
                 }
             } catch { lastError = error.localizedDescription }
         }
@@ -932,20 +948,24 @@ final class PreferencesModel: ObservableObject {
 
     var rememberedFileAccess: RememberedFileAccess { RememberedFileAccess(preferencesFile: store.location) }
 
-    private func startCreationAccess(to directory: URL, fromFinder: Bool = false, external: Bool = false) -> [URL] {
+    private func startCreationAccess(to directory: URL, fromFinder: Bool = false, external: Bool = false,
+                                     finderVolumes: [FinderExternalVolume] = []) -> [URL] {
         let requiresFinderScope = fromFinder || external
-        return FolderAccess.startSavedAccess(to: directory, in: committedPreferences, requiresFinderScope: requiresFinderScope)
+        let scoped = committedPreferences.validatingFinderVolumes(finderVolumes)
+        return FolderAccess.startSavedAccess(to: directory, in: scoped, requiresFinderScope: requiresFinderScope)
             + rememberedFileAccess.start(for: directory, folder: true, mode: .write,
-                roots: requiresFinderScope ? committedPreferences.monitoredFolderURLs : nil, allowExactOutsideScope: external)
+                roots: requiresFinderScope ? scoped.finderFolderURLs : nil, allowExactOutsideScope: external)
     }
 
     private func quickCreate(_ ticket: QuickCreationTicket, originalFollowUp: CreationFollowUp? = nil) async {
+        let finderVolumes = ticket.finderVolumes ?? []
+        let scope = committedPreferences.validatingFinderVolumes(finderVolumes).finderFolderURLs
         guard let template = TemplateCatalog.template(withID: ticket.templateID, in: preferences.templates),
               template.isEnabled,
-              FolderScope.containsResolvedDirectory(ticket.directory, in: preferences.monitoredFolderURLs) else { return }
+              FolderScope.containsResolvedDirectory(ticket.directory, in: scope) else { return }
         let request = FileCreationRequest(destinationDirectory: ticket.directory, template: template,
                                            collisionStrategy: preferences.collisionStrategy == .replace ? .increment : preferences.collisionStrategy, capturedAt: Date(),
-                                           finderRoots: committedPreferences.monitoredFolderURLs)
+                                           finderRoots: scope, finderVolumes: finderVolumes)
         let followUp = originalFollowUp ?? creationSnapshot(template: template, selection: .followTemplate)
         let accessed = ticket.directory.startAccessingSecurityScopedResource()
         defer { if accessed { ticket.directory.stopAccessingSecurityScopedResource() } }
@@ -961,7 +981,7 @@ final class PreferencesModel: ObservableObject {
                 // The retry remains an explicit user action in the single creation panel.
                 CustomFileSavePanelController.shared.present(in: ticket.directory, preferences: preferences, templateID: ticket.templateID,
                     initialFollowUp: followUp, capturedAt: request.capturedAt, templateSnapshot: template,
-                    documentTemplates: documentTemplates, fromFinder: true)
+                    documentTemplates: documentTemplates, fromFinder: true, finderVolumes: finderVolumes)
             } else {
                 showCreationFailure((error as? DocumentTemplateError).map { text($0.textKey) } ?? error.localizedDescription)
             }

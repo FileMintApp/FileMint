@@ -59,13 +59,17 @@ public struct RegisteredCreationMenu: Sendable {
 }
 
 extension FileMenuActionRegistry {
-    public mutating func registerCreationMenu(_ layout: CreationMenuLayout, directory: URL) -> RegisteredCreationMenu {
+    public mutating func registerCreationMenu(_ layout: CreationMenuLayout, directory: URL,
+                                              finderVolumes: [FinderExternalVolume] = []) -> RegisteredCreationMenu {
         let actions: [FileMenuAction] = (layout.main + layout.submenu).compactMap { entry in
+            var action: FileMenuAction
             switch entry {
-            case .action: FileMenuAction(directory: directory, templateID: nil)
-            case .template(let id): FileMenuAction(directory: directory, templateID: id)
-            case .separator: nil
+            case .action: action = FileMenuAction(directory: directory, templateID: nil)
+            case .template(let id): action = FileMenuAction(directory: directory, templateID: id)
+            case .separator: return nil
             }
+            action.finderVolumes = finderVolumes
+            return action
         }
         var tags = register(actions).makeIterator()
         func tagged(_ entries: [CreationMenuLayout.Entry]) -> [RegisteredCreationMenu.Entry] {

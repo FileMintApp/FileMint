@@ -28,6 +28,13 @@ struct FoldersPane: View {
                 DiskRootAccessRow(checkAccess: checkDiskRootAccess).mintSurface()
                 VStack(alignment: .leading, spacing: 12) {
                     SettingsSectionTitle(title: model.text(.menuFolders))
+                    Toggle(model.text(.showFinderMenusOnExternalDisks), isOn: Binding(
+                        get: { model.preferences.showsFinderMenusOnExternalDisks },
+                        set: { model.setShowsFinderMenusOnExternalDisks($0) }
+                    ))
+                    .accessibilityIdentifier("finder.externalDisks")
+                    Text(model.text(.finderExternalDisksHint)).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(model.text(.folderHint)).font(.system(size: 11)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     List(model.preferences.monitoredFolderURLs, id: \.self, selection: $selection) { url in

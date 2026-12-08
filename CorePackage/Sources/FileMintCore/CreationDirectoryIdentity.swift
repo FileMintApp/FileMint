@@ -29,7 +29,7 @@ public struct CreationDirectoryIdentity: Equatable, Sendable {
 enum PinnedCreationWriter {
     static func create(in directory: URL, expected: CreationDirectoryIdentity?, name: String, fileExtension: String?,
                        collision: NameCollisionStrategy, kind: CreatedContentKind, contentDependsOnName: Bool,
-                       finderRoots: [URL]? = nil,
+                       finderRoots: [URL]? = nil, finderVolumes: [FinderExternalVolume] = [],
                        bytes: (String) throws -> Data) throws -> FileCreationResult {
         func validateScope() throws {
             guard let finderRoots else { return }
@@ -40,6 +40,7 @@ enum PinnedCreationWriter {
             }
         }
         try validateScope()
+        guard FinderExternalVolume.areCurrent(finderVolumes) else { throw FileMintError.destinationChanged }
         let parent = open(directory.path, O_SEARCH | O_CLOEXEC | (expected == nil ? 0 : O_NOFOLLOW))
         guard parent >= 0 else {
             if errno == ENOTDIR { throw FileMintError.destinationIsNotDirectory(directory) }
@@ -55,6 +56,11 @@ enum PinnedCreationWriter {
         }
         func validatePath() throws {
             try validateScope()
+            if !finderVolumes.isEmpty {
+                guard finderVolumes.contains(where: {
+                    FolderScope.contains(directory, in: [$0.root]) && $0.containsFileSystem(of: parent)
+                }), FinderExternalVolume.areCurrent(finderVolumes) else { throw FileMintError.destinationChanged }
+            }
             guard try CreationDirectoryIdentity.capture(directory) == pinned else { throw FileMintError.destinationChanged }
             if let finderRoots {
                 var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))

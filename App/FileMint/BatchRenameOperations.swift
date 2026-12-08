@@ -53,11 +53,11 @@ final class BatchRenameOperations: ObservableObject {
 
     private var language: AppLanguage { FileMintPreferencesStore(fileURL: preferencesFile).load().language }
 
-    func present(selection: BatchRenameSelection, preferencesFile: URL?) async throws {
+    func present(selection: BatchRenameSelection, preferencesFile: URL?, finderVolumes: [FinderExternalVolume] = []) async throws {
         self.preferencesFile = preferencesFile
         let access = BatchRenameAccess(store: accessStore)
         defer { access.release(); refreshStatus() }
-        let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load()
+        let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: finderVolumes)
         guard FileToolsPolicy.availableTools(selection: selection.items.map(\.source), isItemMenu: true,
                                              preferences: preferences).contains(.batchRename) else {
             throw BatchRenameError.disabled
@@ -71,7 +71,7 @@ final class BatchRenameOperations: ObservableObject {
         let sourceParent = selection.items.first?.source.deletingLastPathComponent() ?? selection.parent
         let configuredAccess = FolderAccess.startSavedAccess(to: sourceParent, resolved: selection.parent, in: preferences)
             + RememberedFileAccess(preferencesFile: preferencesFile).start(for: selection.parent, folder: true, mode: .write,
-                                                                          roots: preferences.monitoredFolderURLs)
+                                                                          roots: preferences.finderFolderURLs)
         defer { configuredAccess.forEach { $0.stopAccessingSecurityScopedResource() } }
         guard let (_, bookmark) = try await access.authorize(parent: selection.parent,
             identity: selection.parentIdentity, bookmark: nil,
@@ -82,12 +82,12 @@ final class BatchRenameOperations: ObservableObject {
         let accessStore = self.accessStore
         let shouldRememberParentGrant = access.shouldRememberParentGrant
         let session = try await Task.detached(priority: .userInitiated) {
-            guard Self.allowsForward(parent: selection.parent, preferencesFile: preferencesFile) else {
+            guard Self.allowsForward(parent: selection.parent, preferencesFile: preferencesFile, finderVolumes: finderVolumes) else {
                 throw BatchRenameError.disabled
             }
             let session = try service.prepare(selection: selection, parentBookmark: bookmark,
                                               observationRoots: roots, privateLocations: locations)
-            guard Self.allowsForward(parent: session.parentURL, preferencesFile: preferencesFile) else {
+            guard Self.allowsForward(parent: session.parentURL, preferencesFile: preferencesFile, finderVolumes: finderVolumes) else {
                 throw BatchRenameError.disabled
             }
             if shouldRememberParentGrant {
@@ -105,7 +105,7 @@ final class BatchRenameOperations: ObservableObject {
                 }
                 return try service.execute(plan: plan, session: session) {
                     keepGoing() && Self.allowsForward(parent: session.parentURL, preferencesFile: preferencesFile,
-                                                      protectedPaths: protectedPaths)
+                                                      finderVolumes: finderVolumes, protectedPaths: protectedPaths)
                 }
             })
         await reloadStatus()
@@ -135,10 +135,13 @@ final class BatchRenameOperations: ObservableObject {
                     guard let (parent, bookmark) = try await access.authorize(parent: authority.parentURL,
                         identity: authority.parentIdentity, bookmark: authority.parentBookmark,
                         allowRelocation: true, language: language) else { return }
-                    let roots = observationRoots(preferences)
+                    let current = FileMintPreferencesStore(fileURL: preferencesFile).load()
+                    let volumes = current.showsFinderMenusOnExternalDisks ? FinderExternalVolume.mounted() : []
+                    let finderVolumes = FinderExternalVolume.bindings(for: [parent], manualRoots: current.monitoredFolderURLs, mounted: volumes)
+                    let roots = observationRoots(current.withFinderVolumes(finderVolumes))
                     let locations = privateLocations
                     let preview = try await Task.detached(priority: .userInitiated) {
-                        guard Self.allowsForward(parent: parent, preferencesFile: preferencesFile) else {
+                        guard Self.allowsForward(parent: parent, preferencesFile: preferencesFile, finderVolumes: finderVolumes) else {
                             throw BatchRenameError.disabled
                         }
                         return try service.undoPreview(parentURL: parent, parentBookmark: bookmark, observationRoots: roots, privateLocations: locations)
@@ -149,7 +152,7 @@ final class BatchRenameOperations: ObservableObject {
                         }
                         return try service.undo(preview: preview) {
                             keepGoing() && Self.allowsForward(parent: parent, preferencesFile: preferencesFile,
-                                                              protectedPaths: protectedPaths)
+                                                              finderVolumes: finderVolumes, protectedPaths: protectedPaths)
                         }
                     }
                 case .restore:
@@ -223,15 +226,16 @@ final class BatchRenameOperations: ObservableObject {
     private var privateLocations: [URL] { [FileMintStorage.directory, store.directory, accessStore.file] }
 
     private func observationRoots(_ preferences: FileMintPreferences) -> [URL] {
-        Array(FolderScope.observationRoots(for: preferences.monitoredFolderURLs,
+        Array(FolderScope.observationRoots(for: preferences.finderFolderURLs,
             home: DefaultFolders.resolvedUserHomeDirectory(fileManager: .default)))
     }
 
     nonisolated private static func allowsForward(parent: URL, preferencesFile: URL?,
+                                                  finderVolumes: [FinderExternalVolume],
                                                   protectedPaths: [URL] = []) -> Bool {
-        let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load()
+        let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: finderVolumes)
         guard preferences.fileTools.allows(.batchRename),
-              FolderScope.containsResolvedDirectory(parent, in: preferences.monitoredFolderURLs) else { return false }
+              FolderScope.containsResolvedDirectory(parent, in: preferences.finderFolderURLs) else { return false }
         // A directory newly configured as an observation root must not be
         // renamed by an older preview, including after another row publishes.
         let sources = Set(protectedPaths.map { $0.standardizedFileURL.path })
@@ -241,7 +245,7 @@ final class BatchRenameOperations: ObservableObject {
     }
 
     nonisolated private static func observationRootsForCheck(_ preferences: FileMintPreferences) -> [URL] {
-        Array(FolderScope.observationRoots(for: preferences.monitoredFolderURLs,
+        Array(FolderScope.observationRoots(for: preferences.finderFolderURLs,
             home: DefaultFolders.resolvedUserHomeDirectory(fileManager: .default)))
     }
 

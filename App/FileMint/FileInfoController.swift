@@ -27,6 +27,7 @@ final class FileInfoController: NSObject, ObservableObject, NSWindowDelegate {
     private var cancellation: FileDigestCancellation?
     private var closeRequested = false
     private var cleanupWaiters: [CheckedContinuation<Void, Never>] = []
+    private var finderVolumes: [FinderExternalVolume] = []
 
     init(preferencesFile: URL? = nil, acquire: @escaping @MainActor () -> Bool,
          release: @escaping @MainActor () -> Void,
@@ -48,8 +49,9 @@ final class FileInfoController: NSObject, ObservableObject, NSWindowDelegate {
 
     /// The coordinator owns preparation until this method returns. An idle
     /// window then gives ownership back, and Calculate reserves it anew.
-    func present(_ selected: FileInfoSelection) async throws {
+    func present(_ selected: FileInfoSelection, finderVolumes: [FinderExternalVolume] = []) async throws {
         guard !isWorking else { showBusy(); return }
+        self.finderVolumes = finderVolumes
         selection = selected; metadata = nil; result = nil; progress = nil
         choice = .sha256; expectedChecksum = ""; feedback = nil
         closeRequested = false; isPreparing = true; isCancelling = false
@@ -59,7 +61,7 @@ final class FileInfoController: NSObject, ObservableObject, NSWindowDelegate {
         defer { finishActivity() }
         do {
             metadata = try await withReadAccess(to: selected, cancellation: token) {
-                let roots = preferences.monitoredFolderURLs
+                let roots = preferences.finderFolderURLs
                 return try await Task.detached(priority: .userInitiated) {
                     try selected.validate(in: roots)
                     return try FileDigestService.inspect(selected)
@@ -88,7 +90,7 @@ final class FileInfoController: NSObject, ObservableObject, NSWindowDelegate {
                     }
                 }
                 let calculated = try await withReadAccess(to: selection, cancellation: token) {
-                    let roots = preferences.monitoredFolderURLs
+                    let roots = preferences.finderFolderURLs
                     let operation = Task.detached(priority: .userInitiated) {
                         try selection.validate(in: roots)
                         return try reader(selection, frozen, token, report)
@@ -163,7 +165,9 @@ final class FileInfoController: NSObject, ObservableObject, NSWindowDelegate {
         } else if algorithm == nil { copy(result.clipboardText, to: pasteboard) }
     }
 
-    private var preferences: FileMintPreferences { FileMintPreferencesStore(fileURL: preferencesFile).load() }
+    private var preferences: FileMintPreferences {
+        FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: finderVolumes)
+    }
 
     private func validatePolicy(_ selection: FileInfoSelection) throws {
         guard FileInfoPolicy.isEnabled(for: [selection.source], preferences: preferences) else {
@@ -180,7 +184,7 @@ final class FileInfoController: NSObject, ObservableObject, NSWindowDelegate {
             try cancellation.check(); try validatePolicy(selection)
             let authorized = try readAccess.request(for: selection, language: language) {
                 try cancellation.check(); try validatePolicy(selection)
-                return preferences.monitoredFolderURLs
+                return preferences.finderFolderURLs
             }
             guard authorized else { throw FileInfoError.cancelled }
             try cancellation.check(); try validatePolicy(selection)
@@ -224,6 +228,7 @@ final class FileInfoController: NSObject, ObservableObject, NSWindowDelegate {
     }
     func windowWillClose(_ notification: Notification) {
         result = nil; selection = nil; metadata = nil
+        finderVolumes = []
         expectedChecksum = ""; progress = nil; panel = nil
     }
 }

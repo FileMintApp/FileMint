@@ -1,7 +1,7 @@
 import Foundation
 
 public enum QuickCreationIntent: String, Codable, Sendable {
-    case template, clipboardImage, clipboardText
+    case template, clipboardImage, clipboardText, draft
 }
 
 public struct QuickCreationTicket: Codable, Sendable {
@@ -10,6 +10,7 @@ public struct QuickCreationTicket: Codable, Sendable {
     public let issuedAt: Date
     public var clipboardImage: Bool? = nil
     public var intent: QuickCreationIntent? = nil
+    public var finderVolumes: [FinderExternalVolume]? = nil
 
     public var resolvedIntent: QuickCreationIntent? {
         if let intent {
@@ -17,6 +18,7 @@ public struct QuickCreationTicket: Codable, Sendable {
             case .template: return clipboardImage != true && !templateID.isEmpty ? .template : nil
             case .clipboardImage: return clipboardImage == true && templateID.isEmpty ? .clipboardImage : nil
             case .clipboardText: return clipboardImage != true && templateID.isEmpty ? .clipboardText : nil
+            case .draft: return clipboardImage != true && templateID.isEmpty ? .draft : nil
             }
         }
         if clipboardImage == true { return templateID.isEmpty ? .clipboardImage : nil }
@@ -32,18 +34,29 @@ public struct QuickCreationTicketStore: Sendable {
         self.directory = directory
     }
 
-    public func enqueue(directory destination: URL, templateID: String, now: Date = Date()) throws -> URL {
-        try enqueue(QuickCreationTicket(directory: destination, templateID: templateID, issuedAt: now))
+    public func enqueue(directory destination: URL, templateID: String, now: Date = Date(),
+                        finderVolumes: [FinderExternalVolume] = []) throws -> URL {
+        try enqueue(QuickCreationTicket(directory: destination, templateID: templateID, issuedAt: now,
+                                        finderVolumes: finderVolumes.isEmpty ? nil : finderVolumes))
     }
 
-    public func enqueueClipboardImage(directory destination: URL, now: Date = Date()) throws -> URL {
+    public func enqueueClipboardImage(directory destination: URL, now: Date = Date(),
+                                      finderVolumes: [FinderExternalVolume] = []) throws -> URL {
         try enqueue(QuickCreationTicket(directory: destination, templateID: "", issuedAt: now,
-                                        clipboardImage: true, intent: .clipboardImage))
+                                        clipboardImage: true, intent: .clipboardImage,
+                                        finderVolumes: finderVolumes.isEmpty ? nil : finderVolumes))
     }
 
-    public func enqueueClipboardText(directory destination: URL, now: Date = Date()) throws -> URL {
+    public func enqueueClipboardText(directory destination: URL, now: Date = Date(),
+                                     finderVolumes: [FinderExternalVolume] = []) throws -> URL {
         try enqueue(QuickCreationTicket(directory: destination, templateID: "", issuedAt: now,
-                                        clipboardImage: nil, intent: .clipboardText))
+                                        clipboardImage: nil, intent: .clipboardText,
+                                        finderVolumes: finderVolumes.isEmpty ? nil : finderVolumes))
+    }
+
+    public func enqueueDraft(directory destination: URL, finderVolumes: [FinderExternalVolume], now: Date = Date()) throws -> URL {
+        try enqueue(QuickCreationTicket(directory: destination, templateID: "", issuedAt: now, intent: .draft,
+                                        finderVolumes: finderVolumes))
     }
 
     private func enqueue(_ ticket: QuickCreationTicket) throws -> URL {
@@ -80,7 +93,8 @@ public struct QuickCreationTicketStore: Sendable {
         // A permission-blocked destination may open a draft, including explicit
         // clipboard capture. Automatic writes still require resolved scope;
         // draft submission obtains any missing access through the native picker.
-        guard FolderScope.directoryAccess(ticket.directory, in: preferences.monitoredFolderURLs) != .outsideScope else { return nil }
+        let scope = preferences.validatingFinderVolumes(ticket.finderVolumes ?? [])
+        guard FolderScope.directoryAccess(ticket.directory, in: scope.finderFolderURLs) != .outsideScope else { return nil }
         return ticket
     }
 }

@@ -35,6 +35,30 @@ public struct FileMintPreferences: Codable, Equatable, Sendable {
     public var defaultTemplateIDs: [String: String] = [:]
     public var monitoredFolderURLs: [URL]
     public var monitoredFolderBookmarks: [String: Data]
+    public var showsFinderMenusOnExternalDisks = false
+    // Runtime only. Settings, backups and imports contain manual roots and the switch.
+    private var resolvedFinderFolderURLs: [URL]?
+
+    public var finderFolderURLs: [URL] { resolvedFinderFolderURLs ?? monitoredFolderURLs }
+
+    public func withFinderVolumes(_ volumes: [FinderExternalVolume]) -> Self {
+        var copy = self
+        copy.resolvedFinderFolderURLs = nil
+        guard showsFinderMenusOnExternalDisks, !volumes.isEmpty else { return copy }
+        var seen = Set(monitoredFolderURLs.filter(\.isFileURL).map { $0.standardizedFileURL.path })
+        copy.resolvedFinderFolderURLs = monitoredFolderURLs + volumes.map(\.root).filter { seen.insert($0.path).inserted }
+        return copy
+    }
+
+    public func validatingFinderVolumes(_ captured: [FinderExternalVolume],
+                                        areCurrent: ([FinderExternalVolume]) -> Bool = FinderExternalVolume.areCurrent) -> Self {
+        var copy = withFinderVolumes(captured)
+        if !captured.isEmpty, !showsFinderMenusOnExternalDisks || !areCurrent(captured) {
+            // A stale request cannot acquire authority from a later manual edit.
+            copy.resolvedFinderFolderURLs = []
+        }
+        return copy
+    }
     public var collisionStrategy: NameCollisionStrategy
     public var revealAfterCreation: Bool
     public var creationOpeningEnabled = false
@@ -103,6 +127,7 @@ public struct FileMintPreferences: Codable, Equatable, Sendable {
         case defaultTemplateIDs
         case monitoredFolderURLs
         case monitoredFolderBookmarks
+        case showsFinderMenusOnExternalDisks
         case collisionStrategy
         case revealAfterCreation
         case creationOpeningEnabled, templatePreviewEnabled, creationApplications, lastTemplateImportTransactionID
@@ -163,7 +188,10 @@ public struct FileMintPreferences: Codable, Equatable, Sendable {
         monitoredFolderBookmarks = (try? container.decode([String: Data].self, forKey: .monitoredFolderBookmarks)) ?? [:]
         // A missing or malformed scope in an existing file is never a request
         // to restore the broader first-run home scope.
-        monitoredFolderURLs = (try? container.decode([URL].self, forKey: .monitoredFolderURLs)) ?? []
+        let savedFolders = try? container.decode([URL].self, forKey: .monitoredFolderURLs)
+        monitoredFolderURLs = savedFolders ?? []
+        showsFinderMenusOnExternalDisks = savedFolders != nil &&
+            (try? container.decode(Bool.self, forKey: .showsFinderMenusOnExternalDisks)) == true
         let savedFolderScopeVersion = (try? container.decode(Int.self, forKey: .folderScopeVersion)) ?? 1
         if savedFolderScopeVersion < 2 {
             monitoredFolderURLs = DefaultFolders.migratingHomeScope(monitoredFolderURLs,
@@ -314,7 +342,7 @@ public struct FileMintPreferencesLoadResult {
     }
 }
 
-public final class FileMintPreferencesStore {
+public final class FileMintPreferencesStore: Sendable {
     public static let maximumBytes = 32 * 1024 * 1024
     // The main app is the sole preferences writer. Share this lock across its
     // store instances, including background imports and folder authorization.
@@ -344,6 +372,10 @@ public final class FileMintPreferencesStore {
 
     public func load() -> FileMintPreferences {
         loadWithStatus().preferences
+    }
+
+    public func load(finderVolumes: [FinderExternalVolume]) -> FileMintPreferences {
+        load().validatingFinderVolumes(finderVolumes)
     }
 
     public func loadWithStatus() -> FileMintPreferencesLoadResult {

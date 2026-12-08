@@ -10,7 +10,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
     // Pass actor-isolated defaults explicitly for Swift 6.1 global initialization.
     static let shared = FileOperationCoordinator(resourceController: .shared, renameOperations: .shared)
     private enum QueuedRequest {
-        case ticket(Task<FileOperationRequest?, Error>)
+        case ticket(Task<FileOperationTicket?, Error>)
         case selectedImages(ResourceTool, [URL], grants: [URL])
     }
     private var queue: [QueuedRequest] = []
@@ -98,19 +98,20 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             Task {
                 defer { release?() }
                 let language = currentPreferences.language
-                let operation = DefaultApplicationOperation(preferencesFile: preferencesFile)
                 guard release != nil else {
                     _ = try? await intake.value
                     FavoriteFeedbackController.show(FileInfoText.busy.text(language), symbol: "exclamationmark.circle")
                     return
                 }
                 do {
-                    let request = try await intake.value
-                    guard case .defaultApplication(let selection) = request else { throw FileInfoError.invalidSelection }
+                    guard let ticket = try await intake.value, case .defaultApplication(let selection) = ticket.request else {
+                        throw FileInfoError.invalidSelection
+                    }
+                    let operation = DefaultApplicationOperation(preferencesFile: preferencesFile, finderVolumes: ticket.finderVolumes ?? [])
                     try await operation.present(selection)
                 } catch FileInfoError.cancelled {
                 } catch {
-                    operation.showError(error, language: language)
+                    DefaultApplicationOperation(preferencesFile: preferencesFile).showError(error, language: language)
                 }
             }
             return
@@ -120,8 +121,9 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             let intake = consumeTicket(url)
             Task {
                 defer { release?() }
-                guard case .toggleHiddenFiles(let directory) = try? await intake.value, release != nil else { return }
-                let preferences = currentPreferences
+                guard let ticket = try? await intake.value, case .toggleHiddenFiles(let directory) = ticket.request,
+                      release != nil else { return }
+                let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: ticket.finderVolumes ?? [])
                 guard FileToolsPolicy.allowsHiddenFilesToggle(in: directory, preferences: preferences) else { return }
                 hiddenFilesToggle(preferences.language)
             }
@@ -139,13 +141,13 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
                     consumeQueue()
                 }
                 do {
-                    let request = try await requestIntake.value
+                    let ticket = try await requestIntake.value
                     guard accepted else { contentCopyController.showBusy(); return }
                     guard !Task.isCancelled else { return }
-                    guard case .copyContents(let selection, let changeCount) = request else {
+                    guard case .copyContents(let selection, let changeCount) = ticket?.request else {
                         contentCopyController.showInvalidRequest(); return
                     }
-                    await contentCopyController.copy(selection, expectedChangeCount: changeCount)
+                    await contentCopyController.copy(selection, expectedChangeCount: changeCount, finderVolumes: ticket?.finderVolumes ?? [])
                 } catch { contentCopyController.showInvalidRequest() }
             }
             if accepted { contentCopyTask = intake }
@@ -165,10 +167,10 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
                     consumeQueue()
                 }
                 do {
-                    let request = try await requestIntake.value
+                    let ticket = try await requestIntake.value
                     guard accepted else { fileInfoController.showBusy(); return }
-                    guard case .fileInfo(let selection) = request else { fileInfoController.showInvalidRequest(); return }
-                    try await fileInfoController.present(selection)
+                    guard case .fileInfo(let selection) = ticket?.request else { fileInfoController.showInvalidRequest(); return }
+                    try await fileInfoController.present(selection, finderVolumes: ticket?.finderVolumes ?? [])
                 } catch { fileInfoController.showInvalidRequest() }
             }
             return
@@ -187,17 +189,17 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
                     consumeQueue()
                 }
                 do {
-                    let request = try await requestIntake.value
+                    let ticket = try await requestIntake.value
                     guard accepted else {
                         renameOperations.showBusy()
                         return
                     }
-                    guard case .batchRename(let selection) = request else {
+                    guard case .batchRename(let selection) = ticket?.request else {
                         renameOperations.showInvalidRequest()
                         return
                     }
-                    try await renameOperations.present(selection: selection,
-                                                                    preferencesFile: preferencesFile)
+                    try await renameOperations.present(selection: selection, preferencesFile: preferencesFile,
+                                                       finderVolumes: ticket?.finderVolumes ?? [])
                 } catch { renameOperations.show(error) }
             }
             return
@@ -208,13 +210,13 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         consumeQueue()
     }
 
-    private func consumeTicket(_ url: URL) -> Task<FileOperationRequest?, Error> {
+    private func consumeTicket(_ url: URL) -> Task<FileOperationTicket?, Error> {
         let tickets = self.tickets
         // Task scheduling and an earlier operation must not age an inbound
         // request. Already-expired or future-dated tickets still fail at intake.
         let receivedAt = ticketClock()
         return Task.detached(priority: .userInitiated) {
-            try tickets.consume(url, now: receivedAt)
+            try tickets.consumeTicket(url, now: receivedAt)
         }
     }
 
@@ -291,9 +293,8 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
                         continue
                     }
                     guard case .ticket(let intake) = entry else { continue }
-                    let request = try await intake.value
-                    if let request {
-                        switch request {
+                    if let ticket = try await intake.value {
+                        switch ticket.request {
                         case .prepare, .perform: operationTitle = .moveFailed
                         case .batchRename: operationTitle = .batchRename
                         case .fileInfo: operationTitle = .fileInfo
@@ -307,7 +308,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
                         case .openWith, .openDirectory: operationTitle = .openWithApps
                         case .favoriteAdd, .favoriteLocate, .favoriteSearch: operationTitle = .favoriteLocations
                         }
-                        try await handle(request)
+                        try await handle(ticket)
                     }
                 } catch { show(error) }
                 releaseAccess()
@@ -315,8 +316,13 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         }
     }
 
-    private func handle(_ request: FileOperationRequest) async throws {
-        switch request {
+    private func handle(_ ticket: FileOperationTicket) async throws {
+        let finderVolumes = ticket.finderVolumes ?? []
+        let settings = FileMintPreferencesStore(fileURL: preferencesFile)
+        var currentPreferences: FileMintPreferences { settings.load(finderVolumes: finderVolumes) }
+        if !finderVolumes.isEmpty, currentPreferences.finderFolderURLs.isEmpty { throw FileMoveError.staleRequest }
+
+        switch ticket.request {
         case .batchRename, .fileInfo, .defaultApplication, .copyContents, .toggleHiddenFiles:
             // These payloads are valid only on their immediate-intake routes.
             throw FileMoveError.staleRequest
@@ -324,17 +330,16 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             guard FavoriteLocationsPolicy.canAdd(selection, isItemMenu: true,
                 preferences: currentPreferences) else { throw FavoriteLocationError.invalidSelection }
             var bookmarks: [String: Data] = [:]
-            guard try authorizeParents(of: selection, bookmarks: &bookmarks, readOnly: true) else { return }
-            try requireResolvedSelection(selection)
+            guard try authorizeParents(of: selection, bookmarks: &bookmarks, readOnly: true, finderVolumes: finderVolumes) else { return }
+            try requireResolvedSelection(selection, preferences: currentPreferences)
             guard FavoriteLocationsPolicy.canAdd(selection, isItemMenu: true,
                 preferences: currentPreferences) else { throw FavoriteLocationError.invalidSelection }
-            let preferencesFile = self.preferencesFile
             let result = try await FavoriteLocationsModel.shared.add(selection) {
                 // Bookmark capture now suspends the main actor. Recheck policy
                 // inside the serialized transaction before publishing the add.
-                let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load()
+                let preferences = settings.load(finderVolumes: finderVolumes)
                 return FavoriteLocationsPolicy.canAdd(selection, isItemMenu: true, preferences: preferences)
-                    && selection.allSatisfy { FolderScope.containsResolvedItem($0, in: preferences.monitoredFolderURLs) }
+                    && selection.allSatisfy { FolderScope.containsResolvedItem($0, in: preferences.finderFolderURLs) }
             }
             let language = currentPreferences.language
             let message = String(format: FavoriteText.added.text(language), result.added, result.duplicates)
@@ -358,11 +363,11 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             let preferences = currentPreferences
             let groups = Dictionary(grouping: selection) { $0.deletingLastPathComponent().standardizedFileURL }
             for parent in uniqueParents(selection) {
-                guard try folderAccess.authorize(parent, folders: preferences.monitoredFolderURLs,
+                guard try folderAccess.authorize(parent, folders: preferences.finderFolderURLs,
                     language: preferences.language, configuredBookmarks: preferences.monitoredFolderBookmarks,
                     reading: groups[parent, default: []]) else { return }
             }
-            try requireResolvedSelection(selection)
+            try requireResolvedSelection(selection, preferences: currentPreferences)
             guard OpenWithPolicy.application(for: reference, selection: selection,
                 preferences: currentPreferences) != nil else { throw OpenWithError.changedConfiguration }
             try OpenWithApplicationAccess.validate(application, at: applicationURL)
@@ -382,14 +387,14 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             let folderAccess = try OpenWithFolderAccess(store: openWithAccessStore, remembered: rememberedAccess)
             defer { folderAccess.release() }
             let preferences = currentPreferences
-            guard try folderAccess.authorize(directory, folders: preferences.monitoredFolderURLs,
+            guard try folderAccess.authorize(directory, folders: preferences.finderFolderURLs,
                 language: preferences.language, configuredBookmarks: preferences.monitoredFolderBookmarks) else { return }
             let values = try? directory.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .isAliasFileKey])
             guard values?.isDirectory == true, values?.isPackage != true,
                   values?.isSymbolicLink != true, values?.isAliasFile != true else {
                 throw OpenWithError.missingDirectory
             }
-            guard FolderScope.containsResolvedDirectory(directory, in: currentPreferences.monitoredFolderURLs),
+            guard FolderScope.containsResolvedDirectory(directory, in: currentPreferences.finderFolderURLs),
                   let current = OpenWithPolicy.application(for: reference, target: target,
                     preferences: currentPreferences), current.terminalOpenMode == mode else {
                 throw OpenWithError.changedConfiguration
@@ -404,34 +409,38 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             guard ResourceToolsPolicy.availableTools(selection: selection, isItemMenu: true,
                 preferences: currentPreferences).contains(tool) else { throw ResourceError.disabled }
             var bookmarks: [String: Data] = [:]
-            guard try authorizeParents(of: selection, bookmarks: &bookmarks, readOnly: true) else { return }
-            try requireResolvedSelection(selection)
+            guard try authorizeParents(of: selection, bookmarks: &bookmarks, readOnly: true, finderVolumes: finderVolumes) else { return }
+            try requireResolvedSelection(selection, preferences: currentPreferences)
             guard ResourceToolsPolicy.availableTools(selection: selection, isItemMenu: true,
                 preferences: currentPreferences).contains(tool) else { throw ResourceError.disabled }
-            try await resourceController.present(selection: selection, tool: tool, expected: items)
+            try await resourceController.present(selection: selection, tool: tool, expected: items, finderVolumes: finderVolumes)
 
         case .prepare(let items):
             let selection = items.map(\.source)
             guard FileToolsPolicy.availableTools(selection: selection, isItemMenu: true,
                 preferences: currentPreferences).contains(.move) else { throw FileMoveError.disabled }
             var bookmarks: [String: Data] = [:]
-            guard try authorizeParents(of: selection, bookmarks: &bookmarks) else { return }
-            try requireResolvedSelection(selection)
+            guard try authorizeParents(of: selection, bookmarks: &bookmarks, finderVolumes: finderVolumes) else { return }
+            try requireResolvedSelection(selection, preferences: currentPreferences)
             guard FileToolsPolicy.availableTools(selection: selection, isItemMenu: true,
                 preferences: currentPreferences).contains(.move) else { throw FileMoveError.disabled }
             let store = self.store
             try await Task.detached(priority: .userInitiated) {
-                let pending = try PendingFileMove.validate(captured: items)
+                var pending = try PendingFileMove.validate(captured: items)
+                let preferences = settings.load(finderVolumes: finderVolumes)
+                guard FileMovePolicy.isEnabled(preferences, pending: pending) else { throw FileMoveError.disabled }
+                let sourceVolumes = FinderExternalVolume.bindings(for: selection, manualRoots: [], mounted: finderVolumes)
+                pending.finderVolumes = sourceVolumes.isEmpty ? nil : sourceVolumes
                 try store.replaceSelection(pending)
             }.value
 
         case .permanentDelete(let items, let confirmation):
             let selection = items.map(\.source)
-            try require(.permanentDelete, selection: selection)
+            try require(.permanentDelete, selection: selection, preferences: currentPreferences)
             var bookmarks: [String: Data] = [:]
-            guard try authorizeParents(of: selection, bookmarks: &bookmarks) else { return }
-            try requireResolvedSelection(selection)
-            try require(.permanentDelete, selection: selection)
+            guard try authorizeParents(of: selection, bookmarks: &bookmarks, finderVolumes: finderVolumes) else { return }
+            try requireResolvedSelection(selection, preferences: currentPreferences)
+            try require(.permanentDelete, selection: selection, preferences: currentPreferences)
             try await Task.detached(priority: .userInitiated) { try FileDeletionService.validate(items) }.value
             let requiresConfirmation = DeleteConfirmation.isRequired(captured: confirmation, current: currentPreferences.fileTools.deleteConfirmation)
             if requiresConfirmation {
@@ -446,25 +455,24 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
                 NSApp.activate(ignoringOtherApps: true)
                 guard alert.runModal() == .alertSecondButtonReturn else { return }
             }
-            try requireResolvedSelection(selection)
-            try require(.permanentDelete, selection: selection)
-            let preferencesFile = self.preferencesFile
+            try requireResolvedSelection(selection, preferences: currentPreferences)
+            try require(.permanentDelete, selection: selection, preferences: currentPreferences)
             try await Task.detached(priority: .userInitiated) {
                 try FileDeletionService.performPerItem(items: items) { item in
-                    let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load()
+                    let preferences = settings.load(finderVolumes: finderVolumes)
                     return FileToolsPolicy.availableTools(selection: [item.source], isItemMenu: true,
                         preferences: preferences).contains(.permanentDelete) &&
-                        FolderScope.containsResolvedItem(item.source, in: preferences.monitoredFolderURLs) &&
+                        FolderScope.containsResolvedItem(item.source, in: preferences.finderFolderURLs) &&
                         (requiresConfirmation || preferences.fileTools.deleteConfirmation == .silent)
                 }
             }.value
 
         case .airDrop(let selection):
-            try require(.airDrop, selection: selection)
+            try require(.airDrop, selection: selection, preferences: currentPreferences)
             var bookmarks: [String: Data] = [:]
-            guard try authorizeParents(of: selection, bookmarks: &bookmarks, readOnly: true) else { return }
-            try requireResolvedSelection(selection)
-            try require(.airDrop, selection: selection)
+            guard try authorizeParents(of: selection, bookmarks: &bookmarks, readOnly: true, finderVolumes: finderVolumes) else { return }
+            try requireResolvedSelection(selection, preferences: currentPreferences)
+            try require(.airDrop, selection: selection, preferences: currentPreferences)
             guard let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: selection) else {
                 showMessage(.airDropUnavailable)
                 return
@@ -480,49 +488,56 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
 
         case .desktopAlias(let items):
             let selection = items.map(\.source)
-            try require(.desktopAlias, selection: selection)
+            try require(.desktopAlias, selection: selection, preferences: currentPreferences)
             var bookmarks = try aliasAccessStore.load()
             let desktop = desktopDirectory.resolvingSymlinksInPath().standardizedFileURL.path
             let groups = Dictionary(grouping: selection) { $0.deletingLastPathComponent().standardizedFileURL }
             for parent in uniqueParents(selection) where parent.resolvingSymlinksInPath().standardizedFileURL.path != desktop {
-                guard try authorize(parent, bookmarks: &bookmarks, reading: groups[parent, default: []]) else { return }
+                guard try authorize(parent, bookmarks: &bookmarks, reading: groups[parent, default: []],
+                                    finderVolumes: finderVolumes) else { return }
                 try aliasAccessStore.save(bookmarks)
             }
             guard try authorize(desktopDirectory, bookmarks: &bookmarks,
                                 message: .desktopAliasAuthorize) else { return }
             try aliasAccessStore.save(bookmarks)
-            try requireResolvedSelection(selection)
-            try require(.desktopAlias, selection: selection)
+            try requireResolvedSelection(selection, preferences: currentPreferences)
+            try require(.desktopAlias, selection: selection, preferences: currentPreferences)
             let directory = desktopDirectory
-            let preferencesFile = self.preferencesFile
             _ = try await Task.detached(priority: .userInitiated) {
                 try DesktopAliasService.performPerItem(items: items, in: directory) { item in
-                    let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load()
+                    let preferences = settings.load(finderVolumes: finderVolumes)
                     return FileToolsPolicy.availableTools(selection: [item.source], isItemMenu: true,
                         preferences: preferences).contains(.desktopAlias)
-                        && FolderScope.containsResolvedItem(item.source, in: preferences.monitoredFolderURLs)
+                        && FolderScope.containsResolvedItem(item.source, in: preferences.finderFolderURLs)
                 }
             }.value
 
         case .perform(let batchID, let destination):
             guard let pending = try store.load(), pending.id == batchID else { throw FileMoveError.staleRequest }
-            try validate(pending, destination: destination)
+            let sourceVolumes = pending.finderVolumes ?? []
+            let sourcePreferences = settings.load(finderVolumes: sourceVolumes)
+            guard FileMovePolicy.isEnabled(sourcePreferences, pending: pending),
+                  FolderScope.contains(destination, in: currentPreferences.finderFolderURLs) else { throw FileMoveError.disabled }
+            try FileMovePolicy.validateDestination(destination, items: pending.items)
             var bookmarks: [String: Data] = [:]
-            guard try authorizeParents(of: pending.items.map(\.source), bookmarks: &bookmarks) else { return }
-            guard try authorize(destination, bookmarks: &bookmarks) else { return }
-            try requireResolvedSelection(pending.items.map(\.source))
-            guard FolderScope.containsResolvedDirectory(destination, in: currentPreferences.monitoredFolderURLs) else {
+            let sources = pending.items.map(\.source)
+            guard try authorizeParents(of: sources, bookmarks: &bookmarks, finderVolumes: sourceVolumes) else { return }
+            guard try authorize(destination, bookmarks: &bookmarks, finderVolumes: finderVolumes) else { return }
+            try requireResolvedSelection(sources, preferences: settings.load(finderVolumes: sourceVolumes))
+            guard FolderScope.containsResolvedDirectory(destination, in: currentPreferences.finderFolderURLs) else {
                 throw FileMoveError.disabled
             }
             let store = self.store
-            let preferencesFile = self.preferencesFile
             try await Task.detached(priority: .userInitiated) {
                 try FileMoveService().performPerItem(batchID: batchID, to: destination, store: store) { item in
-                    let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load()
+                    let destinationPreferences = settings.load(finderVolumes: finderVolumes)
+                    let itemVolumes = FinderExternalVolume.bindings(for: [item.source], manualRoots: [], mounted: sourceVolumes)
+                    let sourcePreferences = itemVolumes == finderVolumes
+                        ? destinationPreferences : settings.load(finderVolumes: itemVolumes)
                     return FileToolsPolicy.availableTools(selection: [item.source], isItemMenu: true,
-                        preferences: preferences).contains(.move) &&
-                        FolderScope.containsResolvedDirectory(destination, in: preferences.monitoredFolderURLs) &&
-                        FolderScope.containsResolvedItem(item.source, in: preferences.monitoredFolderURLs)
+                        preferences: sourcePreferences).contains(.move) &&
+                        FolderScope.containsResolvedDirectory(destination, in: destinationPreferences.finderFolderURLs) &&
+                        FolderScope.containsResolvedItem(item.source, in: sourcePreferences.finderFolderURLs)
                 }
             }.value
         }
@@ -532,13 +547,13 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         FileMintStrings.text(key, language: currentPreferences.language)
     }
 
-    private func require(_ tool: FileTool, selection: [URL]) throws {
+    private func require(_ tool: FileTool, selection: [URL], preferences: FileMintPreferences) throws {
         guard FileToolsPolicy.availableTools(selection: selection, isItemMenu: true,
-            preferences: currentPreferences).contains(tool) else { throw FileMoveError.disabled }
+            preferences: preferences).contains(tool) else { throw FileMoveError.disabled }
     }
 
-    private func requireResolvedSelection(_ selection: [URL]) throws {
-        let roots = currentPreferences.monitoredFolderURLs
+    private func requireResolvedSelection(_ selection: [URL], preferences: FileMintPreferences) throws {
+        let roots = preferences.finderFolderURLs
         guard selection.allSatisfy({ FolderScope.containsResolvedItem($0, in: roots) }) else {
             throw FileMoveError.disabled
         }
@@ -560,38 +575,35 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
 
     private var currentPreferences: FileMintPreferences { FileMintPreferencesStore(fileURL: preferencesFile).load() }
 
-    private func validate(_ pending: PendingFileMove, destination: URL) throws {
-        let preferences = currentPreferences
-        guard FileMovePolicy.isEnabled(preferences, pending: pending),
-              FolderScope.contains(destination, in: preferences.monitoredFolderURLs) else { throw FileMoveError.disabled }
-        try FileMovePolicy.validateDestination(destination, items: pending.items)
-    }
-
     private func uniqueParents(_ selection: [URL]) -> [URL] {
         var seen = Set<String>()
         return selection.map { $0.deletingLastPathComponent().standardizedFileURL }
             .filter { seen.insert($0.path).inserted }
     }
 
-    private func authorizeParents(of selection: [URL], bookmarks: inout [String: Data], readOnly: Bool = false) throws -> Bool {
+    private func authorizeParents(of selection: [URL], bookmarks: inout [String: Data], readOnly: Bool = false,
+                                  finderVolumes: [FinderExternalVolume]) throws -> Bool {
         let groups = Dictionary(grouping: selection) { $0.deletingLastPathComponent().standardizedFileURL }
         for parent in uniqueParents(selection) {
             let items = readOnly ? groups[parent, default: []] : []
-            guard try authorize(parent, bookmarks: &bookmarks, reading: items) else { return false }
+            guard try authorize(parent, bookmarks: &bookmarks, reading: items, finderVolumes: finderVolumes) else { return false }
         }
         return true
     }
 
     /// Keep settings and operation-specific grants alive through worker cleanup.
     private func authorize(_ directory: URL, bookmarks: inout [String: Data], reading items: [URL] = [],
-                           message: FileMintTextKey = .fileOperationAuthorize) throws -> Bool {
+                           message: FileMintTextKey = .fileOperationAuthorize,
+                           finderVolumes: [FinderExternalVolume] = []) throws -> Bool {
         let isReadOnly = !items.isEmpty
         let requiresFinderScope = message != .desktopAliasAuthorize
-        let preferences = currentPreferences
+        let settings = FileMintPreferencesStore(fileURL: preferencesFile)
+        let preferences = settings.load(finderVolumes: finderVolumes)
+        if requiresFinderScope, !finderVolumes.isEmpty, preferences.finderFolderURLs.isEmpty { throw FileMoveError.disabled }
         access += FolderAccess.startSavedAccess(to: directory, in: preferences, requiresFinderScope: requiresFinderScope)
         let mode: RememberedFileAccess.Mode = isReadOnly ? .read : .write
         access += rememberedAccess.start(for: items.isEmpty ? [directory] : items, folders: items.isEmpty,
-                                         mode: mode, roots: requiresFinderScope ? preferences.monitoredFolderURLs : nil)
+                                         mode: mode, roots: requiresFinderScope ? preferences.finderFolderURLs : nil)
         let savedAncestors = bookmarks.keys.filter { $0 != directory.path }.map { URL(fileURLWithPath: $0, isDirectory: true) }
         access += FolderAccess.startSavedAccess(to: directory, roots: savedAncestors, bookmarks: bookmarks)
         if let data = bookmarks[directory.path] {
@@ -613,7 +625,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         }
         do { try check(); return true }
         catch where FolderAccess.isPermissionError(error) {
-            let roots = preferences.monitoredFolderURLs
+            let roots = preferences.finderFolderURLs
             if FolderScope.contains(directory, in: roots), FolderScope.directoryAccess(directory, in: roots) == .outsideScope {
                 throw FileMoveError.disabled
             }
@@ -634,7 +646,8 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         let started = chosen.startAccessingSecurityScopedResource()
         if started { access.append(chosen) }
         try check()
-        let roots = currentPreferences.monitoredFolderURLs
+        let roots = settings.load(finderVolumes: finderVolumes).finderFolderURLs
+        if requiresFinderScope, !finderVolumes.isEmpty, roots.isEmpty { throw FileMoveError.disabled }
         let canonical = directory.resolvingSymlinksInPath().standardizedFileURL
         if requiresFinderScope, FolderScope.containsResolvedDirectory(canonical, in: roots) {
             access.append(try rememberedAccess.remember(chosen, target: canonical, folder: true, mode: mode, roots: roots))

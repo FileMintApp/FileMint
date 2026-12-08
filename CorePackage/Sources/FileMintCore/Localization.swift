@@ -152,6 +152,8 @@ public enum FileMintTextKey: String, CaseIterable, Sendable {
     case manageTemplates
     case finderExtension
     case menuFolders
+    case showFinderMenusOnExternalDisks
+    case finderExternalDisksHint
     case enabledTypes
     case templateReorderHint
 
@@ -465,6 +467,8 @@ public enum FileMintStrings {
         .manageTemplates: ("Manage templates and file types…", "管理模板与文件类型…"),
         .finderExtension: ("Finder extension", "Finder 扩展"),
         .menuFolders: ("Menu locations", "菜单显示范围"),
+        .showFinderMenusOnExternalDisks: ("Show Finder menus on external disks", "在外接磁盘显示右键菜单"),
+        .finderExternalDisksHint: ("Menus appear on supported external disks when mounted. Finder may change their sidebar icons. FileMint asks for file access when needed.", "支持的外接磁盘挂载后会显示菜单。Finder 可能更改磁盘的侧栏图标。需要访问文件时，FileMint 会请求授权。"),
         .enabledTypes: ("enabled", "已启用"),
         .templateReorderHint: ("Drag the handle to reorder templates, or use Move Up and Move Down.", "拖动把手调整模板顺序，也可使用上移和下移。"),
 

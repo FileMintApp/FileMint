@@ -55,6 +55,10 @@ public struct FileMoveService: Sendable {
             // Keep the evidence until the same atomic write also advances the batch.
             pending.progress = nil
             pending.items.removeFirst()
+            if let volumes = pending.finderVolumes {
+                let remaining = FinderExternalVolume.bindings(for: pending.items.map(\.source), manualRoots: [], mounted: volumes)
+                pending.finderVolumes = remaining.isEmpty ? nil : remaining
+            }
             pending.id = UUID()
             try store.save(pending.items.isEmpty ? nil : pending)
         }

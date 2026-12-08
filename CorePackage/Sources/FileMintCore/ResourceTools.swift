@@ -82,7 +82,7 @@ public enum ResourceToolsPolicy {
               Set(selection.map { $0.standardizedFileURL }).count == selection.count,
               selection.allSatisfy({ $0.isFileURL && !$0.hasDirectoryPath &&
                   inputExtensions.contains($0.pathExtension.lowercased()) &&
-                  FolderScope.contains($0, in: preferences.monitoredFolderURLs) }) else { return [] }
+                  FolderScope.contains($0, in: preferences.finderFolderURLs) }) else { return [] }
         return ResourceTool.allCases.filter { tool in
             preferences.resourceTools.enabledTools.contains(tool) &&
                 (tool != .stitch || selection.count > 1) &&

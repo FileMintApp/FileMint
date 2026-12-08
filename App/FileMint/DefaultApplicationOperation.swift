@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 @MainActor
 struct DefaultApplicationOperation {
     let preferencesFile: URL?
+    var finderVolumes: [FinderExternalVolume] = []
 
     func present(_ selection: DefaultApplicationSelection) async throws {
         guard NSApp.modalWindow == nil, NSApp.windows.allSatisfy({ $0.attachedSheet == nil }) else {
@@ -22,7 +23,7 @@ struct DefaultApplicationOperation {
             guard try access.request(for: selection.file, language: preferences.language, currentRoots: {
                 let current = loadPreferences()
                 guard selection.isEnabled(in: current) else { throw FileInfoError.disabled }
-                return current.monitoredFolderURLs
+                return current.finderFolderURLs
             }) else { throw FileInfoError.cancelled }
             type = try await validate(selection)
         }
@@ -36,16 +37,16 @@ struct DefaultApplicationOperation {
     }
 
     private func loadPreferences() -> FileMintPreferences {
-        FileMintPreferencesStore(fileURL: preferencesFile).load()
+        FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: finderVolumes)
     }
 
     private func validate(_ selection: DefaultApplicationSelection) async throws -> UTType {
         let preferences = loadPreferences()
         guard selection.isEnabled(in: preferences) else { throw FileInfoError.disabled }
-        let roots = preferences.monitoredFolderURLs
+        let roots = preferences.finderFolderURLs
         let type = try await Task.detached(priority: .userInitiated) { try selection.validate(in: roots) }.value
         let current = loadPreferences()
-        guard selection.isEnabled(in: current), current.monitoredFolderURLs == roots else { throw FileInfoError.disabled }
+        guard selection.isEnabled(in: current), current.finderFolderURLs == roots else { throw FileInfoError.disabled }
         return type
     }
 

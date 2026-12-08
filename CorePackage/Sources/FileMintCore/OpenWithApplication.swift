@@ -186,7 +186,7 @@ public enum OpenWithPolicy {
     public static func availableApplications(selection: [URL], isItemMenu: Bool,
                                              preferences: FileMintPreferences) -> [OpenWithApplication] {
         guard isItemMenu, !selection.isEmpty,
-              selection.allSatisfy({ isLocalFileURL($0) && FolderScope.contains($0, in: preferences.monitoredFolderURLs) })
+              selection.allSatisfy({ isLocalFileURL($0) && FolderScope.contains($0, in: preferences.finderFolderURLs) })
         else { return [] }
         return normalized(preferences.openWith.applications)
     }
@@ -196,7 +196,7 @@ public enum OpenWithPolicy {
         case .selection(let urls):
             return availableApplications(selection: urls, isItemMenu: true, preferences: preferences)
         case .directory(let url):
-            guard isLocalFileURL(url), FolderScope.contains(url, in: preferences.monitoredFolderURLs) else { return [] }
+            guard isLocalFileURL(url), FolderScope.contains(url, in: preferences.finderFolderURLs) else { return [] }
             return normalized(preferences.openWith.applications)
         }
     }

@@ -60,7 +60,7 @@ public enum FileInfoPolicy {
     /// to the main app. Type and identity validation follow read authorization.
     public static func isEnabled(for selection: [URL], preferences: FileMintPreferences) -> Bool {
         preferences.fileTools.allows(.fileInfo) && canSelect(selection)
-            && selection.allSatisfy { FolderScope.contains($0, in: preferences.monitoredFolderURLs) }
+            && selection.allSatisfy { FolderScope.contains($0, in: preferences.finderFolderURLs) }
     }
 
     public static func compare(_ input: String, choice: FileDigestChoice,

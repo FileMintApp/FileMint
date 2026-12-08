@@ -8,16 +8,28 @@ final class FinderSync: FIFinderSync {
     private let actions = LockedMenuActions()
     private let cachedPreferences = LockedFinderPreferences()
     private let cachedFavorites = LockedFavoriteCatalog()
+    private let registrationLock = NSLock()
+    private var registeredRoots: Set<URL>?
+    private var registeredVolumes: Set<FinderExternalVolume> = []
+
     override init() {
         super.init()
-        reloadPreferences()
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(reloadPreferences),
             name: Notification.Name(FileMintAppGroup.preferencesDidChangeNotification), object: nil)
+        let workspace = NSWorkspace.shared.notificationCenter
+        for event in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
+            workspace.addObserver(self, selector: #selector(reloadFolderScope), name: event, object: nil)
+        }
+        reloadPreferences()
     }
-    deinit { DistributedNotificationCenter.default().removeObserver(self) }
+
+    deinit {
+        DistributedNotificationCenter.default().removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+    }
     override var toolbarItemName: String { "FileMint" }
     override var toolbarItemToolTip: String {
-        FileMintStrings.text(.createNewFileTooltip, language: cachedPreferences.snapshot().language)
+        FileMintStrings.text(.createNewFileTooltip, language: cachedPreferences.snapshot().preferences.language)
     }
     override var toolbarItemImage: NSImage {
         let image = Bundle(for: Self.self).image(forResource: "FinderMenuIcon")?.copy() as? NSImage ?? NSImage()
@@ -27,7 +39,7 @@ final class FinderSync: FIFinderSync {
     }
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
-        let preferences = cachedPreferences.snapshot()
+        let (preferences, volumes) = cachedPreferences.snapshot()
         let language = preferences.language.resolved()
         let foreground = preferences.finderMenuIconStyle == .systemMonochrome
             ? Self.currentMenuForeground() : nil
@@ -48,10 +60,21 @@ final class FinderSync: FIFinderSync {
         } ?? false
         guard let directory = FileMenuDestination.directory(
             target: target, isContainer: isContainer, targetIsDirectory: targetIsDirectory,
-            monitoredFolders: preferences.monitoredFolderURLs
+            monitoredFolders: preferences.finderFolderURLs
         ) else { return nil }
+        func bindings(for targets: [URL]) -> [FinderExternalVolume] {
+            FinderExternalVolume.bindings(for: targets, manualRoots: preferences.monitoredFolderURLs, mounted: volumes)
+        }
+        func register(_ entries: [FileMenuAction]) -> [Int] {
+            actions.register(entries.map { entry in
+                var action = entry
+                action.finderVolumes = bindings(for: [entry.directory] + entry.selection)
+                return action
+            })
+        }
         let menu = NSMenu(title: "FileMint")
-        let creationMenu = actions.registerCreationMenu(CreationMenuLayout(preferences: preferences), directory: directory)
+        let creationMenu = actions.registerCreationMenu(CreationMenuLayout(preferences: preferences), directory: directory,
+            finderVolumes: bindings(for: [directory]))
         func appendCreation(_ entries: [RegisteredCreationMenu.Entry], to destination: NSMenu) {
             for entry in entries {
                 let item: NSMenuItem
@@ -95,7 +118,8 @@ final class FinderSync: FIFinderSync {
         let moveValues = isContainer ? nil : try? moveTarget?.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
         var moveHereItem: NSMenuItem?
         if let pending = try? PendingFileMoveStore().load(),
-           FileMovePolicy.isEnabled(preferences, pending: pending),
+           (pending.finderVolumes ?? []).allSatisfy(volumes.contains),
+           FileMovePolicy.isEnabled(preferences.withFinderVolumes(pending.finderVolumes ?? []), pending: pending),
            let destination = FileMovePolicy.destination(target: moveTarget, isContainer: isContainer,
                selectionCount: selection.count, targetIsDirectory: moveValues?.isDirectory == true,
                targetIsPackage: moveValues?.isPackage == true,
@@ -104,7 +128,7 @@ final class FinderSync: FIFinderSync {
                 : String(format: text(.moveSelectedHereCount), pending.items.count)
             let item = NSMenuItem(title: title, action: #selector(moveSelectedHere(_:)), keyEquivalent: "")
             item.image = menuIcon(.moveHere)
-            item.tag = actions.register([FileMenuAction(directory: destination, moveBatchID: pending.id)])[0]
+            item.tag = register([FileMenuAction(directory: destination, moveBatchID: pending.id)])[0]
             // Root-level entry; Finder owns placement relative to system rows.
             moveHereItem = item
         }
@@ -120,7 +144,7 @@ final class FinderSync: FIFinderSync {
                 toolsMenu.addItem(moveHereItem)
             }
         }
-        for (action, tag) in zip(toolActions, actions.register(toolActions)) {
+        for (action, tag) in zip(toolActions, register(toolActions)) {
             guard let tool = action.tool else { continue }
             let item = NSMenuItem(title: text(tool.title), action: #selector(performFileTool(_:)), keyEquivalent: "")
             item.image = menuIcon(tool.menuIconSlot)
@@ -138,7 +162,7 @@ final class FinderSync: FIFinderSync {
             isItemMenu: menuKind == .contextualMenuForItems, preferences: preferences)
         if !resourceTools.isEmpty {
             let resourceMenu = NSMenu(title: text(.resourceTools))
-            let resourceTags = actions.register(resourceTools.map {
+            let resourceTags = register(resourceTools.map {
                 FileMenuAction(directory: directory, resourceTool: $0, selection: selection)
             })
             for (index, tool) in resourceTools.enumerated() {
@@ -161,7 +185,7 @@ final class FinderSync: FIFinderSync {
         let applications = openTarget.map { OpenWithPolicy.availableApplications(target: $0, preferences: preferences) } ?? []
         let appLayout = OpenWithMenuLayout(applications: applications)
         let appMenu = NSMenu(title: text(.openWithApps))
-        let appTags = actions.register(applications.map {
+        let appTags = register(applications.map {
             FileMenuAction(directory: directory, openWithApplication: $0.reference,
                 target: openTarget!, mode: $0.terminalOpenMode)
         })
@@ -185,7 +209,7 @@ final class FinderSync: FIFinderSync {
             let item = NSMenuItem(title: FavoriteText.add.text(language),
                 action: #selector(performFavorite(_:)), keyEquivalent: "")
             item.image = menuImage(FileToolAppearance.image(for: .favoriteLocations, style: preferences.finderMenuIconStyle))
-            item.tag = actions.register([FileMenuAction(directory: directory,
+            item.tag = register([FileMenuAction(directory: directory,
                 favoriteAction: .add, selection: selection)])[0]
             menu.addItem(item)
         }
@@ -194,14 +218,14 @@ final class FinderSync: FIFinderSync {
             for favorite in favorites.rows {
                 let item = NSMenuItem(title: favorite.title, action: #selector(performFavorite(_:)), keyEquivalent: "")
                 item.image = menuImage(FileToolAppearance.image(for: .favoriteLocations, style: preferences.finderMenuIconStyle))
-                item.tag = actions.register([FileMenuAction(directory: directory,
+                item.tag = register([FileMenuAction(directory: directory,
                     favoriteAction: .locate(favorite.id))])[0]
                 submenu.addItem(item)
             }
             if !favorites.rows.isEmpty { submenu.addItem(.separator()) }
             let search = NSMenuItem(title: FavoriteText.searchAll.text(language),
                 action: #selector(performFavorite(_:)), keyEquivalent: "")
-            search.tag = actions.register([FileMenuAction(directory: directory,
+            search.tag = register([FileMenuAction(directory: directory,
                 favoriteAction: .search)])[0]
             submenu.addItem(search)
             let root = NSMenuItem(title: FavoriteText.title.text(language), action: nil, keyEquivalent: "")
@@ -233,12 +257,12 @@ final class FinderSync: FIFinderSync {
             switch favoriteAction {
             case .add:
                 guard FavoriteLocationsPolicy.canAdd(selection, isItemMenu: true,
-                    preferences: FileMintPreferencesStore().load()) else { return }
-                FinderActions.shared.perform(.favoriteAdd(selection), errorTitle: .favoriteLocations)
+                    preferences: FileMintPreferencesStore().load(finderVolumes: action.finderVolumes)) else { return }
+                FinderActions.shared.perform(.favoriteAdd(selection), finderVolumes: action.finderVolumes, errorTitle: .favoriteLocations)
             case .locate(let id):
-                FinderActions.shared.perform(.favoriteLocate(id), activate: true, errorTitle: .favoriteLocations)
+                FinderActions.shared.perform(.favoriteLocate(id), finderVolumes: action.finderVolumes, activate: true, errorTitle: .favoriteLocations)
             case .search:
-                FinderActions.shared.perform(.favoriteSearch, activate: true, errorTitle: .favoriteLocations)
+                FinderActions.shared.perform(.favoriteSearch, finderVolumes: action.finderVolumes, activate: true, errorTitle: .favoriteLocations)
             }
         }
     }
@@ -247,7 +271,7 @@ final class FinderSync: FIFinderSync {
         guard let action = actions.take(item.tag), let application = action.openWithApplication,
               let target = action.openWithTarget, let mode = action.openWithMode else { return }
         Task { @MainActor in
-            FinderActions.shared.openWith(application, target: target, mode: mode)
+            FinderActions.shared.openWith(application, target: target, mode: mode, finderVolumes: action.finderVolumes)
         }
     }
 
@@ -256,8 +280,8 @@ final class FinderSync: FIFinderSync {
         let selection = action.selection
         Task { @MainActor in
             guard ResourceToolsPolicy.availableTools(selection: selection, isItemMenu: true,
-                preferences: FileMintPreferencesStore().load()).contains(tool) else { return }
-            FinderActions.shared.perform(activate: true, errorTitle: .resourceTools) {
+                preferences: FileMintPreferencesStore().load(finderVolumes: action.finderVolumes)).contains(tool) else { return }
+            FinderActions.shared.perform(finderVolumes: action.finderVolumes, activate: true, errorTitle: .resourceTools) {
                 try .resource(tool: tool, selection: selection)
             }
         }
@@ -268,43 +292,43 @@ final class FinderSync: FIFinderSync {
               let target = action.fileToolTarget else { return }
         let selection = action.selection
         Task { @MainActor in
-            let preferences = FileMintPreferencesStore().load()
+            let preferences = FileMintPreferencesStore().load(finderVolumes: action.finderVolumes)
             if tool == .fileVisibility {
                 guard FileToolsPolicy.allowsHiddenFilesToggle(in: action.directory, preferences: preferences) else { return }
-                FinderActions.shared.perform(.toggleHiddenFiles(directory: action.directory), errorTitle: .fileVisibility)
+                FinderActions.shared.perform(.toggleHiddenFiles(directory: action.directory), finderVolumes: action.finderVolumes, errorTitle: .fileVisibility)
                 return
             }
             guard FileToolsPolicy.availableTools(target: target, preferences: preferences).contains(tool) else { return }
             if tool == .move {
-                FinderActions.shared.perform(errorTitle: .moveFailed) { try .prepare(selection) }
+                FinderActions.shared.perform(finderVolumes: action.finderVolumes, errorTitle: .moveFailed) { try .prepare(selection) }
                 return
             }
             if tool == .permanentDelete {
-                FinderActions.shared.delete(selection, confirmation: preferences.fileTools.deleteConfirmation)
+                FinderActions.shared.delete(selection, confirmation: preferences.fileTools.deleteConfirmation, finderVolumes: action.finderVolumes)
                 return
             }
             if tool == .desktopAlias {
-                FinderActions.shared.sendAliasesToDesktop(selection)
+                FinderActions.shared.sendAliasesToDesktop(selection, finderVolumes: action.finderVolumes)
                 return
             }
             if tool == .batchRename {
-                FinderActions.shared.batchRename(selection)
+                FinderActions.shared.batchRename(selection, finderVolumes: action.finderVolumes)
                 return
             }
             if tool == .fileInfo {
-                FinderActions.shared.fileInfo(selection)
+                FinderActions.shared.fileInfo(selection, finderVolumes: action.finderVolumes)
                 return
             }
             if tool == .defaultApplication {
-                FinderActions.shared.changeDefaultApplication(selection)
+                FinderActions.shared.changeDefaultApplication(selection, finderVolumes: action.finderVolumes)
                 return
             }
             if tool == .copyContents {
-                FinderActions.shared.copyContents(selection)
+                FinderActions.shared.copyContents(selection, finderVolumes: action.finderVolumes)
                 return
             }
             if tool == .airDrop {
-                FinderActions.shared.perform(.airDrop(selection))
+                FinderActions.shared.perform(.airDrop(selection), finderVolumes: action.finderVolumes)
                 return
             }
             guard let value = FileToolsPolicy.clipboardText(for: tool, target: target) else { return }
@@ -321,41 +345,54 @@ final class FinderSync: FIFinderSync {
     }
 
     @objc private func reloadPreferences() {
-        let preferences = FileMintPreferencesStore().load()
-        cachedPreferences.replace(preferences)
         cachedFavorites.replace((try? FavoriteLocationsStore().load()) ?? FavoriteLocationsCatalog())
-        FIFinderSyncController.default().directoryURLs = FolderScope.observationRoots(
-            for: preferences.monitoredFolderURLs,
+        reloadFolderScope()
+    }
+
+    @objc private func reloadFolderScope() {
+        registrationLock.lock(); defer { registrationLock.unlock() }
+        let preferences = FileMintPreferencesStore().load()
+        let volumes = preferences.showsFinderMenusOnExternalDisks ? FinderExternalVolume.mounted() : []
+        let scoped = preferences.withFinderVolumes(volumes)
+        cachedPreferences.replace(scoped, volumes: volumes)
+        let roots = FolderScope.observationRoots(
+            for: scoped.finderFolderURLs,
             home: DefaultFolders.resolvedUserHomeDirectory(fileManager: .default)
         )
+        let volumeSet = Set(volumes)
+        if registeredRoots != roots || registeredVolumes != volumeSet {
+            FIFinderSyncController.default().directoryURLs = roots
+            registeredRoots = roots
+            registeredVolumes = volumeSet
+        }
     }
 
     @objc private func moveSelectedHere(_ item: NSMenuItem) {
         guard let action = actions.take(item.tag), let batchID = action.moveBatchID else { return }
         let request = FileOperationRequest.perform(batchID: batchID, destination: action.directory)
-        Task { @MainActor in FinderActions.shared.perform(request) }
+        Task { @MainActor in FinderActions.shared.perform(request, finderVolumes: action.finderVolumes) }
     }
 
     @objc private func showCustomFile(_ item: NSMenuItem) {
         guard let action = actions.take(item.tag) else { return }
         let directory = action.directory
-        Task { @MainActor in FinderActions.shared.openPanel(in: directory) }
+        Task { @MainActor in FinderActions.shared.openPanel(in: directory, finderVolumes: action.finderVolumes) }
     }
 
     @objc private func createFile(_ item: NSMenuItem) {
         guard let action = actions.take(item.tag), let id = action.templateID else { return }
         let directory = action.directory
-        Task { @MainActor in FinderActions.shared.create(templateID: id, in: directory) }
+        Task { @MainActor in FinderActions.shared.create(templateID: id, in: directory, finderVolumes: action.finderVolumes) }
     }
 
     @objc private func pasteImageFile(_ item: NSMenuItem) {
         guard let action = actions.take(item.tag) else { return }
-        Task { @MainActor in FinderActions.shared.pasteImage(in: action.directory) }
+        Task { @MainActor in FinderActions.shared.pasteImage(in: action.directory, finderVolumes: action.finderVolumes) }
     }
 
     @objc private func pasteTextFile(_ item: NSMenuItem) {
         guard let action = actions.take(item.tag) else { return }
-        Task { @MainActor in FinderActions.shared.pasteText(in: action.directory) }
+        Task { @MainActor in FinderActions.shared.pasteText(in: action.directory, finderVolumes: action.finderVolumes) }
     }
 }
 
@@ -375,14 +412,14 @@ private final class LockedFavoriteCatalog: @unchecked Sendable {
 
 private final class LockedFinderPreferences: @unchecked Sendable {
     private let lock = NSLock()
-    private var value = FileMintPreferences.default
+    private var value: (preferences: FileMintPreferences, volumes: [FinderExternalVolume]) = (.default, [])
 
-    func replace(_ preferences: FileMintPreferences) {
+    func replace(_ preferences: FileMintPreferences, volumes: [FinderExternalVolume]) {
         lock.lock(); defer { lock.unlock() }
-        value = preferences
+        value = (preferences, volumes)
     }
 
-    func snapshot() -> FileMintPreferences {
+    func snapshot() -> (preferences: FileMintPreferences, volumes: [FinderExternalVolume]) {
         lock.lock(); defer { lock.unlock() }
         return value
     }
@@ -392,146 +429,109 @@ private final class LockedFinderPreferences: @unchecked Sendable {
 private final class FinderActions {
     static let shared = FinderActions()
 
-    func openWith(_ application: OpenWithApplicationReference, target: OpenWithTarget, mode: TerminalOpenMode) {
+    func openWith(_ application: OpenWithApplicationReference, target: OpenWithTarget, mode: TerminalOpenMode,
+                  finderVolumes: [FinderExternalVolume]) {
         guard let configured = OpenWithPolicy.application(for: application, target: target,
-            preferences: FileMintPreferencesStore().load()), configured.terminalOpenMode == mode else {
+            preferences: FileMintPreferencesStore().load(finderVolumes: finderVolumes)), configured.terminalOpenMode == mode else {
             showError(OpenWithError.changedConfiguration, title: .openWithApps)
             return
         }
         switch target {
         case .selection(let selection):
-            perform(.openWith(application: application, selection: selection), errorTitle: .openWithApps)
+            perform(.openWith(application: application, selection: selection), finderVolumes: finderVolumes, errorTitle: .openWithApps)
         case .directory(let directory):
-            perform(.openDirectory(application: application, directory: directory, mode: mode), errorTitle: .openWithApps)
+            perform(.openDirectory(application: application, directory: directory, mode: mode),
+                    finderVolumes: finderVolumes, errorTitle: .openWithApps)
         }
     }
 
-    func openPanel(in directory: URL) {
-        guard let url = CreationRoute.url(for: directory) else { return }
-        open(url, activate: true)
-    }
-
-    func create(templateID: String, in directory: URL) {
-        Task {
-            do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    try QuickCreationTicketStore().enqueue(directory: directory, templateID: templateID)
-                }.value
-                open(url, activate: false)
-            } catch { showError(error) }
+    func openPanel(in directory: URL, finderVolumes: [FinderExternalVolume]) {
+        if finderVolumes.isEmpty {
+            if let url = CreationRoute.url(for: directory) { open(url, activate: true) }
+            return
+        }
+        send(activate: true) {
+            try QuickCreationTicketStore().enqueueDraft(directory: directory, finderVolumes: finderVolumes)
         }
     }
 
-    func pasteImage(in directory: URL) {
-        Task {
-            do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    try QuickCreationTicketStore().enqueueClipboardImage(directory: directory)
-                }.value
-                open(url, activate: true)
-            } catch { showError(error) }
+    func create(templateID: String, in directory: URL, finderVolumes: [FinderExternalVolume]) {
+        send(activate: false) {
+            try QuickCreationTicketStore().enqueue(directory: directory, templateID: templateID, finderVolumes: finderVolumes)
         }
     }
 
-    func pasteText(in directory: URL) {
-        Task {
-            do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    try QuickCreationTicketStore().enqueueClipboardText(directory: directory)
-                }.value
-                open(url, activate: true)
-            } catch { showError(error) }
+    func pasteImage(in directory: URL, finderVolumes: [FinderExternalVolume]) {
+        send(activate: true) {
+            try QuickCreationTicketStore().enqueueClipboardImage(directory: directory, finderVolumes: finderVolumes)
         }
     }
 
-    func delete(_ selection: [URL], confirmation: DeleteConfirmation) {
-        Task {
-            do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    let items = try FileDeletionService.capture(selection)
-                    return try FileOperationTicketStore().enqueue(.permanentDelete(items: items, confirmation: confirmation))
-                }.value
-                open(url, activate: false)
-            } catch { showError(error, title: .fileToolsErrorTitle) }
+    func pasteText(in directory: URL, finderVolumes: [FinderExternalVolume]) {
+        send(activate: true) {
+            try QuickCreationTicketStore().enqueueClipboardText(directory: directory, finderVolumes: finderVolumes)
         }
     }
 
-    func sendAliasesToDesktop(_ selection: [URL]) {
-        Task {
-            do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    let items = try DesktopAliasService.capture(selection)
-                    return try FileOperationTicketStore().enqueue(.desktopAlias(items))
-                }.value
-                open(url, activate: false)
-            } catch { showError(error, title: .sendAliasToDesktop) }
+    func delete(_ selection: [URL], confirmation: DeleteConfirmation, finderVolumes: [FinderExternalVolume]) {
+        perform(finderVolumes: finderVolumes, errorTitle: .fileToolsErrorTitle) {
+            .permanentDelete(items: try FileDeletionService.capture(selection), confirmation: confirmation)
         }
     }
 
-    func batchRename(_ selection: [URL]) {
-        Task {
-            do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    guard FileToolsPolicy.canBatchRename(selection) else {
-                        throw FileOperationTicketError.batchRenameSelectionLimit
-                    }
-                    let captured = try BatchRenameSelection.capture(selection: selection)
-                    return try FileOperationTicketStore().enqueue(.batchRename(selection: captured))
-                }.value
-                open(url, activate: true)
-            } catch { showError(error, title: .batchRename) }
+    func sendAliasesToDesktop(_ selection: [URL], finderVolumes: [FinderExternalVolume]) {
+        perform(finderVolumes: finderVolumes, errorTitle: .sendAliasToDesktop) {
+            .desktopAlias(try DesktopAliasService.capture(selection))
         }
     }
 
-    func fileInfo(_ selection: [URL]) {
-        Task {
-            do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    let captured = try FileInfoSelection.capture(selection)
-                    return try FileOperationTicketStore().enqueue(.fileInfo(captured))
-                }.value
-                open(url, activate: true)
-            } catch { showError(error, title: .fileInfo) }
+    func batchRename(_ selection: [URL], finderVolumes: [FinderExternalVolume]) {
+        perform(finderVolumes: finderVolumes, activate: true, errorTitle: .batchRename) {
+            guard FileToolsPolicy.canBatchRename(selection) else { throw FileOperationTicketError.batchRenameSelectionLimit }
+            return .batchRename(selection: try BatchRenameSelection.capture(selection: selection))
         }
     }
 
-    func copyContents(_ selection: [URL]) {
+    func fileInfo(_ selection: [URL], finderVolumes: [FinderExternalVolume]) {
+        perform(finderVolumes: finderVolumes, activate: true, errorTitle: .fileInfo) {
+            .fileInfo(try FileInfoSelection.capture(selection))
+        }
+    }
+
+    func copyContents(_ selection: [URL], finderVolumes: [FinderExternalVolume]) {
         let changeCount = NSPasteboard.general.changeCount
-        Task {
-            do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    let captured = try FileInfoSelection.capture(selection)
-                    return try FileOperationTicketStore().enqueue(.copyContents(
-                        selection: captured, pasteboardChangeCount: changeCount))
-                }.value
-                open(url, activate: false)
-            } catch { showError(error, title: .copyFileContents) }
+        perform(finderVolumes: finderVolumes, errorTitle: .copyFileContents) {
+            .copyContents(selection: try FileInfoSelection.capture(selection), pasteboardChangeCount: changeCount)
         }
     }
 
-    func changeDefaultApplication(_ selection: [URL]) {
-        Task {
-            do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    let captured = try DefaultApplicationSelection.capture(selection)
-                    return try FileOperationTicketStore().enqueue(.defaultApplication(captured))
-                }.value
-                open(url, activate: true)
-            } catch { showError(error, title: .changeDefaultApplication) }
+    func changeDefaultApplication(_ selection: [URL], finderVolumes: [FinderExternalVolume]) {
+        perform(finderVolumes: finderVolumes, activate: true, errorTitle: .changeDefaultApplication) {
+            .defaultApplication(try DefaultApplicationSelection.capture(selection))
         }
     }
 
-    func perform(_ request: FileOperationRequest, activate: Bool = false, errorTitle: FileMintTextKey = .fileToolsErrorTitle) {
-        perform(activate: activate, errorTitle: errorTitle) { request }
+    func perform(_ request: FileOperationRequest, finderVolumes: [FinderExternalVolume],
+                 activate: Bool = false, errorTitle: FileMintTextKey = .fileToolsErrorTitle) {
+        perform(finderVolumes: finderVolumes, activate: activate, errorTitle: errorTitle) { request }
     }
 
-    func perform(activate: Bool = false, errorTitle: FileMintTextKey,
+    func perform(finderVolumes: [FinderExternalVolume], activate: Bool = false, errorTitle: FileMintTextKey,
                  request: @escaping @Sendable () throws -> FileOperationRequest) {
+        send(activate: activate, errorTitle: errorTitle) {
+            guard finderVolumes.isEmpty ||
+                !FileMintPreferencesStore().load(finderVolumes: finderVolumes).finderFolderURLs.isEmpty else {
+                throw FileMoveError.staleRequest
+            }
+            return try FileOperationTicketStore().enqueue(request(), finderVolumes: finderVolumes)
+        }
+    }
+
+    private func send(activate: Bool, errorTitle: FileMintTextKey = .createFileErrorTitle,
+                      ticket: @escaping @Sendable () throws -> URL) {
         Task {
             do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    try FileOperationTicketStore().enqueue(request())
-                }.value
+                let url = try await Task.detached(priority: .userInitiated, operation: ticket).value
                 open(url, activate: activate)
             } catch { showError(error, title: errorTitle) }
         }
@@ -591,9 +591,10 @@ private final class LockedMenuActions: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         return registry.register(actions)
     }
-    func registerCreationMenu(_ layout: CreationMenuLayout, directory: URL) -> RegisteredCreationMenu {
+    func registerCreationMenu(_ layout: CreationMenuLayout, directory: URL,
+                              finderVolumes: [FinderExternalVolume]) -> RegisteredCreationMenu {
         lock.lock(); defer { lock.unlock() }
-        return registry.registerCreationMenu(layout, directory: directory)
+        return registry.registerCreationMenu(layout, directory: directory, finderVolumes: finderVolumes)
     }
     func take(_ tag: Int) -> FileMenuAction? {
         lock.lock(); defer { lock.unlock() }

@@ -22,7 +22,7 @@ public struct DefaultApplicationSelection: Codable, Equatable, Sendable {
 
     public func isEnabled(in preferences: FileMintPreferences) -> Bool {
         preferences.fileTools.allows(.defaultApplication) && FileInfoPolicy.canSelect([file.source])
-            && FolderScope.contains(file.source, in: preferences.monitoredFolderURLs)
+            && FolderScope.contains(file.source, in: preferences.finderFolderURLs)
     }
 
     public func validate(in folders: [URL]) throws -> UTType {

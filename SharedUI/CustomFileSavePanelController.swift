@@ -43,8 +43,10 @@ final class CustomFileSavePanelController: NSObject {
     // Injected by the main app; SharedUI never imports the app's settings model.
     enum DestinationSource { case app, finder, external }
     private var destinationSource = DestinationSource.app
-    var finderRoots: (() -> [URL])?
-    var startFolderAccess: ((URL, DestinationSource) -> [URL])?
+    var finderRoots: (([FinderExternalVolume]) -> [URL])?
+    var startFolderAccess: ((URL, DestinationSource, [FinderExternalVolume]) -> [URL])?
+    private var finderVolumes: [FinderExternalVolume] = []
+    private var finderDirectoryIdentity: CreationDirectoryIdentity?
     var rememberAuthorizedFolder: ((URL) throws -> Void)?
     var snapshotFollowUp: ((FileTemplate?, CreationActionSelection, CreationApplication?) -> CreationFollowUp?)?
     var completeCreation: ((FileCreationResult, CreationFollowUp?, AppLanguage) async -> Void)?
@@ -127,7 +129,7 @@ final class CustomFileSavePanelController: NSObject {
         let sessionID = current.sessionID
         externalPresentation?.directory = access
         locationSelection?.selectDirectory(url)
-        let scopes = nativeSelection ? [] : (startFolderAccess?(url, .external) ?? [])
+        let scopes = nativeSelection ? [] : (startFolderAccess?(url, .external, []) ?? [])
         access.prepare(using: {
             defer { scopes.forEach { $0.stopAccessingSecurityScopedResource() } }
             return try ExternalDraftDirectoryAccess.resolveDirectory(url)
@@ -274,7 +276,8 @@ final class CustomFileSavePanelController: NSObject {
         templateSnapshot: FileTemplate? = nil,
         documentTemplates: DocumentTemplateStore = DocumentTemplateStore(),
         external: ExternalDraftPresentation? = nil,
-        fromFinder: Bool = false
+        fromFinder: Bool = false,
+        finderVolumes: [FinderExternalVolume] = []
     ) {
         if panel != nil {
             bringPanelForward(selectFileName: false)
@@ -291,6 +294,8 @@ final class CustomFileSavePanelController: NSObject {
         usesRequestFallback = initialText != nil || imageData != nil
         externalPresentation = external
         destinationSource = external != nil ? .external : (fromFinder ? .finder : .app)
+        self.finderVolumes = finderVolumes
+        finderDirectoryIdentity = finderVolumes.isEmpty ? nil : try? CreationDirectoryIdentity.capture(defaultDirectory)
         rejectedRequestMessage = nil
         temporaryApplication = nil
         creationApplications = preferences.creationApplications
@@ -871,13 +876,16 @@ final class CustomFileSavePanelController: NSObject {
         let textTemplate = FileTemplate(id: "custom", displayName: "Custom", suggestedFileName: fileName,
                                     group: "Custom", content: draft.content, rank: 0, fileExtension: imageData == nil ? draft.normalizedFileExtension : "png")
         let template = selectedTemplate?.document != nil && imageData == nil ? selectedTemplate! : textTemplate
+        let boundVolumes = destinationSource == .finder ? finderVolumes : []
         let request = FileCreationRequest(destinationDirectory: directoryURL, template: template,
                                           requestedFileName: fileName,
                                           collisionStrategy: imageData != nil || template.document != nil ? .increment : (replacingExistingFile ? .replace : .fail),
                                           contentMode: draft.hasEditedContent ? .verbatim : .template,
                                           fileData: imageData, capturedAt: draft.capturedAt,
-                                          expectedDirectoryIdentity: externalPresentation?.directory.identity,
-                                          finderRoots: destinationSource == .finder ? finderRoots?() ?? [] : nil)
+                                          expectedDirectoryIdentity: externalPresentation?.directory.identity
+                                            ?? (!boundVolumes.isEmpty ? finderDirectoryIdentity : nil),
+                                          finderRoots: destinationSource == .finder ? finderRoots?(boundVolumes) ?? [] : nil,
+                                          finderVolumes: boundVolumes)
         let externalAccess = externalPresentation?.directory
         externalAccess?.beginOperation()
         let assets = documentTemplates
@@ -888,7 +896,7 @@ final class CustomFileSavePanelController: NSObject {
         let basicReveal = revealAfterCreation
         Task {
             defer { externalAccess?.endOperation() }
-            let configuredAccess = startFolderAccess?(directoryURL, destinationSource) ?? []
+            let configuredAccess = startFolderAccess?(directoryURL, destinationSource, boundVolumes) ?? []
             defer { configuredAccess.forEach { $0.stopAccessingSecurityScopedResource() } }
             let accessed = directoryURL.startAccessingSecurityScopedResource()
             defer { if accessed { directoryURL.stopAccessingSecurityScopedResource() } }
@@ -926,9 +934,17 @@ final class CustomFileSavePanelController: NSObject {
             let selected = URL(fileURLWithPath: selectedPath, isDirectory: true)
             let isOriginal = selected.path == directory.resolvingSymlinksInPath().standardizedFileURL.path
             if self.destinationSource == .finder, isOriginal,
-               FolderScope.directoryAccess(directory, in: self.finderRoots?() ?? []) != .allowed {
+               FolderScope.directoryAccess(directory, in: self.finderRoots?(self.finderVolumes) ?? []) != .allowed {
                 self.showError(FileMintError.outsideFinderScope)
                 return
+            }
+            if self.destinationSource == .finder, isOriginal, !self.finderVolumes.isEmpty {
+                guard let identity = try? CreationDirectoryIdentity.capture(directory),
+                      self.finderDirectoryIdentity == nil || self.finderDirectoryIdentity == identity else {
+                    self.showError(FileMintError.destinationChanged)
+                    return
+                }
+                self.finderDirectoryIdentity = identity
             }
             do { try remember(url) }
             catch { self.showError(error); return }

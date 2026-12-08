@@ -206,7 +206,7 @@ public enum FavoriteLocationsPolicy {
             (1...100).contains(selection.count) &&
             Set(selection.map(\.standardizedFileURL)).count == selection.count &&
             selection.allSatisfy { OpenWithPolicy.isLocalFileURL($0) && $0.path != "/" &&
-                FolderScope.contains($0, in: preferences.monitoredFolderURLs) }
+                FolderScope.contains($0, in: preferences.finderFolderURLs) }
     }
 }
 
