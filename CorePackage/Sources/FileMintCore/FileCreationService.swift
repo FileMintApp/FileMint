@@ -5,6 +5,12 @@ public enum FileContentMode: Sendable {
     case verbatim
 }
 
+public struct FileReplacementTarget: Sendable {
+    public let url: URL
+    let directoryIdentity: CreationDirectoryIdentity
+    let entryIdentity: BatchRenameIdentity
+}
+
 public struct FileCreationRequest: Sendable {
     public var destinationDirectory: URL
     public var template: FileTemplate
@@ -16,6 +22,7 @@ public struct FileCreationRequest: Sendable {
     public var finderRoots: [URL]?
     public var finderVolumes: [FinderExternalVolume]
     public var expectedDirectoryIdentity: CreationDirectoryIdentity?
+    public var replacement: FileReplacementTarget?
 
     public init(
         destinationDirectory: URL,
@@ -27,7 +34,8 @@ public struct FileCreationRequest: Sendable {
         capturedAt: Date? = nil,
         expectedDirectoryIdentity: CreationDirectoryIdentity? = nil,
         finderRoots: [URL]? = nil,
-        finderVolumes: [FinderExternalVolume] = []
+        finderVolumes: [FinderExternalVolume] = [],
+        replacement: FileReplacementTarget? = nil
     ) {
         self.destinationDirectory = destinationDirectory
         self.template = template
@@ -39,6 +47,7 @@ public struct FileCreationRequest: Sendable {
         self.expectedDirectoryIdentity = expectedDirectoryIdentity
         self.finderRoots = finderRoots
         self.finderVolumes = finderVolumes
+        self.replacement = replacement
     }
 }
 
@@ -57,10 +66,12 @@ public struct FileCreationResult: Equatable, Sendable {
 public enum FileMintError: Error, LocalizedError {
     case destinationIsNotDirectory(URL)
     case templateNotFound(String)
-    case fileAlreadyExists(URL)
+    case fileAlreadyExists(URL, replacement: FileReplacementTarget? = nil)
     case writeFailed(URL)
     case outsideFinderScope
     case destinationChanged
+    case replacementChanged
+    case replacementRecoveryRequired(URL)
 
     public var errorDescription: String? {
         switch self {
@@ -68,7 +79,7 @@ public enum FileMintError: Error, LocalizedError {
             return "Destination is not a folder: \(url.path)"
         case .templateNotFound(let id):
             return "Template not found: \(id)"
-        case .fileAlreadyExists(let url):
+        case .fileAlreadyExists(let url, _):
             return "File already exists: \(url.path)"
         case .writeFailed(let url):
             return "Could not create file: \(url.path)"
@@ -76,6 +87,10 @@ public enum FileMintError: Error, LocalizedError {
             return "The destination is outside the configured Finder folders. Choose a save folder."
         case .destinationChanged:
             return "The save folder changed. Choose the folder again."
+        case .replacementChanged:
+            return "The file to replace changed. Choose Create to check the name again."
+        case .replacementRecoveryRequired(let url):
+            return "Check the save location. An existing item was preserved at \(url.path)."
         }
     }
 }
@@ -111,7 +126,7 @@ public final class FileCreationService {
         return try PinnedCreationWriter.create(in: directory, expected: expected, name: name, fileExtension: ext,
             collision: request.collisionStrategy, kind: .text,
             contentDependsOnName: request.contentMode == .template && request.template.content.contains("{{fileName}}"),
-            finderRoots: request.finderRoots, finderVolumes: request.finderVolumes) { candidate in
+            finderRoots: request.finderRoots, finderVolumes: request.finderVolumes, replacement: request.replacement) { candidate in
                 Data(CreationContentResolver.text(template: request.template, fileName: candidate,
                     mode: request.contentMode, capturedAt: request.capturedAt ?? now).utf8)
             }

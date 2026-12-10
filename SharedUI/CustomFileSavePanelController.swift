@@ -840,11 +840,7 @@ final class CustomFileSavePanelController: NSObject {
             return
         }
 
-        createFile(
-            named: fileName,
-            in: directoryURL,
-            replacingExistingFile: false
-        )
+        createFile(named: fileName, in: directoryURL)
     }
 
     private func resolvedFileName() -> String? {
@@ -864,7 +860,7 @@ final class CustomFileSavePanelController: NSObject {
     private func createFile(
         named fileName: String,
         in directoryURL: URL,
-        replacingExistingFile: Bool,
+        replacement: FileReplacementTarget? = nil,
         allowsAuthorization: Bool = true
     ) {
         guard !isCreating else { return }
@@ -879,13 +875,13 @@ final class CustomFileSavePanelController: NSObject {
         let boundVolumes = destinationSource == .finder ? finderVolumes : []
         let request = FileCreationRequest(destinationDirectory: directoryURL, template: template,
                                           requestedFileName: fileName,
-                                          collisionStrategy: imageData != nil || template.document != nil ? .increment : (replacingExistingFile ? .replace : .fail),
+                                          collisionStrategy: imageData != nil || template.document != nil ? .increment : (replacement == nil ? .fail : .replace),
                                           contentMode: draft.hasEditedContent ? .verbatim : .template,
                                           fileData: imageData, capturedAt: draft.capturedAt,
                                           expectedDirectoryIdentity: externalPresentation?.directory.identity
                                             ?? (!boundVolumes.isEmpty ? finderDirectoryIdentity : nil),
                                           finderRoots: destinationSource == .finder ? finderRoots?(boundVolumes) ?? [] : nil,
-                                          finderVolumes: boundVolumes)
+                                          finderVolumes: boundVolumes, replacement: replacement)
         let externalAccess = externalPresentation?.directory
         externalAccess?.beginOperation()
         let assets = documentTemplates
@@ -913,8 +909,8 @@ final class CustomFileSavePanelController: NSObject {
                 closePanel(with: .OK)
                 if let completion { await completion(result, followUp, language) }
                 else if basicReveal { NSWorkspace.shared.activateFileViewerSelecting([result.createdURL]) }
-            case .failure(FileMintError.fileAlreadyExists(let url)):
-                confirmReplacement(of: url)
+            case .failure(FileMintError.fileAlreadyExists(_, let replacement?)):
+                confirmReplacement(of: replacement)
             case .failure(let error):
                 if allowsAuthorization, FolderAccess.isPermissionError(error) { authorizeForRetry(directoryURL) }
                 else { showError(error) }
@@ -957,7 +953,7 @@ final class CustomFileSavePanelController: NSObject {
             self.refreshDestinationMenu()
             if isOriginal,
                let name = self.resolvedFileName() {
-                self.createFile(named: name, in: self.destinationSource == .finder ? directory : selected, replacingExistingFile: false, allowsAuthorization: false)
+                self.createFile(named: name, in: self.destinationSource == .finder ? directory : selected, allowsAuthorization: false)
             }
         }
     }
@@ -986,7 +982,7 @@ final class CustomFileSavePanelController: NSObject {
         textView.breakUndoCoalescing()
     }
 
-    private func confirmReplacement(of existingURL: URL) {
+    private func confirmReplacement(of replacement: FileReplacementTarget) {
         guard let panel else {
             return
         }
@@ -995,7 +991,7 @@ final class CustomFileSavePanelController: NSObject {
         alert.alertStyle = .warning
         alert.messageText = FileMintStrings.text(.replaceExistingFileTitle, language: language)
         alert.informativeText = FileMintStrings.replaceExistingFileMessage(
-            fileName: existingURL.lastPathComponent,
+            fileName: replacement.url.lastPathComponent,
             language: language
         )
         alert.addButton(withTitle: FileMintStrings.text(.cancel, language: language))
@@ -1011,10 +1007,11 @@ final class CustomFileSavePanelController: NSObject {
                 return
             }
             Task { @MainActor in
-                self?.createFile(
-                    named: existingURL.lastPathComponent,
-                    in: existingURL.deletingLastPathComponent(),
-                    replacingExistingFile: true
+                guard let self, self.panel === panel else { return }
+                self.createFile(
+                    named: replacement.url.lastPathComponent,
+                    in: replacement.url.deletingLastPathComponent(),
+                    replacement: replacement
                 )
             }
         }
@@ -1154,6 +1151,15 @@ final class CustomFileSavePanelController: NSObject {
         }
         if case FileMintError.outsideFinderScope = error {
             alert.informativeText = TemplateWorkflowText.outsideFinderScope.text(language)
+        }
+        if language.resolved() == .chinese {
+            switch error as? FileMintError {
+            case .replacementChanged:
+                alert.informativeText = "待替换的文件已变化。请点击「创建」重新检查文件名。"
+            case .replacementRecoveryRequired(let url):
+                alert.informativeText = "请检查保存位置。已有项目保留在 \(url.path)。"
+            default: break
+            }
         }
         alert.alertStyle = .warning
         alert.addButton(withTitle: "OK")

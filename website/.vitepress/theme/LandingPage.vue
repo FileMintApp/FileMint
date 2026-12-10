@@ -129,7 +129,12 @@ const poster = withBase('/images/current/walkthrough-poster.webp')
     </dialog>
 
     <section class="masthead frame" :aria-label="t('探索工作区', 'Explore the workspaces')">
-      <div id="workspace-panel" role="tabpanel" :aria-labelledby="`workspace-tab-${active}`" class="desktop-scene">
+      <div id="workflows" ref="tabs" class="scene-tabs" role="tablist" :aria-label="t('切换工作区', 'Choose a workspace')">
+        <button v-for="(item, i) in scenes" :id="`workspace-tab-${i}`" :key="item.label" type="button" role="tab"
+          aria-controls="workspace-panel" :aria-selected="active === i" :tabindex="active === i ? 0 : -1"
+          @click="active = i" @keydown="onTabKey($event, i)">{{ item.label }}</button>
+      </div>
+      <div id="workspace-panel" role="tabpanel" :aria-labelledby="`workspace-tab-${active}`" tabindex="0" class="desktop-scene">
         <img class="coast" :src="withBase('/images/coast-1500.webp')"
           :srcset="`${withBase('/images/coast-720.webp')} 720w, ${withBase('/images/coast-1500.webp')} 1500w`"
           sizes="(max-width: 680px) calc(100vw - 24px), (max-width: 1504px) calc(100vw - 48px), 1456px"
@@ -151,11 +156,6 @@ const poster = withBase('/images/current/walkthrough-poster.webp')
           </button>
           <figcaption>{{ t('实机截图', 'App screenshot') }} <span aria-hidden="true">/</span> {{ scene.label }}</figcaption>
         </figure>
-      </div>
-      <div id="workflows" ref="tabs" class="scene-tabs" role="tablist" :aria-label="t('切换工作区', 'Choose a workspace')">
-        <button v-for="(item, i) in scenes" :id="`workspace-tab-${i}`" :key="item.label" type="button" role="tab"
-          aria-controls="workspace-panel" :aria-selected="active === i" :tabindex="active === i ? 0 : -1"
-          @click="active = i" @keydown="onTabKey($event, i)">{{ item.label }}</button>
       </div>
     </section>
 

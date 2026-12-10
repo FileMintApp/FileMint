@@ -240,10 +240,74 @@ struct FocusedCreationTests {
         try Data("keep".utf8).write(to: target)
         let link = folder.appendingPathComponent("Untitled.txt")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
-        _ = try FileCreationService().createFile(.init(destinationDirectory: folder,
-            template: TemplateCatalog.builtInTemplates[0], collisionStrategy: .replace))
+        let service = FileCreationService()
+        var request = FileCreationRequest(destinationDirectory: folder,
+            template: TemplateCatalog.builtInTemplates[0], collisionStrategy: .fail)
+        do {
+            _ = try service.createFile(request)
+            Issue.record("Expected a confirmation for the existing link")
+            return
+        } catch FileMintError.fileAlreadyExists(_, let replacement?) {
+            request.replacement = replacement
+        }
+        request.collisionStrategy = .replace
+        _ = try service.createFile(request)
         #expect(try String(contentsOf: target, encoding: .utf8) == "keep")
         #expect(try String(contentsOf: link, encoding: .utf8) == "")
+    }
+
+    @Test("replacement consent cannot overwrite a different object at the same name")
+    func changedReplacement() throws {
+        let folder = try workspace()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let target = folder.appendingPathComponent("note.txt")
+        let original = folder.appendingPathComponent("original.txt")
+        let manager = FileManager.default
+        let service = FileCreationService()
+        try Data("original".utf8).write(to: target)
+        var request = FileCreationRequest(destinationDirectory: folder, template: TemplateCatalog.builtInTemplates[0],
+                                          requestedFileName: target.lastPathComponent, collisionStrategy: .fail)
+        let confirmation: FileReplacementTarget
+        do {
+            _ = try service.createFile(request)
+            Issue.record("Expected a collision")
+            return
+        } catch FileMintError.fileAlreadyExists(_, let replacement?) {
+            confirmation = replacement
+        }
+        try manager.moveItem(at: target, to: original)
+        try Data("new entry".utf8).write(to: target)
+        request.collisionStrategy = .replace
+        request.replacement = confirmation
+        do {
+            _ = try service.createFile(request)
+            Issue.record("Replaced an entry the user did not confirm")
+        } catch FileMintError.replacementChanged {}
+        #expect(try String(contentsOf: target, encoding: .utf8) == "new entry")
+        #expect(try String(contentsOf: original, encoding: .utf8) == "original")
+        #expect(try Set(manager.contentsOfDirectory(atPath: folder.path)) == ["note.txt", "original.txt"])
+    }
+
+    @Test("a name that changes during staging is preserved even after confirmation")
+    func replacementChangesWhileWriting() throws {
+        let folder = try workspace()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let target = folder.appendingPathComponent("note.txt")
+        let original = folder.appendingPathComponent("original.txt")
+        let manager = FileManager.default
+        try Data("original".utf8).write(to: target)
+        do {
+            _ = try PinnedCreationWriter.create(in: folder, expected: nil, name: target.lastPathComponent,
+                fileExtension: "txt", collision: .replace, kind: .text, contentDependsOnName: false) { _ in
+                    try manager.moveItem(at: target, to: original)
+                    try Data("new entry".utf8).write(to: target)
+                    return Data("draft".utf8)
+                }
+            Issue.record("Overwrote a replacement after staging")
+        } catch FileMintError.replacementChanged {}
+        #expect(try String(contentsOf: target, encoding: .utf8) == "new entry")
+        #expect(try String(contentsOf: original, encoding: .utf8) == "original")
+        #expect(try Set(manager.contentsOfDirectory(atPath: folder.path)) == ["note.txt", "original.txt"])
     }
 
     @Test("path traversal and control characters cannot become file paths")

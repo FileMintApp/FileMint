@@ -193,8 +193,12 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - Default collision names: `Untitled.txt`, `Untitled 2.txt`, `Untitled 3.txt`.
 - Quick creation supports increment or fail. Replace is never a stored default.
 - Custom creation asks before replacement, with Cancel as the default button.
-  A directory is never replaced. Replacement atomically replaces the directory
-  entry, not the content of a symlink's target.
+  Consent applies to the observed directory and conflicting entry. Claim and
+  verify that entry privately before publishing the staged file exclusively.
+  If the entry changed, keep the draft and preserve both user objects. Failed
+  publication restores the claimed entry exclusively or reports its recovery
+  location when its original name is occupied. A directory is never replaced,
+  and replacing a symlink affects only the link itself.
 - Finder captures the destination with the menu action, rather than resolving a
   potentially different target later. No path or clipboard content is logged.
 - A background context menu uses Finder's container URL directly, including

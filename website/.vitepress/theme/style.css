@@ -120,7 +120,7 @@
 .hero-window figcaption span { margin-inline: 5px; color: #bad6c2; }
 .scene-tabs {
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding-inline: clamp(0px, 5vw, 78px);
-  border-bottom: 1px solid var(--vp-c-divider);
+  margin-block-end: 10px; border-bottom: 1px solid var(--vp-c-divider);
 }
 .scene-tabs button {
   position: relative; padding: 20px 4px 17px; border-bottom: 3px solid transparent; cursor: pointer;

@@ -30,6 +30,7 @@ enum PinnedCreationWriter {
     static func create(in directory: URL, expected: CreationDirectoryIdentity?, name: String, fileExtension: String?,
                        collision: NameCollisionStrategy, kind: CreatedContentKind, contentDependsOnName: Bool,
                        finderRoots: [URL]? = nil, finderVolumes: [FinderExternalVolume] = [],
+                       replacement: FileReplacementTarget? = nil,
                        bytes: (String) throws -> Data) throws -> FileCreationResult {
         func validateScope() throws {
             guard let finderRoots else { return }
@@ -63,16 +64,25 @@ enum PinnedCreationWriter {
             }
             guard try CreationDirectoryIdentity.capture(directory) == pinned else { throw FileMintError.destinationChanged }
             if let finderRoots {
-                var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-                let read = path.withUnsafeMutableBufferPointer { fcntl(parent, F_GETPATH, $0.baseAddress!) }
-                guard read == 0 else { throw posix() }
-                let pinnedURL = path.withUnsafeBufferPointer {
-                    URL(fileURLWithFileSystemRepresentation: $0.baseAddress!, isDirectory: true, relativeTo: nil)
-                }
+                let pinnedURL = try directoryURL(for: parent)
                 guard FolderScope.containsResolvedDirectory(pinnedURL, in: finderRoots) else { throw FileMintError.outsideFinderScope }
             }
         }
         try validatePath()
+        let first = directory.appendingPathComponent(FilenamePolicy.sanitizedFileName(name))
+        let confirmedEntry: BatchRenameIdentity?
+        if collision == .replace, kind == .text {
+            let existing = try BatchRenameIdentity.at(first.lastPathComponent, in: parent)
+            if let replacement {
+                guard replacement.url.standardizedFileURL == first.standardizedFileURL,
+                      replacement.directoryIdentity == pinned,
+                      existing == replacement.entryIdentity else { throw FileMintError.replacementChanged }
+            }
+            guard existing?.isDirectory != true else { throw FileMintError.destinationIsNotDirectory(first) }
+            confirmedEntry = existing
+        } else {
+            confirmedEntry = nil
+        }
         let stageName = ".FileMint-create-" + UUID().uuidString
         guard mkdirat(parent, stageName, 0o700) == 0 else { throw posix() }
         var stageMetadata = stat()
@@ -114,7 +124,6 @@ enum PinnedCreationWriter {
         }
         var published = false
         defer { if !published && ownsOutput() { _ = unlinkat(stage, "output", 0) } }
-        let first = directory.appendingPathComponent(FilenamePolicy.sanitizedFileName(name))
         func stageBytes(for target: URL) throws -> CreatedFileIdentity {
             let data = try bytes(target.lastPathComponent)
             guard ftruncate(output, 0) == 0, lseek(output, 0, SEEK_SET) >= 0 else { throw posix() }
@@ -133,31 +142,64 @@ enum PinnedCreationWriter {
         }
         var index = 1
         var identity = try stageBytes(for: first)
+        if let confirmedEntry {
+            let component = first.lastPathComponent
+            let previous = "previous"
+            func recoveryError() -> FileMintError {
+                let stageURL = (try? directoryURL(for: stage)) ?? directory.appendingPathComponent(stageName, isDirectory: true)
+                return .replacementRecoveryRequired(stageURL.appendingPathComponent(previous))
+            }
+            try validatePath()
+            guard try BatchRenameIdentity.at(component, in: parent) == confirmedEntry else { throw FileMintError.replacementChanged }
+            // Claim the directory entry itself, preserving an independently arriving name.
+            do { try renameExclusive(from: component, in: parent, to: previous, in: stage) }
+            catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == ENOENT {
+                throw FileMintError.replacementChanged
+            }
+            do {
+                guard try BatchRenameIdentity.at(previous, in: stage) == confirmedEntry else { throw FileMintError.replacementChanged }
+                try validatePath()
+                guard ownsOutput() else { throw FileMintError.destinationChanged }
+                try renameExclusive(from: "output", in: stage, to: component, in: parent)
+            } catch {
+                do { try renameExclusive(from: previous, in: stage, to: component, in: parent) }
+                catch { throw recoveryError() }
+                throw error
+            }
+            published = true
+            guard unlinkat(stage, previous, 0) == 0 else { throw recoveryError() }
+            return FileCreationResult(createdURL: first, usedCollisionFallback: false, identity: identity, contentKind: kind)
+        }
         while true {
             let target = FilenamePolicy.candidateURL(for: first, index: index, fileExtension: fileExtension)
             if index > 1 && contentDependsOnName { identity = try stageBytes(for: target) }
             try validatePath()
             guard ownsOutput() else { throw FileMintError.destinationChanged }
-            let result: Int32
-            if collision == .replace, kind == .text {
-                result = renameat(stage, "output", parent, target.lastPathComponent)
-            } else {
-                result = renameatx_np(stage, "output", parent, target.lastPathComponent, UInt32(RENAME_EXCL))
-            }
+            let result = renameatx_np(stage, "output", parent, target.lastPathComponent, UInt32(RENAME_EXCL))
             if result == 0 {
                 published = true
                 return FileCreationResult(createdURL: target, usedCollisionFallback: index > 1,
                                           identity: identity, contentKind: kind)
             }
             let failure = errno
-            if collision == .replace, kind == .text, failure == EISDIR {
-                throw FileMintError.destinationIsNotDirectory(target)
-            }
             if failure == EEXIST {
                 if collision == .increment { index += 1; continue }
-                throw FileMintError.fileAlreadyExists(target)
+                let entry = try? BatchRenameIdentity.at(target.lastPathComponent, in: parent)
+                let replacement = entry.flatMap { entry in
+                    entry.isDirectory ? nil : FileReplacementTarget(url: target, directoryIdentity: pinned, entryIdentity: entry)
+                }
+                throw FileMintError.fileAlreadyExists(target, replacement: replacement)
             }
             throw posix(failure)
+        }
+    }
+
+    private static func directoryURL(for descriptor: Int32) throws -> URL {
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        let result = path.withUnsafeMutableBufferPointer { fcntl(descriptor, F_GETPATH, $0.baseAddress!) }
+        guard result == 0 else { throw posix() }
+        return path.withUnsafeBufferPointer {
+            URL(fileURLWithFileSystemRepresentation: $0.baseAddress!, isDirectory: true, relativeTo: nil)
         }
     }
 

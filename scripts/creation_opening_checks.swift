@@ -9,12 +9,12 @@ enum CreationOpeningChecks {
         if !value { throw CheckFailure(message: message) }
     }
 
-    private static func wait(_ condition: () -> Bool) async throws {
+    private static func wait(_ message: String = "Timed out waiting for creation/opening", _ condition: () -> Bool) async throws {
         for _ in 0..<150 {
             if condition() { return }
             try await Task.sleep(for: .milliseconds(100))
         }
-        throw CheckFailure(message: "Timed out waiting for creation/opening")
+        throw CheckFailure(message: message)
     }
 
     private static func application(at url: URL) throws -> CreationApplication {
@@ -143,20 +143,27 @@ enum CreationOpeningChecks {
 
     private static func views(in root: NSView) -> [NSView] { [root] + root.subviews.flatMap { views(in: $0) } }
 
-    private static func panelCreate(model: PreferencesModel, directory: URL, template: FileTemplate,
-                                    name: String, override: TemplateCreationAction.Kind? = nil) throws {
+    private static func openDraft(model: PreferencesModel, directory: URL, template: FileTemplate) throws
+        -> (panel: NSPanel, name: NSTextField, create: NSButton) {
         let controller = CustomFileSavePanelController.shared
         controller.present(in: directory, preferences: model.preferences, templateID: template.id, documentTemplates: model.documentTemplates)
-        guard let panel = NSApp.windows.first(where: { $0.identifier?.rawValue == "io.github.daigua.filemint.custom-file" }),
+        guard let panel = controller.panel,
               let root = panel.contentView,
               let nameField = views(in: root).compactMap({ $0 as? NSTextField }).first(where: { $0.isEditable && !($0 is NSComboBox) }),
               let button = views(in: root).compactMap({ $0 as? NSButton }).first(where: { $0.action == NSSelectorFromString("createRequestedFile:") }) else {
             throw CheckFailure(message: "Creation panel controls were unavailable")
         }
+        return (panel, nameField, button)
+    }
+
+    private static func panelCreate(model: PreferencesModel, directory: URL, template: FileTemplate,
+                                    name: String, override: TemplateCreationAction.Kind? = nil) throws {
+        let (panel, nameField, button) = try openDraft(model: model, directory: directory, template: template)
         nameField.stringValue = name
-        controller.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: nameField))
+        CustomFileSavePanelController.shared.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: nameField))
         if let override {
-            guard let picker = views(in: root).compactMap({ $0 as? NSPopUpButton }).first(where: { $0.action == NSSelectorFromString("changeCreationAction:") }),
+            guard let root = panel.contentView,
+                  let picker = views(in: root).compactMap({ $0 as? NSPopUpButton }).first(where: { $0.action == NSSelectorFromString("changeCreationAction:") }),
                   let index = TemplateCreationAction.Kind.allCases.firstIndex(of: override) else {
                 throw CheckFailure(message: "Creation action control was unavailable")
             }
@@ -164,6 +171,46 @@ enum CreationOpeningChecks {
             NSApp.sendAction(picker.action!, to: picker.target, from: picker)
         }
         button.performClick(nil)
+    }
+
+    private static func rejectStaleReplacement(model: PreferencesModel, root: URL, template: FileTemplate) async throws {
+        let manager = FileManager.default
+        let directory = root.appendingPathComponent("stale-replacement", isDirectory: true)
+        try manager.createDirectory(at: directory, withIntermediateDirectories: false)
+        let (panel, nameField, create) = try openDraft(model: model, directory: directory, template: template)
+        try check(nameField.stringValue == template.suggestedFileName, "Unexpected name in the replacement fixture draft")
+        let target = directory.appendingPathComponent(template.suggestedFileName)
+        let original = directory.appendingPathComponent("Original.js")
+        let originalBytes = Data("original".utf8), replacementBytes = Data("new entry".utf8)
+        try originalBytes.write(to: target, options: .withoutOverwriting)
+        let controller = CustomFileSavePanelController.shared
+        create.performClick(nil)
+        try check(controller.hasActiveWrite, "Create did not start from the replacement fixture draft")
+        try await wait("The replacement confirmation did not open") { panel.attachedSheet != nil || !controller.hasActiveDraft }
+        try check(controller.hasActiveDraft, "The collision closed the draft without a replacement confirmation")
+        guard let confirmation = panel.attachedSheet,
+              let confirmationView = confirmation.contentView,
+              let replace = views(in: confirmationView).compactMap({ $0 as? NSButton }).first(where: {
+                  $0.title == FileMintStrings.text(.replace, language: .english)
+              }) else { throw CheckFailure(message: "Replacement confirmation controls were unavailable") }
+
+        try manager.moveItem(at: target, to: original)
+        try replacementBytes.write(to: target, options: .withoutOverwriting)
+        replace.performClick(nil)
+        try await wait("The stale replacement did not present a recovery message") { panel.attachedSheet.map { $0 !== confirmation } == true }
+        try check(try Data(contentsOf: target) == replacementBytes && Data(contentsOf: original) == originalBytes,
+                  "Confirming replacement changed the new entry or the original")
+        try check(controller.hasActiveDraft, "A stale replacement discarded the draft")
+        guard let errorView = panel.attachedSheet?.contentView,
+              let ok = views(in: errorView).compactMap({ $0 as? NSButton }).first(where: { $0.title == "OK" }),
+              let panelView = panel.contentView,
+              let cancel = views(in: panelView).compactMap({ $0 as? NSButton }).first(where: {
+                  $0.action == NSSelectorFromString("cancelPanel:")
+              }) else { throw CheckFailure(message: "Failed to acknowledge the stale replacement") }
+        ok.performClick(nil)
+        try await wait("The stale replacement message did not close") { panel.attachedSheet == nil }
+        cancel.performClick(nil)
+        print("PASS stale native replacement confirmation preserves the new entry and the draft")
     }
 
     private static func model(in root: URL) async throws -> (PreferencesModel, FileMintPreferencesStore, QuickCreationTicketStore) {
@@ -215,7 +262,9 @@ enum CreationOpeningChecks {
                     } else {
                         try panelCreate(model: model, directory: directory, template: template, name: template.suggestedFileName)
                     }
-                    try await wait { events.count == count && model.pendingCreationCount == 0 }
+                    try await wait("The \(route) \(suffix) route did not finish \(kind.rawValue)") {
+                        events.count == count && model.pendingCreationCount == 0
+                    }
                     let event = events.last!, expected = directory.appendingPathComponent(template.suggestedFileName)
                     try check(event.0 == expected && event.1 == kind, "Route used the wrong file or action")
                     try check(!CustomFileSavePanelController.shared.hasActiveDraft, "Successful creation did not close the panel")
@@ -226,7 +275,9 @@ enum CreationOpeningChecks {
                     if route == "quick" {
                         let original = try Data(contentsOf: expected), nextCount = events.count + 1
                         model.handle(url: try tickets.enqueue(directory: directory, templateID: template.id))
-                        try await wait { events.count == nextCount && model.pendingCreationCount == 0 }
+                        try await wait("The quick \(suffix) collision did not finish \(kind.rawValue)") {
+                            events.count == nextCount && model.pendingCreationCount == 0
+                        }
                         let incremented = directory.appendingPathComponent("Created 2.\(suffix)")
                         try check(events.last?.0 == incremented && events.last?.1 == kind, "Collision opened the original requested name")
                         try check(try Data(contentsOf: expected) == original, "Collision changed the original file")
@@ -242,7 +293,7 @@ enum CreationOpeningChecks {
         let before = try Data(contentsOf: store.location!)
         let count = events.count + 1
         try panelCreate(model: model, directory: root, template: js, name: "Override.js", override: .openWithDefaultApp)
-        try await wait { events.count == count && model.pendingCreationCount == 0 }
+        try await wait("The temporary application override did not finish") { events.count == count && model.pendingCreationCount == 0 }
         try check(events.last?.1 == .openWithDefaultApp && (try Data(contentsOf: store.location!)) == before,
             "Temporary default override changed the saved application")
         let controller = CustomFileSavePanelController.shared
@@ -257,6 +308,8 @@ enum CreationOpeningChecks {
         cancel.performClick(nil)
         try check(!controller.hasActiveDraft && events.count == countBeforeCancel, "Cancel dispatched an application")
         try check(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == beforeCancel, "Cancel created a file")
+        try await rejectStaleReplacement(model: model, root: root, template: js)
+        try check(events.count == countBeforeCancel, "Stale replacement dispatched an application")
         print("PASS 12 saved-action quick/panel routes, 6 collision receipts, pending guards, temporary override and cancel")
     }
 

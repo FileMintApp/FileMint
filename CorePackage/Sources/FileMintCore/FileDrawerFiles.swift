@@ -338,9 +338,27 @@ public final class FileDrawerDirectory: Sendable {
         try validateAction(entry)
         return try Self.coordinated(entry.url, options: .forDeleting) {
             try self.validateAction(entry)
-            // Finder's Put Back records the URL passed to the system. Preserve
-            // that original location even when a session receipt isn't available.
-            guard let trashURL = try recycle(entry.url),
+            let stage = try self.makeStage()
+            defer { self.removeEmptyStage(stage) }
+            let staged = stage.url.appendingPathComponent(entry.name, isDirectory: entry.isDirectory)
+            try renameExclusive(from: entry.name, in: self.handle.fd, to: entry.name, in: stage.fd)
+            let recycled: URL?
+            do {
+                try self.validate()
+                try stage.validatePath()
+                guard try BatchRenameIdentity.at(entry.name, in: stage.fd) == entry.identity else {
+                    throw FileMoveError.sourceChanged
+                }
+                recycled = try recycle(staged)
+            } catch {
+                do {
+                    if try BatchRenameIdentity.at(entry.name, in: stage.fd) != nil {
+                        try renameExclusive(from: entry.name, in: stage.fd, to: entry.name, in: self.handle.fd)
+                    }
+                } catch { throw FileMoveError.recoveryRequired(staged) }
+                throw error
+            }
+            guard let trashURL = recycled,
                   (try? BatchRenameIdentity.path(trashURL)) == entry.identity else { return nil }
             return FileDrawerTrashReceipt(originalURL: entry.url, directory: self, trashed: trashURL, identity: entry.identity)
         }

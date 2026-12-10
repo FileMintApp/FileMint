@@ -160,19 +160,42 @@ struct FileDrawerFilesTests {
             }
             #expect(try Data(contentsOf: file) == Data([12]))
             let receipt = try #require(drawer.trash(entry) { source in
-                #expect(source.path == file.path)
+                #expect(source.lastPathComponent == file.lastPathComponent)
+                #expect(source.deletingLastPathComponent().deletingLastPathComponent().path == root.path)
+                #expect(!FileManager.default.fileExists(atPath: file.path))
+                try Data([3]).write(to: file, options: .withoutOverwriting)
                 let item = trashURL.appendingPathComponent(source.lastPathComponent)
                 try FileManager.default.moveItem(at: source, to: item)
                 return item
             })
-            try Data([3]).write(to: file)
+            #expect(receipt.originalURL == file)
             #expect(throws: (any Error).self) { try drawer.restore(receipt) }
             #expect(try Data(contentsOf: file) == Data([3]))
             #expect(try Data(contentsOf: trashURL.appendingPathComponent("brief.md")) == Data([12]))
             try FileManager.default.removeItem(at: file)
             try drawer.restore(receipt)
             #expect(try Data(contentsOf: file) == Data([12]))
+            #expect(try Set(FileManager.default.contentsOfDirectory(atPath: root.path)) == ["brief.md", "system-trash-fixture"])
             #expect(throws: (any Error).self) { try drawer.restore(receipt) }
+        }
+    }
+
+    @Test func failedTrashPreservesClaimWhenOriginalNameIsOccupied() throws {
+        try workspace { root, drawer in
+            let file = root.appendingPathComponent("brief.md")
+            try Data([12]).write(to: file)
+            let entry = try #require(drawer.list().first { $0.name == file.lastPathComponent })
+            do {
+                _ = try drawer.trash(entry) { staged in
+                    #expect(try Data(contentsOf: staged) == Data([12]))
+                    try Data([3]).write(to: file, options: .withoutOverwriting)
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+                Issue.record("A failed recycle was reported as completed")
+            } catch FileMoveError.recoveryRequired(let staged) {
+                #expect(try Data(contentsOf: staged) == Data([12]))
+            }
+            #expect(try Data(contentsOf: file) == Data([3]))
         }
     }
 

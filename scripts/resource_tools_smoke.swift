@@ -5,6 +5,7 @@ import ImageIO
 import SwiftUI
 import FileMintCore
 import FileMintImages
+import os
 
 @MainActor
 final class FileOperationCoordinator {
@@ -76,6 +77,7 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
         let original = try Data(contentsOf: first)
         try FileMintPreferencesStore(fileURL: preferencesFile).save(preferences)
         try await cancelledPreviewThenMetadata(selection: [first, second], preferencesFile: preferencesFile)
+        try await previewAfterScopeChange(root: root, image: original, preferencesFile: preferencesFile)
         if ProcessInfo.processInfo.environment["FILEMINT_RESOURCE_REGRESSION_ONLY"] == "1" {
             guard try Data(contentsOf: first) == original else { throw ResourceError.sourceChanged }
             return
@@ -107,9 +109,10 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
                 let present = Task { try await controller.present(selection: [first, second], tool: tool) }
                 try await waitUntil { !controller.inputs.isEmpty && !controller.isPreparing }
                 let panel = try require(NSApp.windows.first { $0 is NSPanel && $0.isVisible })
-                guard NSApp.isActive, panel.isKeyWindow else {
+                do { try await waitUntil(attempts: 30) { NSApp.isActive && panel.isKeyWindow } }
+                catch {
                     print("FAIL panel focus: active=\(NSApp.isActive), key=\(panel.isKeyWindow)")
-                    throw ResourceError.failed
+                    throw error
                 }
                 panel.appearance = NSAppearance(named: appearance)
                 panel.setContentSize(NSSize(width: 820, height: 560))
@@ -202,8 +205,43 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
         print("PASS reused resource controller: cancel in-flight preview, automatically remove metadata, preserve originals")
     }
 
-    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<1200 {
+    private func previewAfterScopeChange(root: URL, image: Data, preferencesFile: URL) async throws {
+        let selection = (0...20).map { root.appendingPathComponent("preview-\($0).png") }
+        for url in selection { try image.write(to: url, options: .withoutOverwriting) }
+        let last = try require(selection.last)
+        let decodedLast = OSAllocatedUnfairLock(initialState: false)
+        let controller = ResourceToolsController(preferencesFile: preferencesFile, preview: { input in
+            if input.url == last { decodedLast.withLock { $0 = true } }
+            return try ImageProcessor.previewInfo(input)
+        })
+        activeController = controller
+        let present = Task { try await controller.present(selection: selection, tool: .convert) }
+        try await waitUntil { controller.thumbnails.count == 20 && !controller.isPreparing }
+
+        let store = FileMintPreferencesStore(fileURL: preferencesFile)
+        let original = store.load()
+        var revoked = original
+        revoked.monitoredFolderURLs = []
+        try store.save(revoked)
+        controller.select(20)
+        try await waitUntil { !controller.isPreparing }
+        guard controller.message == ResourceError.disabled.message(controller.language),
+              controller.thumbnails[last] == nil, !decodedLast.withLock({ $0 }) else {
+            throw ResourceError.failed
+        }
+
+        try store.save(original)
+        controller.select(20)
+        try await waitUntil { !controller.isPreparing && controller.thumbnails[last] != nil }
+        guard decodedLast.withLock({ $0 }) else { throw ResourceError.failed }
+        controller.cancel()
+        try await present.value
+        activeController = nil
+        print("PASS Finder resource preview rechecks scope before decoding an uncached input")
+    }
+
+    private func waitUntil(attempts: Int = 1200, _ condition: @MainActor () -> Bool) async throws {
+        for _ in 0..<attempts {
             if condition() { return }
             try await Task.sleep(for: .milliseconds(100))
         }

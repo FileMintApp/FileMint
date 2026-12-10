@@ -128,13 +128,25 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         let batch = requested ?? Array(inputs.prefix(20))
         let id = generation
         let preview = self.preview
+        let canRead = inputPolicy(for: inputs.map(\.url))
         previewWorker = Task {
             for input in batch {
                 if Task.isCancelled || generation != id { break }
-                let decoder = Task.detached(priority: .utility) { try? preview(input) }
-                let thumbnail = await withTaskCancellationHandler(operation: { await decoder.value }, onCancel: { decoder.cancel() })
+                let decoder = Task.detached(priority: .utility) {
+                    try Task.checkCancellation()
+                    guard canRead([input.url]) else { throw ResourceError.disabled }
+                    let image = try preview(input)
+                    guard canRead([input.url]) else { throw ResourceError.disabled }
+                    return image
+                }
+                let decoded = await withTaskCancellationHandler(operation: { await decoder.result }, onCancel: { decoder.cancel() })
                 guard !Task.isCancelled, generation == id else { break }
-                if let thumbnail {
+                if case .failure(let error) = decoded, (error as? ResourceError) == .disabled {
+                    message = ResourceError.disabled.message(language)
+                    isPreparing = false
+                    return
+                }
+                if case .success(let thumbnail) = decoded {
                     if thumbnails[input.url] == nil, previewOrder.count >= 20 {
                         let removed = previewOrder.removeFirst()
                         thumbnails[removed] = nil
@@ -142,6 +154,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
                     if thumbnails[input.url] == nil { previewOrder.append(input.url) }
                     thumbnails[input.url] = NSImage(data: thumbnail.data)
                     dimensions[input.url] = thumbnail.dimensions
+                    if result == nil, message == ResourceError.disabled.message(language) { message = nil }
                 }
             }
             if generation == id {
@@ -149,6 +162,17 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
                 if let input = selectedInput, thumbnails[input.url] == nil,
                    !batch.contains(where: { $0.url == input.url }) { loadPreviews([input]) }
             }
+        }
+    }
+
+    private func inputPolicy(for selection: [URL]) -> @Sendable ([URL]) -> Bool {
+        let tool = tool, fromFinder = fromFinder, preferencesFile = preferencesFile, finderVolumes = finderVolumes
+        return { targets in
+            guard fromFinder else { return ResourceToolsPolicy.allowsAppSelection(selection, tool: tool) }
+            let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: finderVolumes)
+            return ResourceToolsPolicy.availableTools(selection: selection, isItemMenu: true,
+                preferences: preferences).contains(tool) &&
+                targets.allSatisfy { FolderScope.containsResolvedItem($0, in: preferences.finderFolderURLs) }
         }
     }
 
@@ -237,9 +261,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         }
         let inputs = inputs, options = options, tool = tool, destination = destination
         let selection = inputs.map(\.url)
-        let preferencesFile = preferencesFile
-        let fromFinder = fromFinder
-        let finderVolumes = finderVolumes
+        let canRead = inputPolicy(for: selection)
         let id = generation
         let progress: @Sendable (Int) -> Void = { [weak self] count in
             Task { @MainActor in
@@ -251,13 +273,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         message = nil
         let worker = Task.detached(priority: .utility) {
             ImageProcessor.run(tool: tool, inputs: inputs, options: options, destination: destination,
-                canContinue: {
-                    guard fromFinder else { return ResourceToolsPolicy.allowsAppSelection(selection, tool: tool) }
-                    let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: finderVolumes)
-                    return ResourceToolsPolicy.availableTools(selection: selection, isItemMenu: true,
-                        preferences: preferences).contains(tool) &&
-                        selection.allSatisfy { FolderScope.containsResolvedItem($0, in: preferences.finderFolderURLs) }
-                }, progress: progress)
+                canContinue: { canRead(selection) }, progress: progress)
         }
         self.worker = worker
         Task {

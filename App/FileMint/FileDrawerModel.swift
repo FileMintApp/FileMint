@@ -942,6 +942,9 @@ final class FileDrawerModel: ObservableObject {
         }
         if let error = error as? FileInfoError { return error.text.text(settings.preferences.language) }
         if let error = error as? FileMoveError {
+            if let recovery = error.recoveryURL {
+                return text("The item was preserved at \(recovery.path).", "项目保留在 \(recovery.path)。")
+            }
             let key: FileMintTextKey = switch error {
             case .sourceChanged: .moveSourceChanged
             case .destinationExists: .moveDestinationExists

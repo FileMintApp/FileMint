@@ -247,7 +247,7 @@ extension FileDrawerModel {
                 let available = receipts.compactMap { $0 }
                 if !available.isEmpty { self.trashReceipts.append((available, source.grant)) }
                 if available.count < receipts.count {
-                    self.message = self.text("Some trashed items can only be restored in Finder.", "部分项目需要在 Finder 的废纸篓中放回。")
+                    self.message = self.text("Retrieve some items manually from Finder’s Trash.", "部分项目需从 Finder 废纸篓手动取回。")
                 }
                 self.canRestore = !self.trashReceipts.isEmpty
             })
