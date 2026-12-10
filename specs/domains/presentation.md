@@ -333,6 +333,10 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   selectable File Drawer, creation, image, Open with App and Quick Search scenarios, a compact capability overview, local
   processing facts, installation FAQ and a clear download action. Keep the mint
   identity, readable mobile layouts, keyboard controls and reduced-motion support.
+  Use system typography, porcelain and graphite surfaces, and a segmented
+  workspace selector. Give the hero copy its own reading surface and frame the
+  complete real capture against the coastline next to it. Keep walkthrough and
+  runnable demo links distinct.
   Guides and privacy pages describe capabilities without stale release banners;
   historical compatibility and updater exceptions retain their actual versions.
   The Quick Search scenario shows a real matching-language panel capture, names
@@ -356,6 +360,37 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   Link to setup and keyboard use in both guides. Explain that the drawer is off
   by default, opens while FileMint is running and browses folders with the
   user's authorization.
+- Link to a bilingual FileDraw web demo near the download and walkthrough on the
+  homepages and READMEs, and in each usage guide's FileDraw section.
+  Use one 1,728 × 1,117 logical-point desktop within a 16.2-inch
+  notched MacBook Pro frame. Scale the entire display uniformly on all viewport
+  sizes. Show a blue desktop, menu bar and Dock around the live drawer. Put the
+  position map, open/close control and keyboard guide outside the simulated screen.
+  Match the native default adaptive sizing and six-point edge inset against the
+  display's usable area. Use the native 56-point title bar, 39-point path bar,
+  44-point footer and the same placement of directory heading, search, file
+  glyphs and metadata. Keep standard and saved locations in one scrolling list.
+  Include the native order of standard locations and their shortcuts, with
+  curated sample folders or empty listings. Show the live file selection in the
+  lower trailing action palette and place Quick Look beside the drawer where it
+  fits. Offer list, compact and icon views, in-memory sample creation and optional
+  inline preview. Use mint-tinted active and neutral inactive window materials
+  in both website appearances.
+  Start with the drawer visible at the right edge. Offer the four edge centers
+  and four corners in a spatial single-choice control. Preserve the folder,
+  filter and selection across closing, moving and resizing the demonstration.
+  Reuse the native Genie geometry to deform a snapshot of the live controls and
+  the outline of the glass during opening and closing. The web renderer uses
+  `html-to-image` on demand to capture the drawer's own DOM for the mesh texture,
+  since WebGL cannot sample live DOM. Provide a direct handoff when reduced motion
+  is requested or a texture cannot be rendered. Use opaque surfaces for reduced
+  transparency.
+  Use bundled sample files for navigation, name filtering, Quick Look-style
+  previews and the example path action. Show the resulting path in the drawer's
+  own feedback region. Keep the demo state in memory and use no local filesystem
+  or system clipboard access. Make the same actions available by button and
+  keyboard and scope shortcuts to the focused demo. Label the demo as a
+  simulation and link back to the real walkthrough and setup guide.
 - Give Batch Rename and File Info/checksums a prominent bilingual homepage
   showcase with real, matching-language captures and direct usage-guide links.
   Explain preview-before-commit, protected extensions, conflict blocking and

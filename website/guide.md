@@ -10,6 +10,8 @@ pageClass: guide-page
 
 ## 从屏幕边缘打开 FileDraw {#file-drawer}
 
+可以先用示例文件试试八个抽屉位置、名称筛选和快速查看。[在线体验 FileDraw](./filedraw-demo)
+
 在 **扩展功能 → 文件抽屉** 开启抽屉。它默认关闭。点击 **打开文件抽屉**，或在 FileMint 运行时按 **Control + Option + D（⌃⌥D）**。也可以在快捷搜索中输入 **FileDraw** 后按回车打开。在位置列表选择文件夹，如果系统请求授权，确认要访问的目录即可。
 
 ![文件抽屉打开「海岸手记」文件夹，位置列表在左，文件和子文件夹在右](/images/current/drawer-zh.webp)

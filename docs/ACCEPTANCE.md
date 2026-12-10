@@ -3,6 +3,19 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## FileDraw website demo — 2026-12-10
+
+On the worktree based on `93e303f`, the production-base website build passed
+45 tests. Chrome on arm64 macOS 27.2.1 verified the Chinese and English pages,
+the 375-pixel layout, all eight drawer positions, Genie reversal, Quick Look,
+and the sample path feedback. Reduced motion used a direct transition and
+reduced transparency used a solid fill.
+
+Installed FileMint 0.9.0 provided a visual reference for window proportions and
+toolbar spacing. The signed native reference runs failed at action-palette focus
+(`run.j4cwkglb`) and at the fixed 60 Hz cadence on the second right-edge glass
+dismissal (`run.950zj_6b`).
+
 ## Drawer Trash confirmation — 2026-11-30
 
 The signed drawer fixture on arm64 macOS 27.2.1 verified native sheet focus and

@@ -105,7 +105,20 @@ need a rationale in the owning domain SPEC.
 Future feature ideas, implementation starting points and completion criteria
 live in the [implementation roadmap](ROADMAP.md). The public TODO lists are
 maintained in the `roadmap` regions of both READMEs and included by the website
-homepages. After editing them, build the site with
-`SITE_BASE=/FileMint/ pnpm run site:build` to verify the GitHub Pages base path.
+homepages. After editing them, run the [website checks](#website-preview).
 
 For downstream fork maintainers, see the [fork synchronization guide](FORK_SYNC.md).
+
+## Website preview
+
+Run a production-base build and serve its output locally.
+
+```sh
+SITE_BASE=/FileMint/ pnpm run site:build
+SITE_BASE=/FileMint/ pnpm run site:preview
+```
+
+Open `/FileMint/filedraw-demo.html` and `/FileMint/en/filedraw-demo.html` at the
+printed local address. Restart the preview after rebuilding so it serves the
+current hashed assets. Check that moving or reopening the drawer preserves its
+selection and filter, and that narrow screens scale the whole simulated desktop.

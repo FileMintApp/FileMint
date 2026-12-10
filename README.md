@@ -1,12 +1,14 @@
 <p align="center"><img src="Resources/IconSource/FileMint-AppIcon-1024.png" width="80" height="80" alt=""></p>
 <h1 align="center">FileMint</h1>
 <p align="center"><strong>Open a folder at the edge of your Mac with FileDraw.</strong><br>While writing a brief, find a reference photo, preview it and copy its path.<br>Back in Finder, start the next brief from a template in the project folder.</p>
-<p align="center"><a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>Download the DMG</strong></a> · <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo">Watch FileDraw (21 sec)</a> · <a href="https://filemintapp.github.io/FileMint/en/">Website</a> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a></p>
+<p align="center"><a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>Download the DMG</strong></a> · <a href="https://filemintapp.github.io/FileMint/en/filedraw-demo.html">Try FileDraw online</a> · <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo">Watch FileDraw (21 sec)</a> · <a href="https://filemintapp.github.io/FileMint/en/">Website</a> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a></p>
 <p align="center"><sub>M-series Macs · macOS 13.0+ · Free for personal and non-commercial use</sub></p>
 
 <p align="center"><a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo"><img src="website/public/images/current/workspaces-en.jpg" width="960" alt="Play the FileDraw demo. A Project Brief draft and the Coastal Journal folder sit side by side on the Mac desktop."></a><br><sub>Watch the FileDraw demo ↗ · Screenshots show the native app built from the current source tree.</sub></p>
 
 ## FileDraw
+
+The browser demo uses sample files. Try opening and closing the drawer at different screen positions, filtering a folder, and previewing a file with Space.
 
 Turn on **Extensions → File Drawer** in FileMint. With the app running, press **Control–Option–D (⌃⌥D)** to bring up the drawer. Choose a folder from the sidebar and grant access if prompted. Pin the drawer to leave it open when you switch apps.
 

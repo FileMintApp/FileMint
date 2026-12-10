@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { withBase } from 'vitepress'
+import AppIcon from './FileDrawDemoIcon.vue'
 import LatestRelease from './LatestRelease.vue'
 import { LATEST_RELEASE_URL } from './release.mjs'
 
@@ -9,6 +10,7 @@ const t = (zh: string, en: string) => props.lang === 'en' ? en : zh
 const page = (name: string) => withBase(`${t('', '/en')}/${name}.html`)
 const guide = (zh: string, en: string) => `${page('guide')}#${t(zh, en)}`
 const drawerGuide = computed(() => guide('file-drawer', 'file-drawer'))
+const drawerDemo = computed(() => page('filedraw-demo'))
 const searchGuide = computed(() => guide('用快捷搜索找到操作、模板和设置', 'find-actions-templates-and-settings-with-quick-search'))
 
 function capture(name: string, width: number, height: number, zh: string, en: string) {
@@ -16,42 +18,42 @@ function capture(name: string, width: number, height: number, zh: string, en: st
 }
 const workspaces = computed(() => ({
   drawer: {
-    label: 'FileDraw', name: t('FileDraw 文件抽屉', 'FileDraw for macOS'),
-    line: t('从屏幕边缘', 'Your folders,'), accent: t('打开文件夹。', 'a keystroke away.'),
+    label: 'FileDraw', name: t('FileDraw 文件抽屉', 'FileDraw for macOS'), icon: 'drawer',
+    line: t('文件就在', 'Your files, right'), accent: t('屏幕边缘。', 'at the edge.'),
     text: t('开启 FileDraw 后，按 ⌃⌥D 就能从手头的 App 打开文件夹。按空格预览文件，再把路径拷贝回正在写的文档。', 'Once FileDraw is enabled, press ⌃⌥D to open a folder over the app you’re using. Preview a file with Space, then copy its path back into your document.'),
     photo: capture('drawer', 1312, 1064, 'FileDraw 的位置侧栏、当前目录和文件列表', 'FileDraw with its locations sidebar, current folder and file list'),
     link: drawerGuide.value
   },
   create: {
-    label: t('新建文件', 'New File'), name: t('Finder · 新建文件', 'Finder · New File'),
+    label: t('新建文件', 'New File'), name: t('Finder · 新建文件', 'Finder · New File'), icon: 'plus',
     line: t('在当前目录', 'A new file,'), accent: t('写下第一行。', 'right here.'),
     text: t('在 Finder 的文件夹空白处点右键，选「新建文件…」。填好文件名、格式和第一段内容，按 ⌘↩ 创建。', 'Right-click the background of a Finder folder and choose New File…. Set the name and format, write the first few lines, then press ⌘↩ to create.'),
     photo: capture('create', 1160, 1120, '新建文件面板中的名称、格式、保存位置与内容编辑区', 'The New File panel with name, format, destination and starter content'),
     link: page('new-file')
   },
   templates: {
-    label: t('模板库', 'Templates'), name: t('模板与类型', 'Templates & Types'),
+    label: t('模板库', 'Templates'), name: t('模板与类型', 'Templates & Types'), icon: 'file',
     line: t('给下一份文档', 'Give the next file'), accent: t('留个开头。', 'a familiar start.'),
     text: t('把常用的 Markdown 开头存成模板，或导入一份 Word、Excel 文档。下次从 Finder 就能在当前目录创建独立副本。', 'Save the opening of a Markdown brief, or import a Word or Excel document. Next time, create a fresh copy in the folder where you’re working.'),
     photo: capture('templates', 1800, 1246, '模板与类型窗口中的模板库、所选模板和检查器', 'The template library with its selected template and inspector'),
     link: guide('保存常用模板', 'save-reusable-templates')
   },
   images: {
-    label: t('图片工具', 'Images'), name: t('资源工具 · 调整尺寸', 'Resource Tools · Resize Image'),
+    label: t('图片工具', 'Images'), name: t('资源工具 · 调整尺寸', 'Resource Tools · Resize Image'), icon: 'image',
     line: t('选好图片，', 'Prepare an image.'), accent: t('另存一份。', 'Keep the original.'),
     text: t('在本机预览图片，调整输出参数，再保存一份副本。也可以拼接多张图，或用 OCR 提取照片里的文字。', 'Preview an image on your Mac, adjust its output settings and save a separate copy. Stitch several images together or extract text from a photo with OCR.'),
     photo: capture('resource', 1800, 1315, '调整图片尺寸窗口中的海岸照片预览、尺寸参数与输出位置', 'Resize Image with a coastal photograph, size controls and output destination'),
     link: guide('处理图片与提取文字', 'process-images-and-extract-text')
   },
   apps: {
-    label: t('使用 App 打开', 'Open with App'), name: t('Finder · 使用 App 打开', 'Finder · Open with App'),
+    label: t('使用 App 打开', 'Open with App'), name: t('Finder · 使用 App 打开', 'Finder · Open with App'), icon: 'grid',
     line: t('把这个目录', 'Open this folder'), accent: t('交给编辑器。', 'in your editor.'),
     text: t('添加你常用的编辑器或终端，选择它在 Finder 菜单中的位置。下次从当前文件夹或选中的项目直接打开。', 'Add your editor or terminal and choose where it appears in the Finder menu. Open the current folder or selected items in that app.'),
     photo: capture('open-with', 1800, 1246, '使用 App 打开设置，可添加自己的应用并安排菜单位置', 'Open with App settings for adding your own apps and choosing menu placement'),
     link: guide('用自己的-app-打开项目或当前文件夹', 'open-selected-items-or-the-current-folder-with-your-apps')
   },
   search: {
-    label: t('快捷搜索', 'Quick Search'), name: t('快捷搜索', 'Quick Search'),
+    label: t('快捷搜索', 'Quick Search'), name: t('快捷搜索', 'Quick Search'), icon: 'search',
     line: t('键入几个字，', 'A few keys to'), accent: t('找到下个动作。', 'your next action.'),
     text: t('搜索新建操作、已启用的模板、常用位置和设置。在「通用」开启可自定义的 ⌃⌥K 后，从其他 App 也能唤出搜索。', 'Find a creation action, enabled template, favorite or setting. Enable the customizable ⌃⌥K shortcut in General to open search from another app.'),
     photo: capture('search', 1360, 1000, '快捷搜索的输入框、类别和结果列表', 'Quick Search with its search field, categories and results'),
@@ -118,6 +120,7 @@ const questions = computed(() => [
 ])
 const video = withBase('/videos/filedraw-walkthrough-en.mp4')
 const poster = withBase('/images/current/walkthrough-poster.webp')
+const productIcon = withBase('/apple-touch-icon.png')
 </script>
 
 <template>
@@ -132,29 +135,31 @@ const poster = withBase('/images/current/walkthrough-poster.webp')
       <div id="workflows" ref="tabs" class="scene-tabs" role="tablist" :aria-label="t('切换工作区', 'Choose a workspace')">
         <button v-for="(item, i) in scenes" :id="`workspace-tab-${i}`" :key="item.label" type="button" role="tab"
           aria-controls="workspace-panel" :aria-selected="active === i" :tabindex="active === i ? 0 : -1"
-          @click="active = i" @keydown="onTabKey($event, i)">{{ item.label }}</button>
+          @click="active = i" @keydown="onTabKey($event, i)"><AppIcon :name="item.icon" />{{ item.label }}</button>
       </div>
       <div id="workspace-panel" role="tabpanel" :aria-labelledby="`workspace-tab-${active}`" tabindex="0" class="desktop-scene">
-        <img class="coast" :src="withBase('/images/coast-1500.webp')"
-          :srcset="`${withBase('/images/coast-720.webp')} 720w, ${withBase('/images/coast-1500.webp')} 1500w`"
-          sizes="(max-width: 680px) calc(100vw - 24px), (max-width: 1504px) calc(100vw - 48px), 1456px"
-          fetchpriority="high" width="1500" height="938" alt="">
         <div class="hero-copy">
-          <p class="hero-product">{{ scene.name }}</p>
+          <p class="hero-product"><img :src="productIcon" width="32" height="32" alt="">{{ scene.name }}</p>
           <h1>{{ scene.line }}<br><em>{{ scene.accent }}</em></h1>
           <p class="hero-description">{{ scene.text }}</p>
           <div class="hero-actions">
-            <a class="button-primary" :href="LATEST_RELEASE_URL"><span aria-hidden="true">↓</span> {{ t('下载 macOS 版', 'Download for Mac') }}</a>
-            <a v-if="active === 0" class="hero-link" href="#file-drawer-demo"><span aria-hidden="true">▷</span> {{ t('观看演示', 'Watch the demo') }}</a>
-            <a v-else class="hero-link" :href="scene.link">{{ t('使用指南', 'Read the guide') }} <span aria-hidden="true">↗</span></a>
+            <a class="button-primary" :href="LATEST_RELEASE_URL"><AppIcon name="download" />{{ t('下载 macOS 版', 'Download for Mac') }}</a>
+            <a v-if="active === 0" class="button-secondary" :href="drawerDemo">{{ t('体验 FileDraw', 'Try FileDraw') }} <AppIcon name="arrow" /></a>
+            <a v-else class="button-secondary" :href="scene.link">{{ t('使用指南', 'Read the guide') }} <AppIcon name="arrow" /></a>
           </div>
           <p class="hero-compat">macOS 13+ <span>·</span> {{ t('M 系列 Mac', 'M-series Macs') }} <span>·</span> <LatestRelease :lang="lang" /></p>
+          <a v-if="active === 0" class="hero-watch" href="#file-drawer-demo"><AppIcon name="play" />{{ t('观看实机演示', 'Watch the walkthrough') }}</a>
         </div>
         <figure class="hero-window">
+          <img class="coast" :src="withBase('/images/coast-1500.webp')"
+            :srcset="`${withBase('/images/coast-720.webp')} 720w, ${withBase('/images/coast-1500.webp')} 1500w`"
+            sizes="(max-width: 760px) calc(100vw - 40px), 680px"
+            fetchpriority="high" width="1500" height="938" alt="">
           <button type="button" @click="enlarge(scene.photo)" :aria-label="t('放大截图', 'Enlarge screenshot') + ' · ' + scene.label">
             <img v-bind="scene.photo" :fetchpriority="active === 0 ? 'high' : undefined">
+            <span class="hero-zoom" aria-hidden="true"><AppIcon name="expand" /></span>
           </button>
-          <figcaption>{{ t('实机截图', 'App screenshot') }} <span aria-hidden="true">/</span> {{ scene.label }}</figcaption>
+          <figcaption>{{ scene.label }} <span aria-hidden="true">·</span> {{ t('实机截图', 'App screenshot') }}</figcaption>
         </figure>
       </div>
     </section>
@@ -170,7 +175,10 @@ const poster = withBase('/images/current/walkthrough-poster.webp')
           <div><dt><kbd>{{ t('空格', 'Space') }}</kbd></dt><dd>{{ t('快速查看选中的文件', 'Preview with Quick Look') }}</dd></div>
           <div><dt><kbd>⌘K</kbd></dt><dd>{{ t('显示选中项操作', 'Show selection actions') }}</dd></div>
         </dl>
-        <a class="text-link" :href="drawerGuide">{{ t('设置与键盘操作', 'Setup and keyboard shortcuts') }} ↗</a>
+        <div class="drawer-links">
+          <a class="text-link" :href="drawerDemo">{{ t('在线体验 FileDraw', 'Try FileDraw online') }} →</a>
+          <a class="text-link" :href="drawerGuide">{{ t('设置与键盘操作', 'Setup and keyboard shortcuts') }} ↗</a>
+        </div>
       </div>
       <div class="walkthrough-media">
         <figure id="file-drawer-demo" class="film">
@@ -251,7 +259,7 @@ const poster = withBase('/images/current/walkthrough-poster.webp')
     </section>
 
     <section id="download" class="wrap download-band">
-      <img :src="withBase('/apple-touch-icon.png')" width="76" height="76" loading="lazy" alt="">
+      <img :src="productIcon" width="76" height="76" loading="lazy" alt="">
       <div><h2>{{ t('下载 FileMint', 'Get FileMint') }}</h2><p>{{ t('M 系列 Mac · macOS 13 或更高版本 · 非商业使用免费', 'M-series Macs · macOS 13 or later · Free for non-commercial use') }}</p></div>
       <div class="download-links"><a class="button-primary" :href="LATEST_RELEASE_URL">{{ t('下载 macOS 版', 'Download for Mac') }} ↓</a><LatestRelease :lang="lang" /></div>
     </section>

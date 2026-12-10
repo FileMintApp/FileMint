@@ -1,12 +1,14 @@
 <p align="center"><img src="Resources/IconSource/FileMint-AppIcon-1024.png" width="80" height="80" alt=""></p>
 <h1 align="center">FileMint</h1>
 <p align="center"><strong>用 FileDraw，把常用文件夹放在 Mac 屏幕边缘。</strong><br>写项目简报时，从抽屉里找出参考照片，按空格预览，再拷贝路径。<br>回到 Finder，在项目文件夹里右键选个模板，就能开始写下一份。</p>
-<p align="center"><a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>下载 DMG</strong></a> · <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo">观看 21 秒演示</a> · <a href="https://filemintapp.github.io/FileMint/">官网</a> · <a href="README.md" lang="en">English</a></p>
+<p align="center"><a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>下载 DMG</strong></a> · <a href="https://filemintapp.github.io/FileMint/filedraw-demo.html">在线体验 FileDraw</a> · <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo">观看 21 秒演示</a> · <a href="https://filemintapp.github.io/FileMint/">官网</a> · <a href="README.md" lang="en">English</a></p>
 <p align="center"><sub>M 系列 Mac · macOS 13.0 及以上 · 个人及非商业使用免费</sub></p>
 
 <p align="center"><a href="https://filemintapp.github.io/FileMint/#file-drawer-demo"><img src="website/public/images/current/workspaces-zh.jpg" width="960" alt="播放 FileDraw 演示。海岸桌面上并排显示项目简报的创建草稿和浏览「海岸手记」文件夹的抽屉。"></a><br><sub>点图观看 FileDraw 演示 ↗ · 本页截图取自当前源码构建的原生应用。</sub></p>
 
 ## FileDraw
+
+网页演示使用示例文件。可以试试从不同位置打开、收起抽屉，在文件夹内按名称筛选，再按空格快速查看文件。
 
 在 FileMint 的「扩展功能 → 文件抽屉」中开启抽屉。保持 FileMint 运行，按 **Control + Option + D（⌃⌥D）** 唤出抽屉，从侧栏进入需要的文件夹，首次访问时按提示授权。想一边写文档一边对照资料，可以固定抽屉，切换 App 时它会留在原处。
 

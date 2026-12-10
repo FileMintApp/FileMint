@@ -10,6 +10,8 @@ Looking for a file? Start with [FileDraw](#file-drawer). To start writing in the
 
 ## Open FileDraw from the screen edge {#file-drawer}
 
+Try the eight drawer positions, folder search and Quick Look with sample files. [Try FileDraw online](./filedraw-demo)
+
 Open **Extensions → File Drawer** and enable the drawer. It starts off. Click **Open File Drawer** or press **Control + Option + D (⌃⌥D)** while FileMint is running. You can also type **FileDraw** in Quick Search and press Return. Choose a folder in the locations sidebar. If macOS requests access, confirm that folder in the picker.
 
 ![Coastal Journal open in File Drawer, with locations on the left and its files and folders on the right](/images/current/drawer-en.webp)

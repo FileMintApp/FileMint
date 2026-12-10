@@ -7,6 +7,7 @@ const site = 'https://filemintapp.github.io/FileMint/'
 const pairs = [
   ['index.md', ''],
   ['new-file.md', 'new-file.html'],
+  ['filedraw-demo.md', 'filedraw-demo.html'],
   ['guide.md', 'guide.html'],
   ['install.md', 'install.html'],
   ['privacy.md', 'privacy.html']
