@@ -1,4 +1,5 @@
 import Darwin
+import Dispatch
 import Foundation
 
 public struct FileDrawerEntry: Identifiable, Hashable, Sendable {
@@ -121,6 +122,13 @@ public final class FileDrawerDirectory: Sendable {
         }
         try validate()
         return result
+    }
+
+    /// An inactive source for entry changes in this captured directory.
+    public func makeEntryChangeSource(queue: DispatchQueue) -> any DispatchSourceFileSystemObject {
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: handle.fd, eventMask: .write, queue: queue)
+        source.setCancelHandler { [handle] in withExtendedLifetime(handle) {} }
+        return source
     }
 
     /// Refresh one visible row before consuming it. In particular, size and

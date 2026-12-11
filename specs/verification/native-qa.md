@@ -59,6 +59,8 @@ a place or its parent, custom sidebar folders, keyboard sidebar toggling, the na
 all-locations menu and grant revocation, separate display-location and root
 authorization pickers, and the saved last-location switch. It tests reopening,
 restoration by a fresh controller and fallback when a remembered folder was replaced.
+The download fixture creates and renames a temporary file in the open Downloads
+listing, with the result applied after inline editing and the filter and selection retained.
 The settings controls exercise both adaptive defaults, opening and focusing the
 drawer, selecting each of the eight positions while preserving keyboard focus,
 and replacing the authorization button with status until an isolated directory grant is revoked. The rename

@@ -352,6 +352,39 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try settings.rememberedFileAccess.rememberWriteDirectory(downloads, expected: downloads)
     try sendWindowKey("1", 18)
     try await wait("Saved place access did not open Downloads itself") { model.directory?.path == downloads.path && model.activePlace == .downloads }
+
+    let pendingDownload = downloads.appendingPathComponent("Unconfirmed 123.crdownload")
+    let finishedDownload = downloads.appendingPathComponent("Download.txt")
+    let downloadNotes = downloads.appendingPathComponent("Download Notes.txt")
+    model.query = "download"
+    try Data("Downloaded file".utf8).write(to: pendingDownload)
+    try Data("Notes".utf8).write(to: downloadNotes)
+    try await wait("Open Downloads did not discover the new temporary file") {
+        !model.isSearching && Set(model.visibleEntries.map(\.url)) == [pendingDownload, downloadNotes]
+    }
+    model.selection = [downloadNotes]
+    model.rename()
+    try require(model.renamingEntry?.url == downloadNotes, "Could not start the inline rename during the download fixture")
+    try FileManager.default.moveItem(at: pendingDownload, to: finishedDownload)
+    try await Task.sleep(for: .milliseconds(300))
+    try require(model.renamingEntry?.url == downloadNotes && model.visibleIndex(for: pendingDownload) != nil,
+                "Automatic refresh interrupted an inline rename")
+    model.cancelRename()
+    try await wait("Open Downloads did not replace the temporary row with the finished file") {
+        guard !model.isSearching, model.query == "download", model.selection == [downloadNotes],
+              Set(model.visibleEntries.map(\.url)) == [finishedDownload, downloadNotes],
+              let collection = views(of: NSCollectionView.self, in: container).first else { return false }
+        return Set(collection.visibleItems().compactMap { $0.view.toolTip }) == ["Download.txt", "Download Notes.txt"]
+    }
+    try FileManager.default.removeItem(at: finishedDownload)
+    try FileManager.default.removeItem(at: downloadNotes)
+    try await wait("Automatic refresh kept deleted download rows or their selection") {
+        !model.isSearching && model.visibleEntries.isEmpty && model.selection.isEmpty
+    }
+    print("PASS drawer live directory refresh: temporary download renamed with filter and selection retained after inline editing")
+
+    window.makeKeyAndOrderFront(nil)
+    try await wait("Drawer did not regain keyboard focus after the download fixture") { window.isKeyWindow }
     model.navigate(project)
     try await wait("Could not open a child of Downloads") { model.directory?.path == project.path && model.activePlace == .downloads && !model.busy }
     try await press("drawer.find")

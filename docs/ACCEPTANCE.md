@@ -3,6 +3,19 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## FileDraw download refresh — 2026-12-11
+
+On arm64 macOS 27.2.1 with Xcode 27.2, `make verify` and unsigned Release
+compilation passed in the primary checkout based on `aaf753d` with the refresh
+changes. Both signed runs verified that an open Downloads listing detected a
+`.crdownload` entry created on disk and replaced it with the final filename
+after inline editing ended. The filter and the selected notes file were retained.
+
+The full native suite first stopped at search focus (`run.h46gn2iy`) and then at
+Command-L opening the locations sidebar (`run.34ul6gld`). Real browser
+confirmation and the installed app were outside these fixture runs. Logs are
+in `build/drawer-live-refresh.vN7vYQ/` and `build/native-checks.noindex/`.
+
 ## FileDraw website demo — 2026-12-10
 
 On the worktree based on `93e303f`, the production-base website build passed

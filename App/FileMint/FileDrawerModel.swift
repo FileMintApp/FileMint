@@ -116,7 +116,7 @@ final class FileDrawerModel: ObservableObject {
             }
             if draftWindow == nil {
                 finishPendingRootChange()
-                interactionEnded?()
+                notifyInteractionEnded()
             }
         }
     }
@@ -124,7 +124,7 @@ final class FileDrawerModel: ObservableObject {
         didSet {
             if !dragging {
                 finishPendingRootChange()
-                interactionEnded?()
+                notifyInteractionEnded()
             }
         }
     }
@@ -193,7 +193,14 @@ final class FileDrawerModel: ObservableObject {
     @Published var pinned = false
     @Published var placesVisible = true
     func togglePlaces() { placesVisible.toggle() }
-    @Published var busy = false { didSet { if !busy { finishPendingRootChange() } } }
+    @Published var busy = false {
+        didSet {
+            if !busy {
+                finishPendingRootChange()
+                scheduleDirectoryRefresh()
+            }
+        }
+    }
     @Published var message: String?
     @Published private(set) var defaultLocationNeedingAccess: URL?
     @Published private(set) var inlinePreviewURL: URL?
@@ -275,6 +282,9 @@ final class FileDrawerModel: ObservableObject {
     private let lastLocationKey: String
     private var sessionBookmark: Data?
     private var listingTask: Task<(FileDrawerSearchIndex, FileDrawerLocation), Error>?
+    private var directoryObserver: (id: UUID, source: any DispatchSourceFileSystemObject)?
+    private var directoryNeedsRefresh = false
+    private var directoryRefreshTask: Task<Void, Never>?
     private var searchIndex: FileDrawerSearchIndex?
     private var results = FileDrawerSearchResults.empty
     private var searchTask: Task<(FileDrawerSearchIndex, FileDrawerSearchResults), Error>?
@@ -282,13 +292,13 @@ final class FileDrawerModel: ObservableObject {
     private var selectFirstAfterSearch = false
     private var pathListingTask: Task<[FileDrawerEntry], Error>?
     var writing = false {
-        didSet { if oldValue && !writing { interactionEnded?() } }
+        didSet { if oldValue && !writing { notifyInteractionEnded() } }
     }
     var interacting = false {
         didSet {
             if !interacting {
                 finishPendingRootChange()
-                interactionEnded?()
+                notifyInteractionEnded()
             }
         }
     }
@@ -363,6 +373,7 @@ final class FileDrawerModel: ObservableObject {
         guard presented, listingTask == nil, let index = searchIndex else { return }
         if query.isEmpty && sort == index.sort && sortAscending == index.ascending && foldersFirst == index.foldersFirst {
             applyResults(index.all)
+            scheduleDirectoryRefresh()
             return
         }
         isSearching = true
@@ -384,6 +395,7 @@ final class FileDrawerModel: ObservableObject {
                 if selectFirstAfterSearch { selectFirstSearchResult() }
             }
             selectFirstAfterSearch = false
+            scheduleDirectoryRefresh()
         }
     }
 
@@ -555,7 +567,7 @@ final class FileDrawerModel: ObservableObject {
         pathListingTask = nil
         if pathMenu != nil {
             pathMenu = nil
-            interactionEnded?()
+            notifyInteractionEnded()
         }
     }
 
@@ -661,6 +673,7 @@ final class FileDrawerModel: ObservableObject {
                     historyIndex = history.count - 1
                 }
                 let clearQuery = resetFilter || item != nil || location?.folder.url != target.folder.url
+                if location?.folder !== target.folder { observeDirectory(target.folder) }
                 cancelSearch()
                 results = .empty
                 location = target
@@ -687,6 +700,77 @@ final class FileDrawerModel: ObservableObject {
                 if let onFailure { onFailure(error) } else { report(error) }
             }
         }
+    }
+
+    private func observeDirectory(_ folder: FileDrawerDirectory) {
+        stopObservingDirectory()
+        let id = UUID()
+        let source = folder.makeEntryChangeSource(queue: .main)
+        let changed: @Sendable () -> Void = { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.directoryObserver?.id == id else { return }
+                self.directoryNeedsRefresh = true
+                self.scheduleDirectoryRefresh()
+            }
+        }
+        source.setEventHandler(handler: changed)
+        // Catch changes between the navigation snapshot and vnode registration.
+        source.setRegistrationHandler(handler: changed)
+        directoryObserver = (id, source)
+        source.activate()
+    }
+
+    private func stopObservingDirectory() {
+        directoryObserver?.source.cancel()
+        directoryObserver = nil
+        directoryRefreshTask?.cancel()
+        directoryRefreshTask = nil
+        directoryNeedsRefresh = false
+    }
+
+    private var canRefreshDirectory: Bool {
+        presented && !busy && !isSearching && !writing && !interacting && !dragging && !rootChangePending &&
+            draftWindow == nil && actionPalette == nil && pathMenu == nil
+    }
+
+    private func notifyInteractionEnded() {
+        scheduleDirectoryRefresh()
+        interactionEnded?()
+    }
+
+    private func scheduleDirectoryRefresh() {
+        guard canRefreshDirectory, directoryNeedsRefresh, directoryRefreshTask == nil,
+              let observerID = directoryObserver?.id else { return }
+        directoryRefreshTask = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(160)) } catch { return }
+            await self?.refreshDirectory(observerID: observerID)
+        }
+    }
+
+    private func refreshDirectory(observerID: UUID) async {
+        guard directoryObserver?.id == observerID else { return }
+        guard canRefreshDirectory, let location else { directoryRefreshTask = nil; return }
+        directoryNeedsRefresh = false
+        let token = navigation, requestedOrder = order
+        let worker = Task.detached(priority: .utility) {
+            defer { withExtendedLifetime(location.grant) {} }
+            return try FileDrawerSearchIndex(location.folder.list(), sort: requestedOrder.field,
+                                             ascending: requestedOrder.ascending, foldersFirst: requestedOrder.foldersFirst)
+        }
+        let result = await withTaskCancellationHandler(operation: { await worker.result }, onCancel: { worker.cancel() })
+        guard !Task.isCancelled, directoryObserver?.id == observerID else { return }
+        directoryRefreshTask = nil
+        defer { scheduleDirectoryRefresh() }
+        guard navigation == token, canRefreshDirectory else { directoryNeedsRefresh = true; return }
+        guard case let .success(children) = result, let previous = searchIndex,
+              children.all.entries != previous.all.entries else { return }
+        let remaining = selection.filter { url in
+            guard let entry = previous.all.entry(at: url) else { return false }
+            return children.all.entry(at: url)?.isSameItem(as: entry) == true
+        }
+        if selection != remaining { selection = remaining }
+        searchIndex = children
+        updateSearch()
     }
 
     func start() {
@@ -773,6 +857,7 @@ final class FileDrawerModel: ObservableObject {
     private func applyRootChangeIfIdle() {
         guard rootChangePending, presented, !busy, !writing, !interacting, !dragging, draftWindow == nil else { return }
         rootChangePending = false
+        defer { scheduleDirectoryRefresh() }
         var validPaths: [URL: Bool] = [:]
         func valid(_ grant: FileDrawerGrant) -> Bool {
             switch grant.source {
@@ -811,6 +896,7 @@ final class FileDrawerModel: ObservableObject {
     }
 
     private func clearDirectory() {
+        stopObservingDirectory()
         closeActionPalette()
         cancelRename()
         dismissPathMenu()
@@ -987,7 +1073,7 @@ extension FileDrawerModel {
         if actionPalette != nil {
             actionReturnsToSearch = returningToSearch
             actionPalette = nil
-            interactionEnded?()
+            notifyInteractionEnded()
         }
     }
 
