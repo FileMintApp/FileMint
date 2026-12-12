@@ -110,6 +110,50 @@ struct ResourceToolsTests {
         }
     }
 
+    @Test("Resize lists preserve order, merge effective sizes and reject ambiguous or excessive work")
+    func resizeSets() throws {
+        #expect(ImageJobOptions.parseResizeEdges(" 480，960, 1920 ") == [480, 960, 1920])
+        #expect(ImageJobOptions.parseResizeEdges("1,2,3,4,16384") == [1, 2, 3, 4, 16384])
+        for input in ["", "0", "-1", "+40", "30.5", "40,", "40，，50", "40,040", "1,2,3,4,5,6",
+                      "1, 16385", "4 80", "80px", "480\n960", String(repeating: "1", count: 129)] {
+            #expect(ImageJobOptions.parseResizeEdges(input) == nil)
+        }
+        var options = ImageJobOptions()
+        options.resizeEdges = [1920, 480, 960, 800]
+        #expect(try options.resizeTargets(for: .init(width: 300, height: 800)) == [800, 480])
+        #expect(try options.resizeTargets(for: .init(width: 100, height: 50)) == [100])
+        options.resizeEdges = [480, 4100]
+        #expect(throws: ResourceError.dimensionsTooLarge) {
+            try options.resizeTargets(for: .init(width: 5000, height: 5000))
+        }
+        for bad in [[], [1, 1], [2, 0], [1, 2, 3, 4, 5, 6], [16385]] {
+            options.resizeEdges = bad
+            #expect(throws: ResourceError.invalidOptions) { try options.validate(for: .resize) }
+        }
+        let stem = ResourceToolsPolicy.resizeStem(String(repeating: "图", count: 80), edge: 1920)
+        #expect(ResourceToolsPolicy.outputName(stem: stem, suffix: "jpg", number: 2).hasSuffix("-1920px 2.jpg"))
+        #expect(try ImageDimensions(width: 100, height: 50).fitting(longestEdge: 29) == .init(width: 29, height: 14))
+    }
+
+    @Test("Resize checks a rounded short edge without rejecting a valid near-square target")
+    func resizeRounding() throws {
+        var options = ImageJobOptions()
+        options.resizeEdges = [100, 4001]
+        for source in [ImageDimensions(width: 6001, height: 5999), ImageDimensions(width: 5999, height: 6001)] {
+            #expect(throws: ResourceError.dimensionsTooLarge) { try options.resizeTargets(for: source) }
+        }
+        let source = ImageDimensions(width: 5201, height: 5199)
+        #expect(try options.resizeTargets(for: source) == [100, 4001])
+        var checked: [Int] = []
+        #expect(throws: ResourceError.dimensionsTooLarge) {
+            try options.resizeTargets(for: source) { edge in
+                checked.append(edge)
+                throw ResourceError.dimensionsTooLarge
+            }
+        }
+        #expect(checked == [4001])
+    }
+
     @Test("stitch layout follows orientation and rejects oversized combined canvas")
     func layout() throws {
         let inputs = [ImageDimensions(width: 400, height: 200), ImageDimensions(width: 100, height: 200)]

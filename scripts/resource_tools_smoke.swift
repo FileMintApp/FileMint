@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import CoreText
 import ImageIO
+import ScreenCaptureKit
 import SwiftUI
 import FileMintCore
 import FileMintImages
@@ -126,6 +127,41 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
                     continue
                 }
                 // Production Run action, engine and UI progress with fixture preferences.
+                if tool == .resize {
+                    guard controller.resizeText == "1920", controller.resizePreview == [800] else {
+                        throw ResourceError.failed
+                    }
+                    controller.resizeText = "160,160"
+                    controller.run()
+                    guard !controller.isRunning, controller.result == nil, controller.message != nil else {
+                        throw ResourceError.failed
+                    }
+                    controller.resizeText = "160，320, 960, 1920"
+                    guard controller.resizePreview == [160, 320, 800], controller.message == nil,
+                          controller.resizeError == nil else { throw ResourceError.failed }
+                    if #available(macOS 14.4, *) {
+                        try await captureResize(panel, in: root, language: language)
+                    }
+                    if language == .english {
+                        let fm = FileManager.default
+                        let chosen = root.appendingPathComponent("Delivery", isDirectory: true)
+                        let moved = root.appendingPathComponent("Moved", isDirectory: true)
+                        try fm.createDirectory(at: chosen, withIntermediateDirectories: false)
+                        guard controller.selectDestination(chosen) else { throw ResourceError.failed }
+                        try fm.moveItem(at: chosen, to: moved)
+                        try fm.createDirectory(at: chosen, withIntermediateDirectories: false)
+                        controller.run()
+                        try await waitUntil { !controller.isRunning && controller.result != nil }
+                        guard controller.result?.failure == .destinationChanged, controller.canEditOptions,
+                              controller.result?.canRevealOutputs == false,
+                              controller.message == ResourceError.destinationChanged.message(language),
+                              try fm.contentsOfDirectory(atPath: chosen.path).isEmpty,
+                              try fm.contentsOfDirectory(atPath: moved.path).isEmpty else { throw ResourceError.failed }
+                        controller.editOptions()
+                        guard controller.selectDestination(chosen) else { throw ResourceError.failed }
+                        print("PASS resize rejects a replacement after folder selection and allows explicit reselection")
+                    }
+                }
                 if tool == .stitch {
                     controller.options.stitchEdge = 6000
                     controller.run()
@@ -141,6 +177,20 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
                 guard let result = controller.result, result.failure == nil, result.completed == 2 else {
                     print("FAIL result: completed=\(controller.result?.completed ?? -1), cancelled=\(controller.result?.cancelled ?? false)")
                     throw controller.result?.failure ?? ResourceError.failed
+                }
+                if tool == .resize {
+                    guard result.outputs.count == 6, result.canRevealOutputs, !controller.canEditOptions else {
+                        throw ResourceError.failed
+                    }
+                    for (url, edge) in zip(result.outputs, [160, 320, 800, 160, 320, 800]) {
+                        if let target = controller.destination {
+                            guard url.deletingLastPathComponent() == target else { throw ResourceError.failed }
+                        }
+                        let source = try require(CGImageSourceCreateWithURL(url as CFURL, nil))
+                        let image = try require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+                        guard image.width == edge, image.height == edge * 3 / 8 else { throw ResourceError.failed }
+                    }
+                    print("PASS multi-size resize validates input and writes six copies")
                 }
                 if tool == .compress {
                     guard result.compressions.count == 2 else { throw ResourceError.failed }
@@ -355,6 +405,24 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
     private func require<T>(_ value: T?) throws -> T {
         guard let value else { throw ResourceError.failed }
         return value
+    }
+
+    /// SwiftUI layers are omitted by view-cache renders. Only the synthetic
+    /// resize window of this QA process is eligible for capture.
+    @available(macOS 14.4, *)
+    private func captureResize(_ panel: NSWindow, in root: URL, language: AppLanguage) async throws {
+        try await Task.sleep(for: .milliseconds(200))
+        let windows = try await SCShareableContent.currentProcess.windows
+        let window = try require(windows.first { $0.windowID == CGWindowID(panel.windowNumber) })
+        let config = SCStreamConfiguration()
+        config.width = Int(panel.frame.width * 2)
+        config.height = Int(panel.frame.height * 2)
+        config.ignoreShadowsSingleWindow = true
+        config.showsCursor = false
+        let frame = try await SCScreenshotManager.captureImage(
+            contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: config)
+        let bytes = try require(NSBitmapImageRep(cgImage: frame).representation(using: .png, properties: [:]))
+        try bytes.write(to: root.appendingPathComponent("resize-\(language.rawValue).png"), options: .withoutOverwriting)
     }
 
     private func makeImage(_ url: URL, blue: Bool) throws {

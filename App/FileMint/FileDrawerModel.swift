@@ -32,7 +32,7 @@ struct FileDrawerManualPreview: Equatable {
 /// The chosen root owns the grant. Navigation, workers and drafts retain it
 /// independently, so a panel closing cannot revoke access underneath a worker.
 final class FileDrawerGrant: Sendable {
-    enum Source: Sendable { case picked, remembered, favorite(UUID) }
+    enum Source: Sendable { case picked, remembered, favorite(UUID, Data) }
     let url: URL
     let started: URL?
     let bookmark: Data?
@@ -67,7 +67,7 @@ final class FileDrawerGrant: Sendable {
             resolved.startedScopeURL?.stopAccessingSecurityScopedResource()
             return nil
         }
-        return .init(url: resolved.url, started: resolved.startedScopeURL, bookmark: nil, source: .favorite(favorite.id))
+        return .init(url: resolved.url, started: resolved.startedScopeURL, bookmark: nil, source: .favorite(favorite.id, favorite.bookmark))
     }
 }
 
@@ -250,6 +250,14 @@ final class FileDrawerModel: ObservableObject {
         let items: [FileDrawerEntry]
         let move: Bool
     }
+    typealias Collection = FileDrawerCollection<FileDrawerGrant>
+    @Published private(set) var collection = Collection()
+    @Published var collectionExpanded = false
+    private var favoriteObserver: AnyCancellable?
+    var collectionAvailable: Bool {
+        presented && !busy && !interacting && !dragging && !rootChangePending && !writing &&
+            actionPalette == nil && pathMenu == nil && draftWindow == nil && window?.attachedSheet == nil
+    }
     var transfer: Transfer?
     var trashReceipts: [(items: [FileDrawerTrashReceipt], grant: FileDrawerGrant)] = []
     private var history: [FileDrawerLocation] = []
@@ -315,6 +323,13 @@ final class FileDrawerModel: ObservableObject {
         self.lastLocationKey = lastLocationKey
         self.pasteboard = pasteboard
         order = SortOrder(settings.committedPreferences.fileDrawer)
+        favoriteObserver = favorites.$catalog.dropFirst().sink { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.presented, self.hasRetiredFavorite else { return }
+                self.rootChangePending = true
+                self.applyRootChangeIfIdle()
+            }
+        }
         rootObserver = settings.directoryAccessChanged.sink { [weak self] in
             guard let self, self.presented else { return }
             self.rootChangePending = true
@@ -505,7 +520,7 @@ final class FileDrawerModel: ObservableObject {
         guard let favorite = favorites.catalog.items.first(where: { $0.id == id && $0.kind == .folder }) else { return }
         load {
             let resolved = try FavoriteLocationsModel.resolveDraftDirectory(favorite)
-            let grant = FileDrawerGrant(url: resolved.url, started: resolved.startedScopeURL, bookmark: nil, source: .favorite(favorite.id))
+            let grant = FileDrawerGrant(url: resolved.url, started: resolved.startedScopeURL, bookmark: nil, source: .favorite(favorite.id, favorite.bookmark))
             return try FileDrawerLocation(grant: grant)
         }
     }
@@ -662,6 +677,9 @@ final class FileDrawerModel: ObservableObject {
             busy = false
             do {
                 let (children, target) = try result.get()
+                // A removal or relink can finish while the listing is loading,
+                // before the destination is present in history.
+                guard isCurrentFavorite(target.grant) else { throw FileMoveError.sourceChanged }
                 if let index {
                     history[index] = target
                     historyIndex = index
@@ -841,7 +859,7 @@ final class FileDrawerModel: ObservableObject {
 
     private func saveLastLocation(_ location: FileDrawerLocation) {
         let chain = location.chain.map { SavedDirectory(name: $0.url.lastPathComponent, identity: $0.identity) }
-        let favoriteID: UUID? = if case let .favorite(id) = location.grant.source { id } else { nil }
+        let favoriteID: UUID? = if case let .favorite(id, _) = location.grant.source { id } else { nil }
         let saved = SavedLocation(root: location.chain[0].url, chain: chain, favoriteID: favoriteID)
         sessionBookmark = location.grant.bookmark
         let encoder = JSONEncoder()
@@ -865,7 +883,8 @@ final class FileDrawerModel: ObservableObject {
         var validPaths: [URL: Bool] = [:]
         func valid(_ grant: FileDrawerGrant) -> Bool {
             switch grant.source {
-            case .picked, .favorite: return true
+            case .picked: return true
+            case .favorite: return isCurrentFavorite(grant)
             case .remembered:
                 if let result = validPaths[grant.url] { return result }
                 let result = settings.restoreDrawerAccess(to: grant.url) != nil
@@ -873,6 +892,7 @@ final class FileDrawerModel: ObservableObject {
                 return result
             }
         }
+        collection.remove { !valid($0.grant) }
         if let transfer, !valid(transfer.source.grant) { self.transfer = nil; clipboardAvailable = false }
         trashReceipts.removeAll { !valid($0.grant) }
         canRestore = !trashReceipts.isEmpty
@@ -891,6 +911,8 @@ final class FileDrawerModel: ObservableObject {
         rootChangePending = false
         draftWindow = nil
         clearDirectory()
+        collection = Collection()
+        collectionExpanded = false
         transfer = nil
         clipboardAvailable = false
         trashReceipts = []
@@ -1027,6 +1049,15 @@ final class FileDrawerModel: ObservableObject {
         }
     }
     func errorText(_ error: Error) -> String {
+        if let issue = error as? FileDrawerCollectionError {
+            switch issue {
+            case .full: return text("Collect up to 100 items at a time.", "收集区最多保留 100 项。")
+            case .unsupported: return text("Collect available files and ordinary folders only.", "只能收集本地可用的普通文件和文件夹。")
+            case .staleEntry: return text("A collected item changed or is unavailable. Remove it and add it again.", "收集项已变化或不可用，请移除后重新加入。")
+            case .sameFolder: return text("Choose a different folder from the sources.", "请进入与来源不同的目标文件夹。")
+            case .duplicateNames: return text("Collected items share a name. Remove one before copying.", "收集区有同名项目，请先移除其中一项。")
+            }
+        }
         if let error = error as? FileDrawerTransferError, case .crossVolumeMove = error {
             return text("Choose Copy to Folder to transfer items to another volume.", "跨卷传输请使用「拷贝到文件夹」。")
         }
@@ -1128,7 +1159,8 @@ extension FileDrawerModel {
             if session.items.isEmpty { try session.location.folder.validate() }
             for entry in session.items {
                 try Task.checkCancellation()
-                try session.location.folder.validate(entry)
+                if action == .collect { try session.location.folder.validateCollectionEntry(entry) }
+                else { try session.location.folder.validate(entry) }
             }
         }
         actionValidation = validation
@@ -1284,4 +1316,84 @@ struct FileDrawerApplicationList: Identifiable {
     var candidates: [FileDrawerOpenWith.Candidate]?
     var opening = false
     var error: String?
+}
+
+extension FileDrawerModel {
+    private var hasRetiredFavorite: Bool {
+        if let location, !isCurrentFavorite(location.grant) { return true }
+        if let transfer, !isCurrentFavorite(transfer.source.grant) { return true }
+        return history.contains { !isCurrentFavorite($0.grant) }
+            || collection.items.contains { !isCurrentFavorite($0.grant) }
+            || trashReceipts.contains { !isCurrentFavorite($0.grant) }
+    }
+
+    private func isCurrentFavorite(_ grant: FileDrawerGrant) -> Bool {
+        guard case let .favorite(id, bookmark) = grant.source else { return true }
+        return favorites.catalog.items.contains { $0.id == id && $0.bookmark == bookmark && $0.kind == .folder }
+    }
+
+    /// Called only after the captured selection has passed validateAction.
+    func collectValidatedSelection() {
+        guard collectionAvailable, let location, isCurrentFavorite(location.grant) else { return }
+        do {
+            let count = try collection.add(selectedEntries, from: location.folder, grant: location.grant)
+            collectionExpanded = true
+            message = count == 0 ? text("Already in the collection.", "选中项已在收集区。") : nil
+        } catch { report(error) }
+    }
+
+    func removeCollected(_ id: URL) {
+        guard collectionAvailable else { return }
+        collection.remove { $0.id == id }
+        message = nil
+    }
+
+    func finishCollectionCopy(_ completed: [URL]) {
+        // A pending grant retirement can temporarily disable the user controls.
+        // Retire completed entries regardless, so a partial batch cannot replay them.
+        let ids = Set(completed)
+        collection.remove { ids.contains($0.id) }
+    }
+
+    func clearCollection() {
+        guard collectionAvailable else { return }
+        collection = Collection()
+        message = nil
+    }
+
+    func currentCollection(forCopyTo target: FileDrawerLocation? = nil) -> Collection? {
+        guard collectionAvailable, settings.committedPreferences.fileDrawer.enabled, !collection.items.isEmpty else { return nil }
+        // The catalog publishes before its observer retires the old scopes.
+        // Check both ends synchronously, even if no source uses a favorite.
+        if target.map({ !isCurrentFavorite($0.grant) }) == true ||
+            collection.items.contains(where: { !isCurrentFavorite($0.grant) }) {
+            rootChangePending = true
+            applyRootChangeIfIdle()
+            report(FileDrawerCollectionError.staleEntry)
+            return nil
+        }
+        return collection
+    }
+
+    /// The source view pins the returned snapshot until AppKit ends the drag.
+    func prepareCollectionDrag() async -> Collection? {
+        guard let snapshot = currentCollection() else { return nil }
+        dragging = true
+        let result = await Task.detached(priority: .userInitiated) {
+            try snapshot.validate()
+        }.result
+        guard presented, !rootChangePending, !Task.isCancelled, dragging,
+              settings.committedPreferences.fileDrawer.enabled,
+              snapshot.items.map(\.id) == collection.items.map(\.id),
+              snapshot.items.allSatisfy({ isCurrentFavorite($0.grant) }) else {
+            dragging = false
+            return nil
+        }
+        if case .failure(let error) = result {
+            dragging = false
+            report(error)
+            return nil
+        }
+        return snapshot
+    }
 }

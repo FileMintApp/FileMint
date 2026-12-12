@@ -449,6 +449,170 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
 
     window.makeKeyAndOrderFront(nil)
     try await wait("Drawer did not regain keyboard focus after the download fixture") { window.isKeyWindow }
+    func checkCollection() async throws {
+        let folders = (1...3).map { downloads.appendingPathComponent("Source-\($0)", isDirectory: true) }
+        let destination = downloads.appendingPathComponent("Delivery", isDirectory: true)
+        let sources = folders.enumerated().map { $0.element.appendingPathComponent("File-\($0.offset).txt") }
+        let changeCount = pasteboard.changeCount
+        for folder in folders + [destination] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        }
+        for (index, file) in sources.enumerated() { try Data([UInt8(index)]).write(to: file) }
+        model.query = ""
+        model.refresh()
+        try await wait("New collection folders were not visible") {
+            !model.busy && !model.isSearching && model.visibleIndex(for: destination) != nil
+        }
+        for (index, folder) in folders.enumerated() {
+            model.navigate(folder)
+            try await wait("Collection source did not open") {
+                model.directory == folder && !model.busy && !model.isSearching && model.visibleEntries.count == 1
+            }
+            model.selection = [sources[index]]
+            if index == 0 {
+                model.copySelection(move: false)
+                guard let list = views(of: NSCollectionView.self, in: container).first,
+                      window.makeFirstResponder(list) else { throw failure("Missing collection keyboard target") }
+                try await wait("Selection did not reach the native list") { list.selectionIndexPaths.count == 1 }
+                try require(list.performKeyEquivalent(with: drawerKeyEvent("S", 1, [.command, .shift])),
+                            "Collect shortcut did not reach the file list")
+            } else {
+                model.toggleActionPalette()
+                guard let id = model.actionPalette?.id else { throw failure("No collection action session") }
+                model.performPaletteAction(.collect, session: id)
+            }
+            try await wait("Could not collect an item across folders") {
+                model.actionPalette == nil && model.collection.items.count == index + 1
+            }
+            model.up()
+            try await wait("Could not return to Downloads with collection") {
+                model.directory == downloads && !model.busy && !model.isSearching
+            }
+        }
+        model.navigate(destination)
+        try await wait("Collection controls missing at narrow width") {
+            model.directory == destination && !model.busy && !model.isSearching && axElement("drawer.collection.copy") != nil
+        }
+        try require(model.collection.items.map(\.id) == sources && model.transfer?.items.map(\.url) == [sources[0]],
+                    "Collection replaced the separate paste batch or changed order")
+        try await press("drawer.collection.toggle")
+        try await wait("Collapsing the collection lost the batch") {
+            !model.collectionExpanded && model.collection.items.count == 3
+        }
+        try await press("drawer.collection.toggle")
+        try await wait("The collection did not expand again") { model.collectionExpanded }
+        try captureDrawer("collection")
+        guard let handle = views(of: FileDrawerCollectionSource.self, in: container).first,
+              handle.bounds.width >= 20, handle.bounds.height >= 20, !handle.isHiddenOrHasHiddenAncestor,
+              handle.acceptsFirstMouse(for: nil), !handle.mouseDownCanMoveWindow else {
+            throw failure("Missing native collection drag handle")
+        }
+        guard let snapshot = await model.prepareCollectionDrag() else { throw failure("Could not authorize collection drag") }
+        let writers = FileDrawerCollectionSource.dragItems(for: snapshot, at: .zero)
+        try require(model.dragging && writers.compactMap { $0.item as? URL } == sources,
+                    "External copy drag omitted or changed a source")
+        model.dragging = false
+        let last = sources[2]
+        try Data([42]).write(to: last, options: .atomic)
+        let stale = await model.prepareCollectionDrag()
+        try require(stale == nil && !model.dragging && model.collection.items.count == 3,
+                    "A replaced source was offered for export")
+        model.copyCollectionHere()
+        try await wait("Stale collection copy did not finish") { !model.busy && !model.writing && !model.isSearching }
+        try require(try FileManager.default.contentsOfDirectory(atPath: destination.path).isEmpty &&
+                    model.collection.items.count == 3, "Collection copied a subset before full validation")
+        model.removeCollected(last)
+        try await press("drawer.collection.copy")
+        try await wait("Copy Here did not publish both valid entries") {
+            !model.writing && !model.busy && model.collection.items.isEmpty && model.entries.count == 2
+        }
+        for (index, file) in sources.prefix(2).enumerated() {
+            let copy = destination.appendingPathComponent(file.lastPathComponent)
+            try require(try Data(contentsOf: copy) == Data([UInt8(index)]) && Data(contentsOf: file) == Data([UInt8(index)]),
+                        "Collection copy did not preserve both versions")
+        }
+        try require(try Data(contentsOf: last) == Data([42]) && pasteboard.changeCount == changeCount,
+                    "Collection changed a replacement or the clipboard")
+        model.transfer = nil
+        model.clipboardAvailable = false
+        model.up()
+        try await wait("Did not return from collection folder") { model.directory == downloads && !model.busy && !model.isSearching }
+        print("PASS collection: three sources, native shortcut, ordered drag writers, stale entry rejection and copy")
+    }
+    try await checkCollection()
+    func checkCollectionDestinationGrants() async throws {
+        let fm = FileManager.default
+        let source = root.appendingPathComponent("Collected", isDirectory: true)
+        let old = root.appendingPathComponent("Delivery-A", isDirectory: true)
+        let replacement = root.appendingPathComponent("Delivery-B", isDirectory: true)
+        for folder in [source, old, replacement] { try fm.createDirectory(at: folder, withIntermediateDirectories: false) }
+        let original = source.appendingPathComponent("Document.txt")
+        try Data([7, 9]).write(to: original, options: .withoutOverwriting)
+        model.openFolder(source)
+        try await wait("The independent collection source did not open") {
+            !model.busy && !model.isSearching && model.visibleEntries.map(\.name) == ["Document.txt"]
+        }
+        let sourceID = model.visibleEntries[0].url
+        model.selection = [sourceID]
+        guard let session = model.captureActionSession() else { throw failure("Missing independent selection") }
+        model.performContextAction(.collect, session: session, find: nil)
+        try await wait("The independently picked source was not collected") { model.collection.items.map(\.id) == [sourceID] }
+
+        func favorite(_ folder: URL) async throws -> FavoriteLocation {
+            try await favorites.add([folder])
+            guard let item = favorites.catalog.items.first(where: { $0.url.standardizedFileURL == folder.standardizedFileURL }) else {
+                throw failure("Missing fixture favorite")
+            }
+            return item
+        }
+        func openFavorite(_ id: UUID, at folder: URL) async throws {
+            model.goFavorite(id)
+            try await wait("Could not open a destination using its favorite") {
+                guard case .favorite(id, _) = model.location?.grant.source else { return false }
+                return !model.busy && !model.isSearching && model.directory?.standardizedFileURL == folder.standardizedFileURL
+            }
+        }
+        func checkRetired() async throws {
+            model.copyCollectionHere()
+            try await wait("The retired destination was retained") { !model.busy && !model.writing && model.location == nil }
+            try require(try fm.contentsOfDirectory(atPath: old.path).isEmpty &&
+                        fm.contentsOfDirectory(atPath: replacement.path).isEmpty &&
+                        model.collection.items.map(\.id) == [sourceID], "An obsolete favorite accepted a copy or lost its source")
+        }
+        let item = try await favorite(old)
+        try await openFavorite(item.id, at: old)
+        try await favorites.relink(item, to: replacement)
+        try await checkRetired()
+        try await openFavorite(item.id, at: replacement)
+        try await favorites.remove([item.id])
+        try await checkRetired()
+
+        // A separate picker grant to the same directory remains usable.
+        let again = try await favorite(old)
+        try await openFavorite(again.id, at: old)
+        model.openFolder(old)
+        try await wait("The picker grant did not supersede the favorite") {
+            guard case .picked = model.location?.grant.source else { return false }
+            return model.canBack && !model.busy && !model.isSearching
+        }
+        try await favorites.remove([again.id])
+        try await wait("The obsolete favorite remained in navigation history") {
+            !model.canBack && model.directory?.standardizedFileURL == old.standardizedFileURL && model.collectionAvailable
+        }
+        model.copyCollectionHere()
+        try await wait("Retiring a favorite also retired the picker grant") {
+            !model.busy && !model.writing && model.collection.items.isEmpty
+        }
+        try require(try Data(contentsOf: original) == Data([7, 9]) &&
+                    Data(contentsOf: old.appendingPathComponent("Document.txt")) == Data([7, 9]),
+                    "The independently authorized copy did not preserve the source")
+        model.openPlace(.downloads)
+        try await wait("Could not return after the favorite scenarios") {
+            model.directory == downloads && !model.busy && !model.isSearching
+        }
+        print("PASS collection grants: relink, removal, history retirement and independent picker access")
+    }
+    try await checkCollectionDestinationGrants()
     model.navigate(project)
     try await wait("Could not open a child of Downloads") { model.directory?.path == project.path && model.activePlace == .downloads && !model.busy }
     try await press("drawer.find")
@@ -524,8 +688,16 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try settings.rememberedFileAccess.rememberWriteDirectory(home, expected: home)
     model.up()
     try await wait("Parent Folder did not open the separately authorized parent") { model.directory?.path == home.path && model.activePlace == .home }
+    try await wait("Home did not list the synthetic Downloads folder") { model.visibleIndex(for: downloads) != nil }
+    model.selection = [downloads]
+    model.toggleActionPalette()
+    guard let collecting = model.actionPalette else { throw failure("Missing folder collection action") }
+    model.performPaletteAction(.collect, session: collecting.id)
+    try await wait("Folder was not collected before grant removal") { model.collection.items.count == 1 }
     try require(settings.forgetDirectoryWriteAccess(path: home.path, legacy: false), "Could not forget the synthetic home grant")
-    try await wait("Revoked place access still allowed browsing") { model.directory == nil && !model.canBack }
+    try await wait("Revoked place access still allowed browsing or collection use") {
+        model.directory == nil && !model.canBack && model.collection.items.isEmpty
+    }
     try require(settings.forgetDirectoryWriteAccess(path: downloads.path, legacy: false), "Could not forget the Downloads grant")
     try await checkFileDrawerRootAccess(settings: settings, folder: folder)
     try await wait("Saved drawer root did not show the expected listing") {
@@ -590,6 +762,17 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         accent.wrappedValue = originalAccent
     } else { throw failure("Missing drawer row for accent repaint") }
 
+    // A pinned nonactivating panel can lose key status while test setup changes
+    // settings. Establish the initial focus only at a new keyboard scenario.
+    // Do not intervene in the responder transitions being exercised.
+    func beginDrawerKeyboardScenario() async throws {
+        guard !window.isKeyWindow else { return }
+        guard window.isVisible, window.attachedSheet == nil, model.actionPalette == nil else {
+            throw failure("Drawer cannot start an independent keyboard scenario")
+        }
+        window.makeKeyAndOrderFront(nil)
+        try await wait("Could not make the fixture drawer key") { window.isKeyWindow }
+    }
     // Activate actions through the drawer and through the actual Command-K menu fallback.
     func actionSearch() async throws -> (NSSearchField, NSTextView) {
         func input() -> NSSearchField? {
@@ -612,6 +795,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                     "Action search did not handle its editing command")
     }
     model.selection = []
+    try await beginDrawerKeyboardScenario()
     try sendWindowKey("k", 40)
     let (directoryField, directoryEditor) = try await actionSearch()
     try require(model.actionPalette?.items.isEmpty == true && axElement("drawer.action.newFolderHere") != nil
@@ -625,11 +809,22 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try sendWindowKey("k", 40)
     let (findField, findEditor) = try await actionSearch()
     filterActions(findField, "筛选当前目录")
+    try await wait("Find action did not become the only directory match") {
+        axElement("drawer.action.findInFolder") != nil && axElement("drawer.action.newFolderHere") == nil
+    }
     try actionKey(#selector(NSResponder.insertNewline(_:)), findField, findEditor)
-    try await wait("Find from the directory actions did not focus the folder filter") {
-        model.actionPalette == nil && views(of: NSTextField.self, in: container).contains {
-            $0.accessibilityIdentifier() == "drawer.filter" && $0.currentEditor() === window.firstResponder
+    do {
+        try await wait("Find from the directory actions did not focus the folder filter") {
+            model.actionPalette == nil && views(of: NSTextField.self, in: container).contains {
+                $0.accessibilityIdentifier() == "drawer.filter" && $0.currentEditor() != nil && $0.currentEditor() === window.firstResponder
+            }
         }
+    } catch {
+        let field = views(of: NSTextField.self, in: container).first { $0.accessibilityIdentifier() == "drawer.filter" }
+        let responder = window.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
+        throw failure("Find focus: key=\(window.isKeyWindow) active=\(NSApp.isActive) responder=\(responder) "
+                      + "palette=\(model.actionPalette != nil) returnToSearch=\(model.actionReturnsToSearch) "
+                      + "enabled=\(field?.isEnabled == true) busy=\(model.busy) sheet=\(window.attachedSheet != nil)")
     }
     window.sendEvent(try drawerKeyEvent("\u{1b}", 53, []))
     try await wait("Escape from the directory filter did not return to the files") { window.firstResponder is NSCollectionView }
@@ -890,6 +1085,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             return (search, editor)
         }
 
+        try await beginDrawerKeyboardScenario()
         try sendWindowKey("k", 40)
         var (appField, appEditor) = try await enterApps()
         try captureDrawer("open-with")
@@ -1154,7 +1350,10 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     }
     try require(try renderedOutline() == unfocusedOutline, "The neutral search outline was not restored after Escape")
     window.sendEvent(try drawerKeyEvent("\u{1b}", 53, []))
-    try await wait("Escape in the file list did not close only the preview") { model.previewURL == nil && model.presented }
+    try await wait("Escape in the file list did not close only the preview") {
+        model.previewURL == nil && model.presented && controller.previewPanel == nil && !model.isSearching
+    }
+    try await beginDrawerKeyboardScenario()
     searchField.selectText(nil)
     try await wait("The folder search field did not take focus directly") {
         searchOutline.isSearchFocused && window.firstResponder === searchField.currentEditor()
@@ -1175,10 +1374,22 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             && model.visibleEntries.map(\.url) == [movie.url]
     }
     model.selection = []
+    try await wait("Native selection was not empty before the search Return check") {
+        list.selectionIndexPaths.isEmpty && !model.isSearching && !model.busy
+    }
+    try await beginDrawerKeyboardScenario()
     searchField.selectText(nil)
+    try await wait("The folder search did not regain its editor for Return") {
+        searchOutline.isSearchFocused && searchField.currentEditor() === window.firstResponder
+    }
     window.sendEvent(try drawerKeyEvent("\r", 36, []))
-    try await wait("Return from folder search did not select the result and return to files") {
-        window.firstResponder === list && model.query == "Large" && model.selection == [movie.url]
+    do {
+        try await wait("Return from folder search did not select the result and return to files") {
+            window.firstResponder === list && model.query == "Large" && model.selection == [movie.url]
+        }
+    } catch {
+        throw failure("Return focus key=\(window.isKeyWindow) list=\(window.firstResponder === list) "
+                      + "query=\(model.query == "Large") selected=\(model.selection == [movie.url]) searching=\(model.isSearching)")
     }
     print("PASS drawer keyboard: Command-F and direct search focus, Escape, Return and preview priority")
     try await checkMinimumWidthAndFilter(searchField, searchOutline, list, movie)
@@ -1418,6 +1629,18 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     controller.show()
     try await wait("With memory off, reopening did not enter the new default") {
         model.directory == authorizedRoot && !model.canBack && !model.busy
+    }
+    model.pinned = true
+    model.selection = [nestedEntry.url]
+    model.toggleActionPalette()
+    guard let collectBeforeClose = model.actionPalette?.id else { throw failure("Missing collection session before close") }
+    model.performPaletteAction(.collect, session: collectBeforeClose)
+    try await wait("Could not collect a folder before closing") { model.collection.items.count == 1 }
+    try sendWindowKey("w", 13)
+    try await wait("Closing did not clear the collection") { !model.presented && model.collection.items.isEmpty }
+    controller.show()
+    try await wait("Reopening leaked a collection from the previous drawer") {
+        model.directory == authorizedRoot && !model.busy && model.collection.items.isEmpty
     }
     model.pinned = true
     let creation = CustomFileSavePanelController.shared

@@ -34,9 +34,9 @@ struct FileDrawerActionPalette: View {
     private var matches: [FileDrawerAction] {
         let first: [FileDrawerAction]
         if session.items.isEmpty { first = [.newFolderHere, .copyDirectoryPath, .findInFolder, .newFileHere] }
-        else if session.items.count > 1 { first = [.copyPaths, .moveTo, .copyTo, .openWith] }
-        else if session.items[0].isDirectory { first = [.open, .copyPaths, .newFileInFolder, .rename] }
-        else { first = [.copyPaths, .rename, .preview, .open, .openWith] }
+        else if session.items.count > 1 { first = [.copyPaths, .moveTo, .copyTo, .openWith, .collect] }
+        else if session.items[0].isDirectory { first = [.open, .copyPaths, .newFileInFolder, .rename, .collect] }
+        else { first = [.copyPaths, .rename, .preview, .open, .openWith, .collect] }
         let words = query.split(whereSeparator: \.isWhitespace)
         let actions = first + FileDrawerAction.allCases.filter { !first.contains($0) }
         return actions.filter { action in
@@ -209,6 +209,7 @@ private extension FileDrawerAction {
         case .preview: "查看 quick look"
         case .moveTo: "移动到… 移至 归档 archive move"
         case .copyTo: "复制到 复制到文件夹 copy to"
+        case .collect: "暂存 收集区 shelf collect stash"
         case .copy: "复制项目"
         case .cut: "剪切 cut"
         case .newFolderHere: "创建文件夹 新建目录 create directory"

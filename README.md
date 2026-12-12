@@ -45,6 +45,8 @@ brew install --cask filemintapp/tap/filemint
 
 ## FileDraw
 
+> **Development preview · Collect across folders.** Press ⇧⌘S on a selection, then add items from other folders. Open a new destination and choose **Copy Here**. Closing the drawer clears references and keeps the originals. [Use the collection](https://filemintapp.github.io/FileMint/en/guide.html#drawer-collection)
+
 **Look something up without losing your place.** Pin the drawer beside your document. Browse a project folder, scan a few photos with Quick Look and copy the path of the one you want.
 
 <p align="center">
@@ -133,7 +135,7 @@ Both `{{date}}` and `{{year}}` use UTC. Set a default `{{project}}` or enter one
 
 ### Set up a project
 
-- [x] **Project folder templates** — Save a structure in **Templates & Types → Project Folders**. Name the project, review it, then create the `Assets` folder, `Notes/Brief.md` and `Budget.xlsx` together. If the name is taken, the existing project stays intact.
+- [x] **Project folder templates** — Save a structure in **Templates & Types → Project Folders**. Name the project, review it, then create the `Assets` folder, `Notes/Brief.md` and `Budget.xlsx` together. If the name is taken, the existing project stays intact. Enable project variables to reuse the client, project name and date across paths and starter text.
 - [x] **Custom template groups and pinned templates** — Assign a group in the editor. Search by name or extension and pin frequent choices. Pin order is independent of the Finder menu.
 
 </div>
@@ -152,6 +154,9 @@ Both `{{date}}` and `{{year}}` use UTC. Set a default `{{project}}` or enter one
 ## Organize and verify files
 
 **Give a photo series consistent names.** [Batch Rename](https://filemintapp.github.io/FileMint/en/guide.html#batch-rename) previews old and new names side by side, protects extensions and blocks conflicts. You can undo the last successful batch. Select 2–1,000 files or folders in one folder on a local, writable APFS volume.
+
+> **Development preview · Prepare a batch for delivery**
+> Save a client’s naming rules and sort order under **Rules → Presets**. Load them for the next batch and review the new names. In **Resize Image → Size sets**, choose **Web** to export 480, 960 and 1920 px copies in one run. Smaller images stay at their original size, with one copy per distinct longest edge.
 
 **Check a download.** [File Info](https://filemintapp.github.io/FileMint/en/guide.html#file-info-and-checksums) shows metadata first. Choose **Calculate** to get a SHA-256 checksum, then copy it or compare it with the publisher’s value.
 

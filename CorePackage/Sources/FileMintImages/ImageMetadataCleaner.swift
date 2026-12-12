@@ -6,7 +6,7 @@ import FileMintCore
 /// Rebuilds an image from decoded pixels. Source metadata and ancillary payloads
 /// are never passed to the encoder; only a normalized orientation is written.
 enum ImageMetadataCleaner {
-    static func clean(_ input: ImageInput, in directory: URL,
+    static func clean(_ input: ImageInput, in directory: ImageOutputDirectory,
                       canContinue: @Sendable () -> Bool) throws -> URL {
         let source = try input.source()
         guard let sourceType = CGImageSourceGetType(source) as String?,

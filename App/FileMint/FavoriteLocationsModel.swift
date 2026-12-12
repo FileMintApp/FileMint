@@ -299,32 +299,36 @@ final class FavoriteLocationsModel: ObservableObject {
         let response = panel.runModal()
         pickerDidClose?()
         guard response == .OK, let url = panel.url else { return }
+        do { try await relink(item, to: url) }
+        catch { message = FavoriteText.addFailed.text(language) }
+    }
+
+    func relink(_ item: FavoriteLocation, to url: URL) async throws {
+        let id = item.id
         pendingOperations += 1
         defer { pendingOperations -= 1 }
-        do {
-            let replacement = try await Task.detached(priority: .userInitiated) {
-                let grant = url.startAccessingSecurityScopedResource()
-                defer { if grant { url.stopAccessingSecurityScopedResource() } }
-                return try Self.capture(url, id: id)
-            }.value
-            guard replacement.kind == item.kind else { throw FavoriteLocationError.invalidSelection }
-            try await edit { changed in
-                guard let index = changed.items.firstIndex(where: { $0.id == id }),
-                      changed.items[index].bookmark == item.bookmark else { throw FavoriteLocationError.unavailable }
-                guard !changed.containsTarget(replacement, excluding: id) else {
-                    throw FavoriteLocationError.invalidSelection
-                }
-                var refreshed = replacement
-                let current = changed.items[index]
-                refreshed.name = current.name
-                refreshed.group = current.group
-                refreshed.isPinned = current.isPinned
-                refreshed.addedAt = current.addedAt
-                refreshed.lastLocatedAt = current.lastLocatedAt
-                changed.items[index] = refreshed
+        let replacement = try await Task.detached(priority: .userInitiated) {
+            let grant = url.startAccessingSecurityScopedResource()
+            defer { if grant { url.stopAccessingSecurityScopedResource() } }
+            return try Self.capture(url, id: id)
+        }.value
+        guard replacement.kind == item.kind else { throw FavoriteLocationError.invalidSelection }
+        try await edit { changed in
+            guard let index = changed.items.firstIndex(where: { $0.id == id }),
+                  changed.items[index].bookmark == item.bookmark else { throw FavoriteLocationError.unavailable }
+            guard !changed.containsTarget(replacement, excluding: id) else {
+                throw FavoriteLocationError.invalidSelection
             }
-            unavailableIDs.remove(id)
-        } catch { message = FavoriteText.addFailed.text(language) }
+            var refreshed = replacement
+            let current = changed.items[index]
+            refreshed.name = current.name
+            refreshed.group = current.group
+            refreshed.isPinned = current.isPinned
+            refreshed.addedAt = current.addedAt
+            refreshed.lastLocatedAt = current.lastLocatedAt
+            changed.items[index] = refreshed
+        }
+        unavailableIDs.remove(id)
     }
 
     nonisolated private static func metadata(_ url: URL) throws ->

@@ -16,7 +16,7 @@ public struct ImageCompressionResult: Sendable {
 /// Only the compress action reaches this engine. System decoding enforces the
 /// same frame/depth/pixel rules as the other tools before handing over pixels.
 enum ImageCompressionEngine {
-    static func compress(_ input: ImageInput, quality: Double, in directory: URL,
+    static func compress(_ input: ImageInput, quality: Double, in directory: ImageOutputDirectory,
                          canContinue: @Sendable () -> Bool) throws -> ImageCompressionResult {
         let source = try input.source()
         guard let type = CGImageSourceGetType(source) as String?,

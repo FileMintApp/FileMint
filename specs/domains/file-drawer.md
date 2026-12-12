@@ -31,6 +31,30 @@ Removing a saved grant retires the browsing history, transfers, previews and res
 - Space or the Preview action opens a larger native Quick Look pane for one available regular file, beside the drawer when the display has room. Show its filename and position in the visible results. Keep keyboard focus on the files so Up/Down follows the current filter and sort through successive previews. Tab or a click enters the preview for native reading controls. Previous and Next also work from the preview. Space in the file list or Escape from the list or preview closes the manual preview, preserving the current directory, filter, selection and file-list focus. Manual preview can use installed preview-only providers and admit bigger or unknown sizes. When an item is unavailable during continuous preview, clear the old content and show a short message. Validate captured identity and read access before previewing. Close and release access on an empty or multiple selection, navigation, disable or dismissal. Ignore obsolete requests.
 - Use bilingual FileMint controls and a quiet mint selection on adaptive surfaces. Preview generation and file actions are user-initiated or governed by the explicit auto-preview switch. No background filesystem indexing, clipboard observation, path logging or new filesystem entitlements.
 
+## Session collection
+
+- Add to Collection / 加入收集区 is local to the drawer (selection menu,
+  actions or Command-Shift-S in the file list). Collect up to 100 ordinary
+  available files and folders in visible order across explicitly opened
+  directories. Skip repeated captures of the same entry. Never silently replace
+  a stale entry, truncate a batch or admit links, packages, placeholders,
+  protected app storage or special nodes. No file reads or directory traversal
+  on collection. Keep it independent of Paste, favorites and system clipboards.
+- A compact strip shows the count, expandable names with source folders,
+  individual removal and Clear. Preserve the collection through filtering and
+  navigation. Retain each grant only while needed. Remove dependent references
+  on grant retirement. Close or disable clears the entire collection. Nothing
+  persists or changes on disk by adding, removing or clearing references.
+- Drag All offers one file URL per item, copy only, to another app. Recheck
+  every identity, parent chain, grant and availability before handing off any
+  URL. Keep access through the drag and keep the collection after it ends.
+  After handoff the receiving application controls its use of URLs.
+- Copy Here preflights the complete collection against the independently
+  authorized current directory before any write. Reject duplicate destination
+  names, same-directory sources, descendants and collisions. Use the existing
+  exclusive drawer copy, preserving originals. Keep uncompleted references on
+  partial failure, remove only completed copies and report actual progress.
+
 ## Window and interaction
 
 - Command-K or the Actions button opens a compact action palette over the lower trailing corner of the drawer. Keep the files visible behind it. Name the current directory, selected item or multi-selection and show the actions available to that context. With an empty selection in an open directory, offer New Folder, Copy Directory Path, Find in Folder and New File, together with existing applicable directory actions. New Folder requests a name before creating. Copy Path is first for a single file, and Copy N Paths and Move to Folder are first for multiple items. Copy selected paths together in current list order, one per line, and retain the selection. Match bilingual labels and common synonyms such as 复制/拷贝 and 移动/归档. Use a focused action search field and the saved hint visibility. Up/Down and Return select and run a match. Escape, a second Command-K or clicking outside the palette cancels it and restores file-list focus and selection. Text composition, rename, other menus, owning sheets and drafts keep priority.

@@ -15,6 +15,20 @@
 
 动手前先更新[归属契约](../specs/SPEC.md)，按 [HARNESS](../specs/HARNESS.md) 选择验证。过去的观察见[验收记录](ACCEPTANCE.md)。
 
+## 开发版批量处理
+
+- [重命名预设](../specs/domains/file-tools.md#reusable-rename-presets)支持保存和复用多步规则与排序，载入后按本批文件重新预览。
+- [图片多尺寸导出](../specs/domains/resource-tools.md#actions)可一次生成多档副本，保留原图，按每张图的有效长边去重。
+
+[竞品对照与后续候选](research/2026-12-12-macos-file-workflows.md) · [实施与验收](tasks/2026-12-12-file-workflows.md)
+
+## 开发版收集区和项目变量
+
+- [临时收集区](../specs/domains/file-drawer.md#session-collection)支持从不同目录添加文件和文件夹并拷贝到独立目录。已用三个目录的样例文件验证整组拖到 Finder，原件和收集项均保留。移除引用和关闭抽屉不删除原件。
+- [项目变量](../specs/domains/creation.md#project-creation)可同时填充项目目录、相对路径和起始正文。未启用变量的旧结构仍使用字面路径。
+
+[实现范围与验证](tasks/2026-12-12-collection-and-projects.md)
+
 ## 待验收
 
 ### 文件名规则

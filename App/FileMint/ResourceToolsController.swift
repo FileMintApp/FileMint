@@ -8,12 +8,37 @@ import FileMintImages
 final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegate {
     static let shared = ResourceToolsController()
     @Published var options = ImageJobOptions()
+    @Published var resizeText = "" {
+        didSet {
+            options.resizeEdges = ImageJobOptions.parseResizeEdges(resizeText) ?? []
+            if tool == .resize && result == nil { message = nil }
+        }
+    }
+
+    var resizePreview: [Int]? {
+        guard let selectedInput, let source = dimensions[selectedInput.url] else { return nil }
+        return try? options.resizeTargets(for: source)
+    }
+
+    var resizeError: ResourceError? {
+        guard tool == .resize else { return nil }
+        guard !options.resizeEdges.isEmpty else { return .invalidOptions }
+        // Only check dimensions already available from on-demand thumbnails.
+        // The worker validates every source, including unpreviewed selections.
+        return dimensions.values.contains { (try? options.resizeTargets(for: $0)) == nil } ? .dimensionsTooLarge : nil
+    }
+
+    var canEditOptions: Bool {
+        guard let result, !isRunning, tool != .removeMetadata else { return false }
+        return result.failure != nil && result.completed == 0 && result.outputs.isEmpty
+    }
     @Published private(set) var inputs: [ImageInput] = []
     @Published private(set) var thumbnails: [URL: NSImage] = [:]
     @Published private(set) var dimensions: [URL: ImageDimensions] = [:]
     @Published var selectedIndex = 0
     @Published var editedText: String?
-    @Published private(set) var destination: URL?
+    @Published private var selectedDirectory: ImageOutputDirectory?
+    var destination: URL? { selectedDirectory?.url }
     @Published private(set) var isRunning = false
     @Published private(set) var isPreparing = false
     @Published private(set) var isCancelling = false
@@ -94,9 +119,10 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         language = FileMintPreferencesStore(fileURL: preferencesFile).load().language
         inputs = captured
         options = ImageJobOptions()
+        resizeText = String(options.longestEdge)
         if tool == .icons { options.format = .icns }
         if !formats.contains(options.format), let first = formats.first { options.format = first }
-        destination = nil
+        selectedDirectory = nil
         result = nil
         message = nil
         completed = 0
@@ -212,18 +238,32 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         picker.directoryURL = destination ?? inputs.first?.url.deletingLastPathComponent()
         picker.title = ResourceText.output.text(language)
         guard picker.runModal() == .OK, let url = picker.url else { return false }
-        if url.startAccessingSecurityScopedResource() { grantedFolders.append(url) }
-        destination = url
+        return selectDestination(url)
+    }
+
+    func selectDestination(_ url: URL) -> Bool {
+        guard !isRunning else { return false }
+        let started = url.startAccessingSecurityScopedResource()
+        do {
+            selectedDirectory = try ImageOutputDirectory(url)
+        } catch {
+            if started { url.stopAccessingSecurityScopedResource() }
+            message = ResourceError.accessDenied.message(language)
+            return false
+        }
+        if started { grantedFolders.append(url) }
         return true
     }
 
-    private func authorizeOutputs() throws -> [URL]? {
+    private func authorizeOutputs() throws -> (scopes: [URL], directories: [ImageOutputDirectory])? {
+        if tool == .ocr { return ([], []) }
         let directories = tool == .stitch ? [destination ?? inputs[0].url.deletingLastPathComponent()]
             : inputs.map { destination ?? $0.url.deletingLastPathComponent() }
         let settings = FileMintPreferencesStore(fileURL: preferencesFile)
         let preferences = settings.load(finderVolumes: finderVolumes)
         let remembered = RememberedFileAccess(preferencesFile: preferencesFile)
         var scopes: [URL] = []
+        var captured: [ImageOutputDirectory] = []
         var authorized = false
         defer { if !authorized { scopes.forEach { $0.stopAccessingSecurityScopedResource() } } }
         var seen = Set<URL>()
@@ -232,23 +272,25 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
             let roots = requiresFinderScope ? preferences.finderFolderURLs : nil
             scopes += FolderAccess.startSavedAccess(to: directory, in: preferences, requiresFinderScope: requiresFinderScope)
             scopes += remembered.start(for: directory, folder: true, mode: .write, roots: roots)
-            do { try FolderAccess.checkDirectory(directory, mode: W_OK); continue }
-            catch where FolderAccess.isPermissionError(error) {}
-            guard let chosen = requestWriteAccess(directory, language) else { return nil }
-            defer { chosen.stopAccessingSecurityScopedResource() }
-            guard chosen.resolvingSymlinksInPath().standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else {
-                message = FileMintStrings.text(.moveChooseExactFolder, language: language)
-                return nil
+            do { try FolderAccess.checkDirectory(directory, mode: W_OK) }
+            catch where FolderAccess.isPermissionError(error) {
+                guard let chosen = requestWriteAccess(directory, language) else { return nil }
+                defer { chosen.stopAccessingSecurityScopedResource() }
+                guard chosen.resolvingSymlinksInPath().standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else {
+                    message = FileMintStrings.text(.moveChooseExactFolder, language: language)
+                    return nil
+                }
+                if chosen.startAccessingSecurityScopedResource() { scopes.append(chosen) }
+                try FolderAccess.checkDirectory(directory, mode: W_OK)
+                let canonical = directory.resolvingSymlinksInPath().standardizedFileURL
+                let currentRoots = requiresFinderScope
+                    ? settings.load(finderVolumes: finderVolumes).finderFolderURLs : nil
+                scopes.append(try remembered.remember(chosen, target: canonical, folder: true, mode: .write, roots: currentRoots))
             }
-            if chosen.startAccessingSecurityScopedResource() { scopes.append(chosen) }
-            try FolderAccess.checkDirectory(directory, mode: W_OK)
-            let canonical = directory.resolvingSymlinksInPath().standardizedFileURL
-            let currentRoots = requiresFinderScope
-                ? settings.load(finderVolumes: finderVolumes).finderFolderURLs : nil
-            scopes.append(try remembered.remember(chosen, target: canonical, folder: true, mode: .write, roots: currentRoots))
+            captured.append(try selectedDirectory ?? ImageOutputDirectory(directory))
         }
         authorized = true
-        return scopes
+        return (scopes, captured)
     }
 
     func run() {
@@ -259,14 +301,19 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
             message = ResourceError.disabled.message(language)
             return
         }
+        if let resizeError {
+            message = resizeError == .invalidOptions ? ResourceText.invalidSizes.text(language) : resizeError.message(language)
+            return
+        }
         do { try options.validate(for: tool) }
         catch { message = ResourceError.invalidOptions.message(language); return }
-        let outputScopes: [URL]
+        let access: (scopes: [URL], directories: [ImageOutputDirectory])
         do {
-            guard let scopes = try tool == .ocr ? [] : authorizeOutputs() else { return }
-            outputScopes = scopes
+            guard let authorized = try authorizeOutputs() else { return }
+            access = authorized
         } catch {
             if (error as? FileInfoError) == .accessSaveFailed { message = FileInfoText.accessSaveFailed.text(language) }
+            else if let issue = error as? ResourceError { message = issue.message(language) }
             else { message = FolderAccess.isPermissionError(error) ? ResourceError.accessDenied.message(language) : error.localizedDescription }
             return
         }
@@ -284,11 +331,11 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         message = nil
         let worker = Task.detached(priority: .utility) {
             ImageProcessor.run(tool: tool, inputs: inputs, options: options, destination: destination,
-                canContinue: { canRead(selection) }, progress: progress)
+                authorizedDirectories: access.directories, canContinue: { canRead(selection) }, progress: progress)
         }
         self.worker = worker
         Task {
-            defer { outputScopes.forEach { $0.stopAccessingSecurityScopedResource() } }
+            defer { access.scopes.forEach { $0.stopAccessingSecurityScopedResource() } }
             let result = await worker.value
             self.result = result
             completed = result.completed
@@ -327,6 +374,11 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
 
     func saveText(in destination: URL) {
         guard tool == .ocr, hasText, !isRunning else { return }
+        let directory: ImageOutputDirectory
+        do {
+            if let selectedDirectory, selectedDirectory.url == destination { directory = selectedDirectory }
+            else { directory = try ImageOutputDirectory(destination) }
+        } catch { message = ResourceError.accessDenied.message(language); return }
         let selection = inputs.map(\.url)
         let permitted = inputPolicy(for: selection)
         let text = text
@@ -336,7 +388,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
             defer { isRunning = false; isSavingText = false }
             do {
                 let url = try await Task.detached(priority: .utility) {
-                    try ImageProcessor.saveText(text, in: destination) { permitted(selection) }
+                    try ImageProcessor.saveText(text, in: directory) { permitted(selection) }
                 }.value
                 result?.outputs.append(url)
                 message = ResourceText.saved.text(language)
@@ -345,11 +397,12 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
     }
 
     func showOutputs() {
-        if let outputs = result?.outputs, !outputs.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(outputs) }
+        guard let result, result.canRevealOutputs else { return }
+        NSWorkspace.shared.activateFileViewerSelecting(result.outputs)
     }
 
     func editOptions() {
-        guard !isRunning, result?.completed == 0, result?.failure != nil else { return }
+        guard canEditOptions else { return }
         result = nil
         message = nil
     }
@@ -365,6 +418,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         isPreparing = false
         let grants = grantedFolders
         grantedFolders = []
+        selectedDirectory = nil
         panel = nil
         inputs = []
         finderVolumes = []

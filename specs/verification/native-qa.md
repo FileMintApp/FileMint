@@ -106,6 +106,20 @@ handling, and checks quiet automatic preview and the manual pane's keyboard
 handoff between the file list and the Quick Look reader. Physical display
 changes, real protected-folder consent and full-screen Spaces require live
 acceptance on the corresponding setup.
+The drawer suite also collects three files from separate folders, checks the
+native drag writers, rejects a replaced source, copies the rest and tests
+revocation and close. Removing or relinking a destination favorite retires
+its history and blocks further copies without losing an independent picker grant.
+For a physical handoff, launch the signed Design QA app
+with `--verify-collection-drag`. Wait for `READY external collection drop`,
+open only `FileMint-Drop-Here` under its printed disposable QA_RUNTIME_ROOT
+in Finder. Use list view with the destination in front and the handle still
+visible. Drag the collection handle into the empty file list. The fixture
+requires an AppKit drag to begin with all three targets absent and end with
+the same session number and the copy operation. It checks all three original
+identities, independent copies, byte sequences and retained references, then
+exits. Require `PASS external collection drop` within three minutes. Keep
+actual handoff evidence separate from the automated writer checks.
 The Quick Search fixture covers the FileDraw launch command and its handoff to
 the file list. With the same signed fixture, `FILEMINT_TEMPLATE_QA_MODE=quick-search-drawer`
 checks that command in isolation from global shortcut registration.

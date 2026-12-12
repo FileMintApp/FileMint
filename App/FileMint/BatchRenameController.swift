@@ -35,6 +35,28 @@ struct BatchRenameRuleDraft: Identifiable, Equatable, Sendable {
 
     init(kind: Kind) { id = UUID(); self.kind = kind }
 
+    init(rule: BatchRenameRule) {
+        id = UUID()
+        switch rule {
+        case .replace(let search, let replacement):
+            kind = replacement.isEmpty ? .delete : .replace
+            text = search
+            self.replacement = replacement
+        case .prepend(let value): kind = .prepend; text = value
+        case .append(let value): kind = .append; text = value
+        case .uppercase: kind = .uppercase
+        case .lowercase: kind = .lowercase
+        case .number(let value):
+            kind = .numbering
+            start = String(value.start)
+            step = String(value.step)
+            width = String(value.width)
+            separator = value.separator
+            before = value.position == .before
+            if case .unified(let body) = value.body { unified = true; unifiedText = body }
+        }
+    }
+
     // The rule engine matches literal UTF-8. Canonically equivalent spellings
     // can therefore select different rows and must invalidate the old preview.
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -87,7 +109,37 @@ private final class BatchRenameStopToken: @unchecked Sendable {
 /// authorization and its busy guard throughout every awaited presentation.
 @MainActor
 final class BatchRenameController: NSObject, ObservableObject, NSWindowDelegate {
-    static let shared = BatchRenameController()
+    static let shared = BatchRenameController(presetStore: .init())
+
+    init(presetStore: BatchRenamePresetStore) {
+        self.presetStore = presetStore
+        super.init()
+    }
+
+    enum PresetDialog: Identifiable {
+        case save, update(BatchRenamePreset), remove(BatchRenamePreset), replaceDraft(BatchRenamePreset)
+
+        var id: BatchRenameText {
+            switch self {
+            case .save: .savePreset
+            case .update: .updatePreset
+            case .remove: .removePreset
+            case .replaceDraft: .replaceDraft
+            }
+        }
+    }
+
+    private let presetStore: BatchRenamePresetStore
+    private var savedDraft: [BatchRenameRuleDraft] = []
+    private(set) var examples: [BatchRenamePreset] = []
+    @Published private(set) var presets: [BatchRenamePreset] = []
+    @Published private(set) var selectedPreset: BatchRenamePreset?
+    @Published private(set) var presetLibraryError = false
+    @Published private(set) var isLoadingPresets = false
+    @Published private(set) var isSavingPreset = false
+    @Published private(set) var presetError: String?
+    @Published var presetDialog: PresetDialog?
+
     enum Mode: String, Sendable { case rules, nameList }
     typealias CheckTargets = @Sendable (BatchRenamePreview) throws -> BatchRenameTargetSnapshot
     typealias Execute = @Sendable (BatchRenamePlan, @Sendable () -> Bool) throws -> BatchRenameResult
@@ -137,9 +189,9 @@ final class BatchRenameController: NSObject, ObservableObject, NSWindowDelegate 
         panel != nil && session != nil && !closeRequested && !isRunning && result == nil
             && !isRecovery && !isUndo && !operationFailed
     }
-    private var acceptsEdits: Bool { isEditing && !isAwaitingReassignment }
+    private var acceptsEdits: Bool { isEditing && !isAwaitingReassignment && presetDialog == nil && !isSavingPreset }
     var canSubmit: Bool {
-        guard !isRunning, !isChecking, !isAwaitingReassignment, result == nil,
+        guard !isRunning, !isChecking, !isAwaitingReassignment, presetDialog == nil, !isSavingPreset, result == nil,
               !isRecovery, !operationFailed, !closeRequested else { return false }
         if isUndo { return undoPreview?.rows.isEmpty == false }
         return preview?.reference.revision == revision && preview?.canFreeze == true
@@ -212,6 +264,7 @@ final class BatchRenameController: NSObject, ObservableObject, NSWindowDelegate 
         }
         return await withCheckedContinuation { continuation in
             self.continuation = continuation
+            loadPresets()
             showPanel()
             invalidatePreview()
         }
@@ -272,6 +325,8 @@ final class BatchRenameController: NSObject, ObservableObject, NSWindowDelegate 
         previewWorker?.cancel()
         previewWorker = nil
         self.language = language
+        presets = []; examples = []; selectedPreset = nil; savedDraft = []
+        presetDialog = nil; presetError = nil; presetLibraryError = false; isLoadingPresets = false
         rules = []; mode = .rules; order = .ascending; listOrder = .ascending; listText = ""
         rows = []; preview = nil; session = nil; undoPreview = nil; selectedRowID = nil
         result = nil; message = nil; isChecking = false; isRunning = false; isStopping = false
@@ -312,6 +367,119 @@ final class BatchRenameController: NSObject, ObservableObject, NSWindowDelegate 
             await Task.yield()
             guard let self, let panel, self.panel === panel else { return }
             _ = self.focusExistingPanel()
+        }
+    }
+
+    // MARK: - Presets
+
+    private func loadPresets() {
+        examples = [
+            .init(name: text(.webNames), rules: [.lowercase, .replace(search: " ", replacement: "-"),
+                                                  .replace(search: "_", replacement: "-")]),
+            .init(name: text(.numberFirst), rules: [.number(.init(separator: "-", position: .before))]),
+            .init(name: text(.photoSequence), rules: [.number(.init(separator: "-", body: .unified(text(.photo))))])
+        ]
+        isLoadingPresets = true
+        let owner = presentationID, store = presetStore
+        Task {
+            let library = await Task.detached(priority: .userInitiated) { try? store.load() }.value
+            guard presentationID == owner else { return }
+            presets = library ?? []
+            presetLibraryError = library == nil
+            isLoadingPresets = false
+        }
+    }
+
+    var presetModified: Bool {
+        if let selectedPreset { return rules != savedDraft || order != selectedPreset.order }
+        return !rules.isEmpty
+    }
+
+    var canSavePreset: Bool {
+        acceptsEdits && mode == .rules && !rules.isEmpty && !isLoadingPresets && !presetLibraryError
+    }
+
+    func choosePreset(_ preset: BatchRenamePreset) {
+        guard acceptsEdits, mode == .rules, presets.contains(preset) || examples.contains(preset) else { return }
+        if presetModified {
+            presetDialog = .replaceDraft(preset)
+        } else {
+            applyPreset(preset)
+        }
+    }
+
+    private func applyPreset(_ preset: BatchRenamePreset) {
+        rules = preset.rules.map(BatchRenameRuleDraft.init(rule:))
+        savedDraft = rules
+        selectedPreset = preset
+        order = preset.order
+        invalidatePreview()
+    }
+
+    func cancelPresetDialog() {
+        guard !isSavingPreset else { return }
+        presetDialog = nil
+        presetError = nil
+    }
+
+    func confirmPreset(name: String = "") {
+        guard let dialog = presetDialog, isEditing, mode == .rules, !isSavingPreset, !isAwaitingReassignment else { return }
+        if case .replaceDraft(let preset) = dialog {
+            cancelPresetDialog()
+            applyPreset(preset)
+            return
+        }
+        guard !isLoadingPresets, !presetLibraryError else { return }
+        let previous = presets, store = presetStore
+        var next = previous
+        var selection = selectedPreset
+        var baseline = savedDraft
+        do {
+            switch dialog {
+            case .save, .update:
+                baseline = rules
+                let rules = try baseline.enumerated().map { try $0.element.rule(index: $0.offset) }
+                try BatchRenameRuleEngine.validate(rules, rowCount: rows.count)
+                if case .update(let original) = dialog {
+                    guard let index = next.firstIndex(of: original) else { return }
+                    next[index] = .init(id: original.id, name: name, rules: rules, order: order)
+                    selection = next[index]
+                } else {
+                    next.append(.init(name: name, rules: rules, order: order))
+                    selection = next.last
+                }
+            case .remove(let original):
+                next.removeAll { $0.id == original.id }
+                if selectedPreset?.id == original.id { selection = nil; baseline = [] }
+            case .replaceDraft: return
+            }
+        } catch {
+            presetError = describe(error)
+            return
+        }
+        isSavingPreset = true
+        Task { [next, selection, baseline] in
+            defer { isSavingPreset = false }
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try store.save(next, replacing: previous)
+                }.value
+                presets = next
+                selectedPreset = selection
+                savedDraft = baseline
+                presetError = nil
+                presetDialog = nil
+            } catch {
+                let key: BatchRenameText = switch error as? BatchRenamePresetError {
+                case .invalidName: .invalidPresetName
+                case .duplicateName: .duplicatePreset
+                case .invalidRules: .invalidPresetRules
+                case .full: .presetLimit
+                case .changed: .presetChanged
+                default: .presetSaveFailed
+                }
+                presetError = text(key)
+            }
         }
     }
 
@@ -530,6 +698,7 @@ final class BatchRenameController: NSObject, ObservableObject, NSWindowDelegate 
         stopToken.stop()
     }
     func requestClose() {
+        if presetDialog != nil || isSavingPreset { cancelPresetDialog(); return }
         if isRunning { requestStop(); return }
         guard !closeRequested else { return }
         closeRequested = true

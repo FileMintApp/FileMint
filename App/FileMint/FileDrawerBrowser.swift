@@ -360,6 +360,7 @@ struct FileDrawerBrowser: NSViewRepresentable {
         }
 
         func finishDrag() {
+            guard !dragEntries.isEmpty else { return }
             dragEntries = []
             if model.dragging { model.dragging = false }
         }
@@ -499,6 +500,10 @@ private final class DrawerCollection: NSCollectionView {
         case .escape:
             if !event.isARepeat {
                 if model.hasPreview { model.closePreview() } else { model.close() }
+            }
+        case .file(.collect):
+            if let session = model.captureActionSession() {
+                model.performContextAction(.collect, session: session, find: nil)
             }
         case .file(.copyPaths) where model.selection.isEmpty: FileDrawerAction.copyDirectoryPath.run(model)
         case let .file(action): action.run(model)

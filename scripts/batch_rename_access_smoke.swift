@@ -2,7 +2,7 @@ import Darwin
 import FileMintCore
 import Foundation
 
-/// Exercises real permission failures against disposable grant stores only.
+/// Exercises production stores against disposable private files only.
 @main
 @MainActor
 struct BatchRenameAccessSmoke {
@@ -18,6 +18,21 @@ struct BatchRenameAccessSmoke {
         guard CommandLine.arguments.count == 3 else { throw Failure(message: "Expected mode and fixture root") }
         let mode = CommandLine.arguments[1]
         let root = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+        if mode == "writer-A" || mode == "writer-B" {
+            let store = BatchRenamePresetStore(file: root.appendingPathComponent("presets.json"))
+            let snapshot = try store.load()
+            let preset = BatchRenamePreset(name: "\(mode)-\(snapshot.count)", rules: [.prepend(mode)])
+            print("ready")
+            fflush(nil)
+            guard readLine() == "save" else { throw Failure(message: "Missing preset race signal") }
+            do {
+                try store.save(snapshot + [preset], replacing: snapshot)
+                print("saved")
+            } catch BatchRenamePresetError.changed {
+                print("changed")
+            }
+            return
+        }
         let parent = root.appendingPathComponent("items", isDirectory: true).standardizedFileURL
         let items = ["a.txt", "b.txt"].map { parent.appendingPathComponent($0) }
         if mode == "setup" {

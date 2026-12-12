@@ -45,6 +45,7 @@ public struct FileDrawerTrashReceipt: Sendable {
 public final class FileDrawerDirectory: Sendable {
     private let handle: RenameDirectory
     private let parent: FileDrawerDirectory?
+    fileprivate let caseSensitiveNames: Bool
     public let rootURL: URL
     public var url: URL { handle.url }
     public var identity: BatchRenameIdentity { handle.identity }
@@ -60,6 +61,7 @@ public final class FileDrawerDirectory: Sendable {
             throw FileMoveError.invalidDestination
         }
         handle = try RenameDirectory(canonical, expected: identity)
+        caseSensitiveNames = fpathconf(handle.fd, _PC_CASE_SENSITIVE) == 1
         rootURL = canonical
         parent = nil
         try validate()
@@ -69,6 +71,7 @@ public final class FileDrawerDirectory: Sendable {
         self.parent = parent
         rootURL = parent.rootURL
         handle = try RenameDirectory(parent: parent.handle, component: entry.name, expected: entry.identity)
+        caseSensitiveNames = fpathconf(handle.fd, _PC_CASE_SENSITIVE) == 1
         try validate()
     }
 
@@ -453,5 +456,86 @@ public final class FileDrawerDirectory: Sendable {
         if (try? BatchRenameIdentity.at(name, in: handle.fd)) == stage.identity {
             _ = unlinkat(handle.fd, name, AT_REMOVEDIR)
         }
+    }
+}
+
+public enum FileDrawerCollectionError: Error, Equatable, Sendable {
+    case full, staleEntry, unsupported, duplicateNames, sameFolder
+}
+
+/// Retain the caller's sandbox grant with each pinned directory. Neither a
+/// selection nor a URL alone is authority to export or copy the current occupant.
+public struct FileDrawerCollection<Grant: Sendable>: Sendable {
+    public struct Item: Identifiable, Sendable {
+        public var id: URL { entry.url }
+        public let directory: FileDrawerDirectory
+        public let entry: FileDrawerEntry
+        public let grant: Grant
+    }
+
+    public static var capacity: Int { 100 }
+    public private(set) var items: [Item] = []
+    public init() {}
+
+    /// A rejected batch leaves earlier captures untouched. The drawer validates
+    /// each incoming entry on the action worker before updating this value.
+    @discardableResult
+    public mutating func add(_ entries: [FileDrawerEntry], from directory: FileDrawerDirectory, grant: Grant) throws -> Int {
+        // The same entry can have several URL spellings. Keep distinct hard
+        // links by keying on parent and name, then check the captured object.
+        func key(_ entry: FileDrawerEntry) -> Data {
+            RenameNamePolicy.namespaceKey(entry.name, caseSensitive: directory.caseSensitiveNames)
+        }
+        var known = [Data: BatchRenameIdentity]()
+        for item in items where item.directory.identity == directory.identity {
+            known[key(item.entry)] = item.entry.identity
+        }
+        let paths = Set(items.map(\.id))
+        var additions: [Item] = []
+        for entry in entries {
+            guard (entry.canPreview || entry.canEnterDirectory), entry.parentIdentity == directory.identity,
+                  entry.url.deletingLastPathComponent().path == directory.url.path else {
+                throw FileDrawerCollectionError.unsupported
+            }
+            let name = key(entry)
+            if let previous = known[name] {
+                guard previous == entry.identity else { throw FileDrawerCollectionError.staleEntry }
+                continue
+            }
+            // A newly opened replacement parent can have the same URL.
+            guard !paths.contains(entry.url) else { throw FileDrawerCollectionError.staleEntry }
+            guard items.count + additions.count < Self.capacity else { throw FileDrawerCollectionError.full }
+            known[name] = entry.identity
+            additions.append(Item(directory: directory, entry: entry, grant: grant))
+        }
+        items += additions
+        return additions.count
+    }
+
+    public mutating func remove(where predicate: (Item) -> Bool) { items.removeAll(where: predicate) }
+
+    /// Validate the entire selection before publishing the first URL or copy.
+    public func validate(forCopyTo target: FileDrawerDirectory? = nil) throws {
+        var names = Set<Data>()
+        guard !items.isEmpty else { throw FileDrawerCollectionError.unsupported }
+        for item in items {
+            try Task.checkCancellation()
+            do { try item.directory.validateCollectionEntry(item.entry) }
+            catch { throw FileDrawerCollectionError.staleEntry }
+            if let target {
+                guard target.identity != item.directory.identity else { throw FileDrawerCollectionError.sameFolder }
+                guard names.insert(RenameNamePolicy.namespaceKey(item.entry.name, caseSensitive: target.caseSensitiveNames)).inserted
+                else { throw FileDrawerCollectionError.duplicateNames }
+                try item.directory.validateTransfer([item.entry], to: target, move: false)
+            }
+        }
+    }
+}
+
+extension FileDrawerDirectory {
+    public func validateCollectionEntry(_ entry: FileDrawerEntry) throws {
+        let fresh = try refreshed(entry)
+        guard fresh.canEnterDirectory || fresh.canPreview else { throw FileDrawerCollectionError.unsupported }
+        try validateAction(fresh)
     }
 }

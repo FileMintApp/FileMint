@@ -206,7 +206,7 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 
 - Templates & Types manages named, reusable structures in local preferences.
   Add, edit and remove structures independently of file templates. Each row
-  specifies a relative directory or literal relative filename and an exact
+  specifies a relative directory or relative filename and an exact
   enabled text or Office template ID. Include implicit parent directories once.
   Missing, ambiguous, disabled or suffix-incompatible references require repair,
   never substitute another template. No package export or Finder registration.
@@ -217,6 +217,13 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   paths, or file/directory conflicts. Use [project creation](creation.md#project-creation).
   Distinguish structure-name errors from invalid project folder names. Keep
   the path, source and row actions identifiable while editing a long list.
+- Structures use literal paths by default, including saved structures without
+  a root pattern. An explicit per-structure switch enables a root-name pattern
+  containing `{{project}}` and permits `{{client}}`, `{{project}}`, `{{date}}`
+  and `{{year}}` in it and individual path components. Reject malformed or
+  unsupported path tokens, unsafe components and nonliteral file suffixes.
+  Keep the editor draft on errors. Explain the same variables in starter text.
+  Save only the pattern and structure, never the values used for one project.
 
 ## Working context
 

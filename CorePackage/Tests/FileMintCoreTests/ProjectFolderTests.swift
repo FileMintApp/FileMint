@@ -29,6 +29,186 @@ struct ProjectFolderTests {
             templates: settings.templates, capturedAt: Date(timeIntervalSince1970: 1_767_225_600))
     }
 
+    @Test func parametersResolveOnceAcrossRootPathsTextAndOffice() throws {
+        try fixture { parent in
+            var settings = try preferences()
+            let instant = CreationContentResolver.exampleDate
+            settings.templates[settings.templates.count - 1].content =
+                "{{project}} | {{client}} | {{date}} | {{year}} | {{fileName}} | {{literal}}"
+            let structure = ProjectFolderTemplate(name: "Delivery", entries: [
+                .init(path: "{{year}}/{{client}}/{{project}}-{{date}}.md", templateID: "brief"),
+                .init(path: "{{client}}-Budget.xlsx", templateID: "excel-workbook"),
+                .init(path: "Assets/{{project}}")
+            ], rootPattern: "{{client}}-{{project}}-{{year}}")
+            try settings.saveProjectTemplate(structure)
+            let store = FileMintPreferencesStore(fileURL: parent.appendingPathComponent("prefs.json"))
+            try store.save(settings)
+            let reloaded = store.load()
+            #expect(reloaded.projectTemplates.last == structure)
+            let plan = try ProjectFolderPreview(structure: structure, rootName: "海岸{{client}}", parent: parent,
+                templates: reloaded.templates, capturedAt: instant, client: "Mint{{year}}")
+            #expect(plan.rootName == "Mint{{year}}-海岸{{client}}-2026")
+            #expect(plan.items.map(\.path) == ["2026", "2026/Mint{{year}}",
+                "2026/Mint{{year}}/海岸{{client}}-2026-01-01.md", "Mint{{year}}-Budget.xlsx", "Assets", "Assets/海岸{{client}}"])
+            let body = "海岸{{client}} | Mint{{year}} | 2026-01-01 | 2026 | 海岸{{client}}-2026-01-01.md | {{literal}}"
+            #expect(plan.items[2].textExcerpt == body)
+            #expect(plan.items[3].textExcerpt == nil)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path) == ["prefs.json"])
+            let output = try plan.create(in: reloaded)
+            #expect(try Data(contentsOf: output.appendingPathComponent(plan.items[2].path)) == Data(body.utf8))
+            let office = try #require(reloaded.templates.first { $0.id == "excel-workbook" }?.document)
+            #expect(try Data(contentsOf: output.appendingPathComponent("Mint{{year}}-Budget.xlsx")) ==
+                DocumentTemplateStore().data(for: office))
+            let saved = try String(contentsOf: parent.appendingPathComponent("prefs.json"), encoding: .utf8)
+            #expect(!saved.contains("海岸") && !saved.contains("Mint{{year}}"))
+        }
+    }
+
+    @Test func literalStructuresAndStandaloneTextDoNotAdoptProjectTokens() throws {
+        try fixture { parent in
+            var settings = try preferences()
+            let text = "{{project}} / {{client}} / {{year}}"
+            settings.templates[settings.templates.count - 1].content = text
+            let literal = ProjectFolderTemplate(name: "Legacy", entries: [.init(path: "{{project}}/{{client}}.md", templateID: "brief")])
+            let encoded = try JSONEncoder().encode(literal)
+            #expect(!String(decoding: encoded, as: UTF8.self).contains("rootPattern"))
+            let legacy = try JSONDecoder().decode(ProjectFolderTemplate.self, from: encoded)
+            try settings.saveProjectTemplate(legacy)
+            let plan = try ProjectFolderPreview(structure: legacy, rootName: "{{client}}", parent: parent,
+                templates: settings.templates, capturedAt: CreationContentResolver.exampleDate, client: "Client")
+            #expect(plan.rootName == "{{client}}" && plan.items.last?.path == "{{project}}/{{client}}.md")
+            #expect(plan.items.last?.textExcerpt == "{{project}} / {{client}} / 2026")
+            let template = try #require(settings.templates.last)
+            #expect(try TemplateRenderer.render(template, context: .init(fileName: "A.md", createdAt: CreationContentResolver.exampleDate))
+                    == "{{project}} / {{client}} / 2026")
+        }
+    }
+
+    @Test func missingUnsafeAmbiguousOrStaleParametersLeaveDestinationEmpty() throws {
+        try fixture { parent in
+            var settings = try preferences()
+            let base = ProjectFolderTemplate(name: "Example", entries: [
+                .init(path: "{{client}}"), .init(path: "notes/meeting.md", templateID: "brief")
+            ], rootPattern: "{{project}}")
+            try settings.saveProjectTemplate(base)
+            func materialize(_ structure: ProjectFolderTemplate, client: String, project: String = "Q1") throws -> ProjectFolderPreview {
+                try .init(structure: structure, rootName: project, parent: parent, templates: settings.templates, client: client)
+            }
+            #expect(throws: ProjectFolderError.missingClient) { try materialize(base, client: "") }
+            for client in ["a/b", ".", "..", " ../x", "name:", "a\\b", " ", "a\nb", String(repeating: "a", count: 256)] {
+                #expect(throws: ProjectFolderError.invalidClient) { try materialize(base, client: client) }
+            }
+            #expect(throws: ProjectFolderError.conflictingPaths) { try materialize(base, client: "NOTES") }
+            #expect(throws: ProjectFolderError.invalidPath) { try materialize(base, client: "Unsafe.app") }
+            #expect(throws: ProjectFolderError.invalidName) { try materialize(base, client: "A", project: "../escape") }
+            for token in ["{{unknown}}", "{{project", "{{{project}}}", "bad}}", "{{client}}"] {
+                var bad = base
+                bad.rootPattern = token
+                #expect(throws: ProjectFolderError.invalidPattern) { try bad.validate(templates: settings.templates) }
+            }
+            var invalid = base
+            invalid.entries[0].path = "{{unbound}}"
+            #expect(throws: ProjectFolderError.invalidPattern) { try invalid.validate(templates: settings.templates) }
+            invalid.entries[0].path = "{{project}}-{{client}}"
+            #expect(throws: ProjectFolderError.invalidPath) {
+                try materialize(invalid, client: String(repeating: "x", count: 254))
+            }
+            let plan = try materialize(base, client: "ABC")
+            settings.projectTemplates[1].rootPattern = "Revised-{{project}}"
+            #expect(throws: ProjectFolderError.stalePreview) { try plan.create(in: settings) }
+            var bodyOnly = base
+            bodyOnly.entries.removeFirst()
+            settings.templates[settings.templates.count - 1].content = "{{client}}"
+            #expect(throws: ProjectFolderError.missingClient) { try materialize(bodyOnly, client: "") }
+            settings.templates[settings.templates.count - 1].content = String(repeating: "界", count: 1024)
+            let excerpt = try #require(try materialize(bodyOnly, client: "").items.last?.textExcerpt)
+            #expect(excerpt == String(repeating: "界", count: 682) + "…")
+            #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path).isEmpty)
+        }
+    }
+
+    @Test func creationRechecksImportedOfficeBytesInTheOriginalStoreBeforeStaging() throws {
+        try fixture { parent in
+            let directory = parent.appendingPathComponent("Library", isDirectory: true)
+            let store = DocumentTemplateStore(directory: directory)
+            let original = parent.appendingPathComponent("Original.docx")
+            let bytes = try store.data(for: BuiltInDocumentTemplate.word.reference)
+            try bytes.write(to: original)
+            let reference = try store.importDocument(at: original)
+            let asset = directory.appendingPathComponent(reference.id.uuidString + ".docx")
+            var source = BuiltInDocumentTemplate.word.template
+            source.document = reference
+            let structure = ProjectFolderTemplate(name: "Office", entries: [
+                .init(path: "{{project}}.docx", templateID: source.id)
+            ], rootPattern: "{{project}}")
+            var settings = FileMintPreferences.default
+            settings.templates = [source]
+            try settings.saveProjectTemplate(structure)
+            let plan = try ProjectFolderPreview(structure: structure, rootName: "Project", parent: parent,
+                                               templates: settings.templates, assets: store)
+            var damaged = bytes
+            damaged[0] ^= 1
+            try damaged.write(to: asset)
+            #expect(throws: ProjectFolderError.stalePreview) {
+                try plan.create(in: settings) { _ in Issue.record("Staged a file from a corrupt asset") }
+            }
+            #expect(try Data(contentsOf: asset) == damaged)
+            try bytes.write(to: asset)
+            let valid = try ProjectFolderPreview(structure: structure, rootName: "Valid", parent: parent,
+                                                templates: settings.templates, assets: store)
+            let created = try valid.create(in: settings)
+            #expect(try Data(contentsOf: created.appendingPathComponent("Valid.docx")) == bytes)
+            try store.remove(reference)
+            #expect(throws: ProjectFolderError.stalePreview) {
+                try plan.create(in: settings) { _ in Issue.record("Staged a file from a missing asset") }
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path).sorted() ==
+                ["Library", "Original.docx", "Valid"])
+            #expect(try Data(contentsOf: original) == bytes)
+        }
+    }
+
+    @Test func canonicallyEquivalentEditsStillInvalidatePreviewBytes() throws {
+        try fixture { parent in
+            var settings = try preferences()
+            settings.templates[settings.templates.count - 1].content = "{{project}} café"
+            let structure = ProjectFolderTemplate(name: "Delivery", entries: [
+                .init(path: "Café/{{project}}.md", templateID: "brief")
+            ], rootPattern: "Café-{{project}}")
+            try settings.saveProjectTemplate(structure)
+            let plan = try ProjectFolderPreview(structure: structure, rootName: "Q1", parent: parent,
+                                               templates: settings.templates)
+            var modified = settings
+            modified.templates[modified.templates.count - 1].content = "{{project}} cafe\u{301}"
+            #expect(throws: ProjectFolderError.stalePreview) { try plan.create(in: modified) }
+            modified = settings
+            modified.projectTemplates[1].entries[0].path = "Cafe\u{301}/{{project}}.md"
+            #expect(throws: ProjectFolderError.stalePreview) { try plan.create(in: modified) }
+            modified = settings
+            modified.projectTemplates[1].rootPattern = "Cafe\u{301}-{{project}}"
+            #expect(throws: ProjectFolderError.stalePreview) { try plan.create(in: modified) }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path).isEmpty)
+        }
+    }
+
+    @Test func leadingPeriodIsRejectedEvenWhenJoinedToACombiningMark() throws {
+        try fixture { parent in
+            var settings = try preferences()
+            let hidden = ".\u{301}Project"
+            var template = ProjectFolderTemplate(name: "Example", entries: [.init(path: "Files")],
+                                                 rootPattern: ".\u{301}{{project}}")
+            #expect(throws: ProjectFolderError.invalidName) { try settings.saveProjectTemplate(template) }
+            for pattern: String? in [nil, "{{project}}", "{{client}}-{{project}}"] {
+                template.rootPattern = pattern
+                #expect(throws: ProjectFolderError.invalidName) {
+                    try ProjectFolderPreview(structure: template, rootName: hidden, parent: parent,
+                                             templates: settings.templates, client: hidden)
+                }
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path).isEmpty)
+        }
+    }
+
     @Test func savedTreeMatchesPreviewAndVerifiedOfficeBytes() throws {
         try fixture { parent in
             let store = FileMintPreferencesStore(fileURL: parent.appendingPathComponent("prefs.json"))

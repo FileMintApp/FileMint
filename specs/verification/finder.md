@@ -78,6 +78,9 @@ rejection, and strict legacy/operation identity checks.
 subprocesses. Denying chmod on the published pathname must not break a save;
 denying temporary-file permission changes must preserve the previous readable
 cache or its absence, for both updates and first saves, without temporary leaks.
+The same check starts two preset writers with an identical snapshot before
+first save and each replacement. Require one saved edit, one stale edit and
+exactly the winning names and rules in the private library.
 The signed batch-rename fixture exercises the production access adapter with
 isolated grant stores: valid bookmark restoration, renewal on invalid/replaced
 authority and operation-bookmark access despite a damaged reusable cache. Its

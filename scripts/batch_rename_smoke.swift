@@ -76,6 +76,8 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
                 try await interruptedRecovery(root: root)
                 print("CHECK native previews and keyboard")
                 try await workspaceScenarios(root: root)
+                print("CHECK reusable rule presets")
+                try await presetScenarios(root: root)
                 try await previewScenarios(root: root)
                 try await transitionScenarios(root: root)
                 print("CHECK serialized coordinator")
@@ -377,7 +379,7 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
                 return try Self.prepared(root: directory, selection: Self.fixture(directory, names: names))
             }.value
             NSApp.appearance = NSAppearance(named: appearance)
-            let controller = BatchRenameController()
+            let controller = BatchRenameController(presetStore: .init(file: directory.appendingPathComponent("presets.json")))
             activeController = controller
             let presentation = Task {
                 try await controller.present(session: session, language: language, checkTargets: { preview in
@@ -419,6 +421,10 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
             controller.selectedRowID = controller.rows.first?.id
             try await Task.sleep(for: .milliseconds(180))
             try render(panel, to: root.appendingPathComponent("workspace-minimum-\(language.rawValue).png"))
+            if let table = descendant(in: panel.contentView, matching: { (view: NSTableView) in view.numberOfColumns == 3 }) {
+                try require(table.rect(ofColumn: 2).maxX <= table.visibleRect.maxX + 1,
+                            "Status column is clipped at minimum window size")
+            }
             try require(controller.selectedRow?.target == "\(draft.unifiedText)_001", "Full-name details lost the selected item")
             controller.chooseMode(.nameList)
             controller.setListText(Array(repeating: "Duplicate", count: 8).joined(separator: "\n"))
@@ -452,12 +458,121 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func presetScenarios(root: URL) async throws {
+        let store = BatchRenamePresetStore(file: root.appendingPathComponent("saved-presets.json"))
+        for index in 0...1 {
+            let directory = root.appendingPathComponent("presets-\(index)", isDirectory: true)
+            let names = index == 0 ? ["First.txt", "Second.txt"] : ["Page 3.JPG", "Page 10.JPG"]
+            let (service, session) = try await Task.detached(priority: .userInitiated) {
+                try Self.prepared(root: directory, selection: Self.fixture(directory, names: names))
+            }.value
+            let controller = BatchRenameController(presetStore: store)
+            activeController = controller
+            let presentation = Task {
+                try await controller.present(session: session, language: index == 0 ? .chinese : .english,
+                    checkTargets: { try service.observeTargets(preview: $0, session: session) },
+                    execute: { try service.execute(plan: $0, session: session, shouldContinue: $1) })
+            }
+            try await waitUntil { controller.isEditing && !controller.isChecking && !controller.isLoadingPresets }
+            let panel = try unwrap(NSApp.windows.first { $0.delegate === controller && $0.isVisible }, "Missing presets window")
+            try require(!controller.presetLibraryError && controller.rules.isEmpty && !controller.canSubmit,
+                        "Opening a batch reused an old draft")
+            controller.chooseMode(.nameList)
+            controller.setListText("Private List A\nPrivate List B")
+            try require(!controller.canSavePreset, "Name list enabled rule persistence")
+            controller.chooseMode(.rules)
+            if index == 0 {
+                controller.choosePreset(try unwrap(controller.examples.last, "Missing stock preset"))
+                var number = try unwrap(controller.rules.first, "Example did not create a numbering rule")
+                number.unifiedText = "Coast"
+                number.text = "Inactive field"
+                number.start = "7"
+                number.step = "2"
+                controller.updateRule(number)
+                controller.chooseOrder(.descending)
+                try await waitUntil { controller.canSubmit }
+                try require(controller.presetModified && controller.canSavePreset, "Edited example cannot be saved")
+                controller.presetDialog = .save
+                try await waitUntil { panel.attachedSheet != nil }
+                try require(!controller.canSubmit, "A preset sheet allowed a rename")
+                controller.confirmPreset(name: "Delivery")
+                try await waitUntil { !controller.isSavingPreset && panel.attachedSheet == nil }
+                try require(controller.presets.count == 1 && !controller.presetModified, "Preset was not saved")
+                let data = try String(contentsOf: store.file, encoding: .utf8)
+                try require(!data.contains("Private List") && !data.contains("Inactive field") && !data.contains("First.txt") &&
+                            !data.contains("Second.txt"), "Unrelated inputs were persisted")
+            } else {
+                let saved = try unwrap(controller.presets.first, "New controller did not restore presets")
+                let occupied = session.parentURL.appendingPathComponent("Coast-007.JPG")
+                try Data("other".utf8).write(to: occupied, options: .withoutOverwriting)
+                controller.choosePreset(saved)
+                try await waitUntil { !controller.isChecking }
+                try require(!controller.canSubmit && controller.hasRowErrors && controller.rows.first?.isError == true,
+                            "New selection bypassed an occupied target")
+                try FileManager.default.moveItem(at: occupied, to: directory.appendingPathComponent("held.jpg"))
+                controller.choosePreset(saved)
+                try require(controller.isChecking && !controller.canSubmit, "Applying a preset reused a checked preview")
+                try await waitUntil { controller.canSubmit }
+                try require(controller.rows.map(\.original) == ["Page 10.JPG", "Page 3.JPG"] &&
+                            controller.rows.map(\.target) == ["Coast-007.JPG", "Coast-009.JPG"],
+                            "Restored rule, sort or suffix changed")
+                controller.chooseMode(.nameList)
+                try await waitUntil { panel.attachedSheet != nil && controller.isAwaitingReassignment }
+                try await confirmReassignment(panel: panel)
+                try await waitUntil { !controller.isChecking && controller.mode == .nameList }
+                try require(controller.listText == "Private List A\nPrivate List B", "Applying a preset changed list text")
+                controller.chooseMode(.rules)
+                controller.addRule(.lowercase)
+                try await waitUntil { controller.canSubmit }
+                controller.choosePreset(saved)
+                try require(controller.presetDialog?.id == .replaceDraft && !controller.canSubmit,
+                            "Edited preset was replaced without confirmation")
+                try await waitUntil { panel.attachedSheet != nil }
+                let sheet = try unwrap(panel.attachedSheet, "Missing preset replacement confirmation")
+                // Use the same key-window setup as the reassignment keyboard checks.
+                NSApp.activate(ignoringOtherApps: true)
+                sheet.makeKeyAndOrderFront(nil)
+                try await waitUntil { sheet.isKeyWindow }
+                try sendKey("\u{1b}", code: 53, modifiers: [], window: sheet)
+                try await waitUntil { panel.attachedSheet == nil }
+                try require(controller.isEditing && controller.rules.count == 2 && controller.presetModified,
+                            "Cancelling preset replacement lost edits")
+                controller.presetDialog = .save
+                try await waitUntil { panel.attachedSheet != nil }
+                controller.confirmPreset(name: "DELIVERY")
+                try await waitUntil { !controller.isSavingPreset && controller.presetError != nil }
+                try require(controller.presetError == controller.text(.duplicatePreset) && controller.presets == [saved],
+                            "Duplicate save discarded the original or dismissed the draft")
+                controller.cancelPresetDialog()
+                try await waitUntil { panel.attachedSheet == nil }
+                controller.presetDialog = .update(saved)
+                try await waitUntil { panel.attachedSheet != nil }
+                controller.confirmPreset(name: "Delivery v2")
+                try await waitUntil { !controller.isSavingPreset && panel.attachedSheet == nil }
+                let updated = try unwrap(try store.load().first, "Updated preset was not stored")
+                try require(updated.id == saved.id && updated.name == "Delivery v2" && updated.rules.count == 2,
+                            "Updating a preset did not retain its identity and rules")
+                controller.presetDialog = .remove(updated)
+                try await waitUntil { panel.attachedSheet != nil }
+                controller.confirmPreset()
+                try await waitUntil { !controller.isSavingPreset && panel.attachedSheet == nil }
+                try require(try store.load().isEmpty && controller.rules.count == 2 && controller.canSubmit,
+                            "Deleting a preset lost the active draft")
+            }
+            controller.requestClose()
+            _ = try await presentation.value
+            activeController = nil
+            try require(try String(contentsOf: session.parentURL.appendingPathComponent(names[0]), encoding: .utf8) == "original-0",
+                        "Managing presets performed an implicit rename")
+        }
+    }
+
     private func transitionScenarios(root: URL) async throws {
         let directory = root.appendingPathComponent("transitions", isDirectory: true)
         let (service, session) = try await Task.detached(priority: .userInitiated) {
             try Self.prepared(root: directory, selection: Self.fixture(directory, names: ["Alpha.txt", "Beta.txt"]))
         }.value
-        let controller = BatchRenameController()
+        let controller = BatchRenameController(presetStore: .init(file: directory.appendingPathComponent("presets.json")))
         activeController = controller
         let presentation = Task {
             try await controller.present(session: session, language: .english,
@@ -628,7 +743,7 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
             }.value
             NSApp.appearance = NSAppearance(named: appearance)
             let gate = RenameSmokePreviewGate()
-            let controller = BatchRenameController()
+            let controller = BatchRenameController(presetStore: .init(file: directory.appendingPathComponent("presets.json")))
             activeController = controller
             let presentation = Task {
                 try await controller.present(session: session, language: language, checkTargets: { preview in
@@ -716,7 +831,7 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
             let selected = try Self.fixture(directory, names: (0..<1_000).map { "Item-\($0).txt" })
             return try Self.prepared(root: directory, selection: selected)
         }.value
-        let controller = BatchRenameController()
+        let controller = BatchRenameController(presetStore: .init(file: directory.appendingPathComponent("presets.json")))
         activeController = controller
         let presentation = Task {
             try await controller.present(session: session, language: .english, checkTargets: { preview in
@@ -801,7 +916,7 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
         let ticketsDirectory = directory.appendingPathComponent("tickets", isDirectory: true)
         let tickets = FileOperationTicketStore(directory: ticketsDirectory)
         let pending = PendingFileMoveStore(file: directory.appendingPathComponent("pending-move.json"))
-        let controller = BatchRenameController()
+        let controller = BatchRenameController(presetStore: .init(file: directory.appendingPathComponent("presets.json")))
         activeController = controller
         var feedback: [String] = []
         let operations = BatchRenameOperations(store: BatchRenameStore(directory: directory.appendingPathComponent("rename-state")),
@@ -882,7 +997,7 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
         var feedback: [String] = []
         let operations = BatchRenameOperations(store: store,
             accessStore: BatchRenameAccessStore(file: root.appendingPathComponent("rename-folder-access.json")),
-            controller: BatchRenameController(),
+            controller: BatchRenameController(presetStore: .init(file: root.appendingPathComponent("presets.json"))),
             preferencesFile: preferencesFile, feedback: { feedback.append($0) })
         try require(store.status().hasUnresolvedOperation && store.status().isCorrupt, "Synthetic corrupt record not blocked")
         for stage in ["cancel confirmation", "cancel save panel"] {
@@ -911,12 +1026,12 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
         NSApp.sendEvent(event)
     }
 
-    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
+    private func waitUntil(line: Int = #line, _ condition: @MainActor () -> Bool) async throws {
         for _ in 0..<300 {
             if condition() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        throw RenameSmokeFailure(message: "Native condition timed out")
+        throw RenameSmokeFailure(message: "Native condition timed out at line \(line)")
     }
 
     private func require(_ condition: Bool, _ label: String) throws {

@@ -35,7 +35,11 @@ File creation, templates, image processing and text recognition run on your Mac.
 
 **Project folders and template library (development preview).** Local settings store relative paths, starter template references, groups, pin order and guide visibility. Template packages include group names. Project structures and pin order stay local. Selecting a project destination grants temporary access for that session. Library queries and the first-file result stay in memory.
 
+**Collection and project variables (development preview).** The drawer retains collected references and their access only for the current session. Dragging the group out shares file URLs with the receiving app. Structures save naming patterns. Project names, clients and dates entered for a single run are used for preview and output and stay out of preferences.
+
 **Folder access.** Your chosen folder locations and permission bookmarks are stored locally. Review or remove remembered folder grants in **File Access**. The drawer remembers the last location by default. A saved path alone grants no access.
+
+**Rename presets (development preview).** When you save a preset, FileMint keeps its name, rule text, parameters and sort order on this Mac. Presets exclude selected files, paths, permissions and name lists. Settings and template exports omit presets. Delete them from the Presets menu in Batch Rename.
 
 **File operations.** Copying names or paths and batch renaming use information about the selected items without reading file contents. Records for interrupted renames and the most recent undo stay on your Mac. Delete Permanently handles the selected items using your confirmation setting and does not log their paths or contents. **Open with App** hands selected items or the current folder to the local app you choose. That app controls what happens next.
 

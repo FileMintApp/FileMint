@@ -323,6 +323,10 @@ owns the operation behavior and private-state format/limits.
   The File menu/result window offers normal last-batch undo under current switches
   and scope; compensating recovery follows its separate authority. Closing an idle
   panel never forgets a pending record or starts a write.
+- Load [local rule presets](file-tools.md#reusable-rename-presets) only for a
+  normal rename panel. Start with no applied rules even after a previous save.
+  A missing library is empty. Unavailable presets leave manual editing, built-in
+  examples, list mode, recovery and undo usable.
 
 ## Optional creation features and template recovery
 
@@ -348,6 +352,9 @@ owns the operation behavior and private-state format/limits.
   groups, valid local pins and structures across unrelated changes and settings
   round trips. A damaged structure list must not silently overwrite saved data.
   Keep the existing settings size limit and rollback on failed saves.
+- Preserve the optional project root pattern in settings round trips. Absent
+  patterns retain literal structure semantics. Never store project or client
+  inputs, the chosen project date or FileDraw collection entries in preferences.
 - General offers an inline, collapsible first-file guide. New users see steps,
   existing settings default to compact. Remember the visibility choice only.
   No modal onboarding, login changes or automatic opening of settings. Derive

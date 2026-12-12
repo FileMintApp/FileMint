@@ -133,6 +133,11 @@ struct FileDrawerView: View {
                     .disabled(model.interacting).help(url.path).accessibilityIdentifier("drawer.authorizeDefaultLocation")
                     .padding(.horizontal, 14).padding(.vertical, 6)
             }
+            if !model.collection.items.isEmpty {
+                Divider()
+                FileDrawerCollectionBar(model: model, width: width)
+                    .background(FileMintStyle.surface.opacity(sectionTone))
+            }
             if let message = model.message {
                 Text(message).font(.system(size: 12)).foregroundStyle(FileMintStyle.ink).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("drawer.feedback")
@@ -475,7 +480,7 @@ private struct FileDrawerPreview: NSViewRepresentable {
 }
 
 enum FileDrawerAction: Int, CaseIterable {
-    case open, openWith, newFileInFolder, preview, rename, copyPaths, favorite, reveal, copy, cut, paste, copyTo, moveTo, trash, restore
+    case open, openWith, newFileInFolder, preview, rename, copyPaths, collect, favorite, reveal, copy, cut, paste, copyTo, moveTo, trash, restore
     case newFolderHere, copyDirectoryPath, findInFolder, newFileHere
 
     var identifier: String { String(describing: self) }
@@ -492,6 +497,7 @@ enum FileDrawerAction: Int, CaseIterable {
         case .copyPaths, .copyDirectoryPath: "link"
         case .cut: "scissors"
         case .moveTo: "folder"
+        case .collect: "tray.and.arrow.down"
         case .favorite: "star"
         case .reveal, .findInFolder: "magnifyingglass"
         case .paste: "doc.on.clipboard"
@@ -511,6 +517,7 @@ enum FileDrawerAction: Int, CaseIterable {
             if let count = selectionCount, count > 1 { ("Copy \(count) Paths", "复制 \(count) 个路径") }
             else if selectionCount == 1 { isFolder ? ("Copy Folder Path", "复制文件夹路径") : ("Copy File Path", "复制文件路径") }
             else { ("Copy Paths", "复制路径") }
+        case .collect: ("Add to Collection", "加入收集区")
         case .favorite: ("Add to Favorite Locations", "添加到常用文件（夹）")
         case .reveal: ("Show in Finder", "在 Finder 中显示")
         case .copy: ("Copy Items", "拷贝项目")
@@ -539,6 +546,9 @@ enum FileDrawerAction: Int, CaseIterable {
             return item.canEnterDirectory || (item.isRegular && !item.isLink && !item.isOffline)
         case .newFileInFolder:
             return model.selection.count == 1 && model.selectedEntries.first?.canEnterDirectory == true
+        case .collect:
+            return !model.selection.isEmpty && model.selection.count <= FileDrawerModel.Collection.capacity &&
+                model.selectedEntries.allSatisfy { $0.canEnterDirectory || $0.canPreview }
         case .favorite, .reveal: return model.directory != nil
         case .preview: return model.selection.count == 1 && model.selectedEntries.first?.canPreview == true
         case .paste: return model.directory != nil && model.clipboardAvailable
@@ -556,6 +566,7 @@ enum FileDrawerAction: Int, CaseIterable {
         case .preview: model.preview()
         case .rename: model.rename()
         case .copyPaths: model.copyPaths()
+        case .collect: model.collectValidatedSelection()
         case .favorite: model.favorite()
         case .reveal: model.reveal()
         case .copy: model.copySelection(move: false)

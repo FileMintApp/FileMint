@@ -41,7 +41,8 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         let drawerCadence = CommandLine.arguments.contains("--verify-file-drawer-cadence")
         let layoutOnly = CommandLine.arguments.contains("--verify-drawer-layout")
         let verifyDrawer = layoutOnly || CommandLine.arguments.contains("--verify-file-drawer")
-        let automatic = drawerCadence || verifyDrawer || ["--verify-automation", "--verify-updates", "--capture-website"].contains {
+        let collectionDrag = CommandLine.arguments.contains("--verify-collection-drag")
+        let automatic = drawerCadence || verifyDrawer || collectionDrag || ["--verify-automation", "--verify-updates", "--capture-website"].contains {
             CommandLine.arguments.contains($0)
         }
         let root: URL
@@ -185,6 +186,18 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                     fflush(nil)
                     exit(1)
                 }
+            }
+            return
+        }
+        if collectionDrag {
+            Task { @MainActor in
+                do {
+                    try await waitForSettingsReady()
+                    try await checkCollectionDrag(root: root, favorites: favoriteModel)
+                    print("PASS external collection drop: independent sources and matching copies")
+                    fflush(nil)
+                    NSApp.terminate(nil)
+                } catch { print("FAIL external collection drop"); fflush(nil); exit(1) }
             }
             return
         }
@@ -333,6 +346,135 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
             CustomFileSavePanelController.shared.present(in: root, preferences: model.preferences,
                 templateID: template.id, documentTemplates: model.documentTemplates)
         }
+    }
+
+    /// Opt-in physical drag check. The operator opens only the empty drop
+    /// folder in Finder. This fixture never drives Finder or the global pointer.
+    private func checkCollectionDrag(root: URL, favorites: FavoriteLocationsModel) async throws {
+        let delivery = root.appendingPathComponent("FileMint-Drop-Here", isDirectory: true)
+        try FileManager.default.createDirectory(at: delivery, withIntermediateDirectories: false)
+        var options = FileDrawerPreferences()
+        options.enabled = true
+        options.shortcut.isEnabled = false
+        options.remembersLastLocation = false
+        options.fitsDisplayWidth = false
+        options.fitsDisplayHeight = false
+        options.width = 460
+        options.height = 620
+        options.glass = false
+        guard model.setFileDrawer(options) else { throw ResourceError.failed }
+        let drawer = FileDrawerController(settings: model, favorites: favorites, placeHome: root,
+            lastLocationKey: UUID().uuidString, reduceMotion: { true })
+        defer { drawer.panel?.close() }
+        window.orderOut(nil)
+        drawer.show()
+        let state = drawer.model
+        state.pinned = true
+        state.placesVisible = false
+        var files: [URL] = []
+        for (index, name) in ["Brief", "Checklist", "Schedule"].enumerated() {
+            let folder = root.appendingPathComponent("Group-\(index + 1)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            let source = folder.appendingPathComponent(name + ".txt")
+            try Data(("FileMint QA " + name).utf8).write(to: source, options: .withoutOverwriting)
+            files.append(source)
+            state.openFolder(folder)
+            for _ in 0..<100 where state.busy || state.isSearching { try await Task.sleep(for: .milliseconds(30)) }
+            // Select the actual directory snapshot, including its canonical
+            // /tmp spelling, exactly as a click in the collection view does.
+            guard let row = state.visibleEntries.first, state.visibleEntries.count == 1,
+                  row.name == source.lastPathComponent else {
+                print("FAIL collection fixture listing \(index), presented=\(state.presented) busy=\(state.busy)")
+                throw ResourceError.failed
+            }
+            state.selection = [row.url]
+            guard let session = state.captureActionSession() else {
+                print("FAIL collection fixture session \(index)")
+                throw ResourceError.failed
+            }
+            state.performContextAction(.collect, session: session, find: nil)
+            for _ in 0..<100 where state.collection.items.count <= index { try await Task.sleep(for: .milliseconds(30)) }
+            guard state.collection.items.count == index + 1 else {
+                print("FAIL collection fixture addition \(index)")
+                throw ResourceError.failed
+            }
+        }
+        func dragHandle(in parent: NSView) -> FileDrawerCollectionSource? {
+            if let handle = parent as? FileDrawerCollectionSource { return handle }
+            for child in parent.subviews {
+                if let handle = dragHandle(in: child) { return handle }
+            }
+            return nil
+        }
+        try await Task.sleep(for: .milliseconds(250))
+        guard let panel = drawer.panel, let content = panel.contentView, let screen = NSScreen.screens.first,
+              let handle = dragHandle(in: content), handle.bounds.width >= 20, handle.bounds.height >= 20 else {
+            print("FAIL collection drag handle not mounted")
+            throw ResourceError.failed
+        }
+        let center = handle.convert(NSPoint(x: handle.bounds.midX, y: handle.bounds.midY), to: nil)
+        guard content.hitTest(center) === handle, handle.acceptsFirstMouse(for: nil) else {
+            print("FAIL collection drag handle not hit-testable")
+            throw ResourceError.failed
+        }
+        let ids = state.collection.items.map(\.id)
+        let copies = files.map { delivery.appendingPathComponent($0.lastPathComponent) }
+        let originals = try files.map(FileMoveItem.capture)
+        var activeSession: Int?
+        var copied = false
+        handle.dragDidBegin = { sequence in
+            copied = false
+            let empty = copies.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) }
+            activeSession = empty && state.collection.items.map(\.id) == ids ? sequence : nil
+            print("QA collection AppKit drag began, ready=\(activeSession != nil)")
+            fflush(nil)
+        }
+        handle.dragDidEnd = { sequence, operation in
+            copied = activeSession == sequence && operation == .copy
+            activeSession = nil
+            print("QA collection AppKit drag ended, matched copy=\(copied)")
+            fflush(nil)
+        }
+        defer { handle.dragDidBegin = nil; handle.dragDidEnd = nil }
+        print("READY external collection drop")
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
+            if event.window === panel {
+                if event.type == .leftMouseDown {
+                    print("QA pickup on handle=\(content.hitTest(event.locationInWindow) === handle)")
+                } else { print("QA release in panel") }
+            }
+            return event
+        }
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        var previousPoint: NSPoint?
+        for _ in 0..<900 {
+            let point = panel.convertPoint(toScreen: center)
+            let hittable = panel.isOnActiveSpace &&
+                NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == panel.windowNumber
+            let target = hittable ? point : nil
+            if previousPoint != target {
+                if hittable {
+                    print("QA collection handle x=\(Int(point.x)) y=\(Int(screen.frame.maxY - point.y)) window=\(panel.windowNumber)")
+                } else { print("QA collection handle obscured") }
+                previousPoint = target
+            }
+            fflush(nil)
+            guard state.presented else { throw ResourceError.failed }
+            if copied && !state.dragging && files.indices.allSatisfy({ index in
+                let file = files[index], copy = copies[index], source = originals[index]
+                let expected = Data(("FileMint QA " + file.deletingPathExtension().lastPathComponent).utf8)
+                guard (try? FileMoveItem.capture(file)) == source,
+                      let target = try? FileMoveItem.capture(copy),
+                      target.device != source.device || target.inode != source.inode,
+                      (try? copy.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return false }
+                return (try? Data(contentsOf: copy)) == expected && (try? Data(contentsOf: file)) == expected
+            }) {
+                guard state.collection.items.map(\.id) == ids else { throw ResourceError.failed }
+                return
+            }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        throw ResourceError.failed
     }
 
     /// Capture only this isolated fixture's own windows and synthetic projects.
@@ -1200,6 +1342,9 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
               find("project.source", in: project) != nil, find("project.save", in: project) != nil else {
             throw failure("Missing project structure controls")
         }
+        guard find("project.pattern", in: project) == nil else { throw failure("New structures expanded by default") }
+        try await press("project.variables", in: project)
+        guard find("project.pattern", in: project) != nil else { throw failure("Project pattern field did not appear") }
         project.layoutSubtreeIfNeeded()
         projectSheet.display()
         guard let image = project.bitmapImageRepForCachingDisplay(in: project.bounds) else { throw ResourceError.failed }

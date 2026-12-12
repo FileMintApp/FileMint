@@ -24,21 +24,21 @@ public struct BatchRenameIdentity: Codable, Equatable, Hashable, Sendable {
     public func matchesDirectory(at url: URL) throws -> Bool {
         try RenameDirectory(url, expected: self).identity == self
     }
-    var isDirectory: Bool { kind == UInt16(S_IFDIR) }
-    var isRegular: Bool { kind == UInt16(S_IFREG) }
-    static func at(_ name: String, in fd: Int32) throws -> Self? {
+    package var isDirectory: Bool { kind == UInt16(S_IFDIR) }
+    package var isRegular: Bool { kind == UInt16(S_IFREG) }
+    package static func at(_ name: String, in fd: Int32) throws -> Self? {
         try RenameNamePolicy.validateRestorationComponent(name)
         var value = stat()
         if fstatat(fd, name, &value, AT_SYMLINK_NOFOLLOW) == 0 { return Self(value) }
         if errno == ENOENT { return nil }
         throw renamePOSIXError()
     }
-    static func descriptor(_ fd: Int32) throws -> Self {
+    package static func descriptor(_ fd: Int32) throws -> Self {
         var value = stat()
         guard fstat(fd, &value) == 0 else { throw renamePOSIXError() }
         return Self(value)
     }
-    static func path(_ url: URL) throws -> Self? {
+    package static func path(_ url: URL) throws -> Self? {
         var value = stat()
         if lstat(url.path, &value) == 0 { return Self(value) }
         if errno == ENOENT { return nil }
@@ -86,11 +86,11 @@ public struct BatchRenameSelection: Codable, Equatable, Sendable {
     }
 }
 
-final class RenameDirectory: @unchecked Sendable {
-    let fd: Int32
-    let url: URL
-    let identity: BatchRenameIdentity
-    init(_ url: URL, expected: BatchRenameIdentity? = nil, searchOnly: Bool = false) throws {
+package final class RenameDirectory: @unchecked Sendable {
+    package let fd: Int32
+    package let url: URL
+    package let identity: BatchRenameIdentity
+    package init(_ url: URL, expected: BatchRenameIdentity? = nil, searchOnly: Bool = false) throws {
         guard url.isFileURL else { throw BatchRenameError.parentChanged }
         let opened = open(url.path, (searchOnly ? O_SEARCH : O_RDONLY) | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard opened >= 0 else { throw renamePOSIXError() }
@@ -100,7 +100,7 @@ final class RenameDirectory: @unchecked Sendable {
             fd = opened; self.url = url; identity = captured
         } catch { close(opened); throw error }
     }
-    init(parent: RenameDirectory, component: String, expected: BatchRenameIdentity) throws {
+    package init(parent: RenameDirectory, component: String, expected: BatchRenameIdentity) throws {
         try RenameNamePolicy.validateRestorationComponent(component)
         let opened = openat(parent.fd, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard opened >= 0 else { throw renamePOSIXError() }
@@ -110,7 +110,7 @@ final class RenameDirectory: @unchecked Sendable {
         } catch { close(opened); throw error }
     }
     deinit { close(fd) }
-    func validatePath() throws {
+    package func validatePath() throws {
         guard try BatchRenameIdentity.path(url) == identity,
               try BatchRenameIdentity.descriptor(fd) == identity else { throw BatchRenameError.parentChanged }
     }

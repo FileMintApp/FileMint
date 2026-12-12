@@ -104,7 +104,7 @@ public struct ImageInput: Sendable {
         return try decode(source, longestEdge: max(size.width, size.height))
     }
 
-    static func decode(_ source: CGImageSource, longestEdge: Int?) throws -> CGImage {
+    static func decode(_ source: CGImageSource, longestEdge: Int?, cacheImmediately: Bool = true) throws -> CGImage {
         let original = try Self.dimensions(source)
         let target = try longestEdge.map { try original.fitting(longestEdge: $0) } ?? original
         try target.validate()
@@ -113,7 +113,7 @@ public struct ImageInput: Sendable {
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: max(target.width, target.height),
-            kCGImageSourceShouldCacheImmediately: true
+            kCGImageSourceShouldCacheImmediately: cacheImmediately
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             throw ResourceError.unsupportedImage

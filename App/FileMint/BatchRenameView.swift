@@ -28,6 +28,9 @@ struct BatchRenameView: View {
         .foregroundStyle(FileMintStyle.ink).background(FileMintStyle.background)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onExitCommand { model.requestClose() }
+        .sheet(item: $model.presetDialog) { dialog in
+            RenamePresetSheet(model: model, dialog: dialog)
+        }
     }
 
     private var header: some View {
@@ -66,6 +69,12 @@ struct BatchRenameView: View {
 
     private var ruleInspector: some View {
         VStack(alignment: .leading, spacing: 0) {
+            presetMenu.padding(.horizontal, 16).padding(.top, 12)
+            if model.presetLibraryError {
+                Text(model.text(.presetUnavailable)).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16).padding(.top, 6)
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
@@ -90,6 +99,61 @@ struct BatchRenameView: View {
             if !model.rules.isEmpty {
                 ruleMenu(label: .addRule)
                     .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 16)
+            }
+        }
+    }
+
+    private var presetMenu: some View {
+        HStack(spacing: 8) {
+            Menu {
+                if !model.presets.isEmpty {
+                    Section(model.text(.myPresets)) {
+                        ForEach(model.presets) { preset in
+                            Button(preset.name) { model.choosePreset(preset) }
+                        }
+                    }
+                }
+                Section(model.text(.examples)) {
+                    ForEach(model.examples) { preset in
+                        Button(preset.name) { model.choosePreset(preset) }
+                    }
+                }
+                Divider()
+                Button(model.text(.savePreset) + "…") { model.presetDialog = .save }
+                    .disabled(!model.canSavePreset)
+                if let preset = model.selectedPreset, model.presets.contains(preset) {
+                    Button(model.text(.updatePreset) + "…") { model.presetDialog = .update(preset) }
+                        .disabled(!model.canSavePreset)
+                }
+                if !model.presets.isEmpty {
+                    Menu(model.text(.removePreset)) {
+                        ForEach(model.presets) { preset in
+                            Button(preset.name + "…") { model.presetDialog = .remove(preset) }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "bookmark").accessibilityHidden(true)
+                    Text(model.selectedPreset?.name ?? model.text(.presets))
+                        .lineLimit(1).truncationMode(.middle)
+                    if model.selectedPreset != nil && model.presetModified {
+                        Text(model.text(.modified)).font(.caption).foregroundStyle(.secondary).fixedSize()
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .menuStyle(.borderlessButton)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("batchRenamePresets")
+            .help(model.selectedPreset?.name ?? model.text(.presets))
+            if !model.rules.isEmpty {
+                Button(model.text(.saveAs)) { model.presetDialog = .save }
+                    .controlSize(.small).fixedSize()
+                    .disabled(!model.canSavePreset)
+                    .help(model.text(.savePreset))
+                    .accessibilityLabel(model.text(.savePreset))
+                    .accessibilityIdentifier("batchRenameSavePreset")
             }
         }
     }
@@ -316,7 +380,7 @@ struct BatchRenameView: View {
             TableColumn(model.text(.original)) { row in
                 nameCell(row.original, prefix: model.text(.original))
                     .foregroundStyle(FileMintStyle.muted).padding(.vertical, 7)
-            }.width(min: 145, ideal: 235)
+            }.width(min: 145, ideal: 170)
             TableColumn(model.text(.proposed)) { row in
                 HStack(spacing: 9) {
                     Image(systemName: "arrow.right").font(.system(size: 9, weight: .medium))
@@ -324,7 +388,7 @@ struct BatchRenameView: View {
                     nameCell(row.target, prefix: model.text(.proposed))
                         .fontWeight(row.changesName && !model.isChecking ? .semibold : .regular)
                 }.padding(.vertical, 7)
-            }.width(min: 155, ideal: 250)
+            }.width(min: 155, ideal: 185)
             TableColumn(model.text(.state)) { row in
                 Label(model.isChecking ? model.text(.checking) : row.state,
                       systemImage: model.isChecking ? "clock" : row.isError ? "exclamationmark.triangle" : row.changesName ? "arrow.up.right" : "minus")
@@ -332,7 +396,7 @@ struct BatchRenameView: View {
                     .foregroundStyle(row.isError && !model.isChecking ? Color.red : FileMintStyle.muted)
                     .help(row.issue ?? row.state)
                     .accessibilityLabel([model.isChecking ? model.text(.checking) : row.state, row.issue].compactMap { $0 }.joined(separator: ". "))
-            }.width(min: 100, ideal: 125)
+            }.width(min: 100, ideal: 110, max: 145)
         }
         .tableStyle(.inset(alternatesRowBackgrounds: false))
         .accessibilityIdentifier("batchRenamePreview")
@@ -569,5 +633,62 @@ private final class RenameListTextView: NSTextView {
     override func paste(_ sender: Any?) {
         guard let text = NSPasteboard.general.string(forType: .string) else { return }
         insertText(text, replacementRange: selectedRange())
+    }
+}
+
+private struct RenamePresetSheet: View {
+    @ObservedObject var model: BatchRenameController
+    let dialog: BatchRenameController.PresetDialog
+    @State private var name = ""
+    @FocusState private var focused: Bool
+
+    private var action: BatchRenameText {
+        switch dialog {
+        case .save: .save
+        case .update: .update
+        case .remove: .removePreset
+        case .replaceDraft: .loadPreset
+        }
+    }
+
+    private var explanation: String {
+        switch dialog {
+        case .save, .update: model.text(.saveHint)
+        case .remove(let preset): String(format: model.text(.removeHint), preset.name)
+        case .replaceDraft(let preset): String(format: model.text(.replaceHintPreset), preset.name)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(model.text(dialog.id)).font(.headline)
+            if action == .save || action == .update {
+                TextField(model.text(.presetName), text: $name)
+                    .focused($focused).controlSize(.large)
+                    .accessibilityIdentifier("batchRenamePresetName")
+                    .onAppear {
+                        if case .update(let preset) = dialog { name = preset.name }
+                        focused = true
+                    }
+            }
+            Text(explanation).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let error = model.presetError {
+                Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                if model.isSavingPreset { ProgressView().controlSize(.small) }
+                Spacer()
+                Button(model.text(.cancel)) { model.cancelPresetDialog() }
+                    .keyboardShortcut(.cancelAction)
+                Button(model.text(action), role: action == .removePreset ? .destructive : nil) {
+                    model.confirmPreset(name: name)
+                }
+                .accessibilityIdentifier("batchRenameConfirmPreset")
+            }
+        }
+        .disabled(model.isSavingPreset)
+        .interactiveDismissDisabled()
+        .padding(22).frame(width: 420)
     }
 }

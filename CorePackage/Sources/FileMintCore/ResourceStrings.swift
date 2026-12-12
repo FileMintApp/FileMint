@@ -7,6 +7,7 @@ public enum ResourceText: Sendable {
     case selected, moveUp, moveDown, preparing, working, completed, cancelled, failed, noText
     case copyText, saveText, saved, copied, previewHint, showOutputs, accuracyHint
     case editOptions
+    case sizeSets, webSizes, thumbnailSizes, singleSize, sizeHint, invalidSizes, selectedEdges, exportedCount
     case metadataHint, metadataDetail
     case originalSize, compressedSize, sizeChange
 
@@ -20,6 +21,14 @@ public enum ResourceText: Sendable {
         case .chooseFolder: ("Choose folder…", "选择文件夹…")
         case .format: ("Output format", "输出格式")
         case .quality: ("Quality", "图片质量")
+        case .sizeSets: ("Size sets", "尺寸组")
+        case .webSizes: ("Web", "网页配图")
+        case .thumbnailSizes: ("Thumbnails", "缩略图")
+        case .singleSize: ("Single size", "单个尺寸")
+        case .sizeHint: ("Enter up to five sizes separated by commas. Smaller originals stay at full size. Matching sizes produce one copy.", "用逗号分隔，最多 5 档。小图不放大，相同输出尺寸只保留一份。")
+        case .invalidSizes: ("Enter 1–5 different sizes from 1 to 16384, separated by commas.", "请输入 1 至 5 个不同的整数，用逗号分隔。每个值为 1–16384。")
+        case .selectedEdges: ("This image · longest edges", "当前图片的输出长边")
+        case .exportedCount: ("Files exported: %d", "已导出 %d 个文件")
         case .longestEdge: ("Longest edge (pixels)", "最长边（像素）")
         case .stitchEdge: ("Common width / height (pixels)", "统一宽度 / 高度（像素）")
         case .direction: ("Direction", "拼接方向")
@@ -70,6 +79,7 @@ extension ResourceError {
         case .unsupportedImage: ("This image is unsupported. Use a standard-color JPEG, PNG, HEIC, TIFF, BMP or static GIF.", "图片不受支持，请使用普通色彩的 JPEG、PNG、HEIC、TIFF、BMP 或静态 GIF。")
         case .multipleFrames: ("Animated and multi-frame images are not supported.", "暂不支持动画或多帧图片。")
         case .sourceChanged: ("An original changed. Select the images again.", "原图片已变化，请重新选择。")
+        case .destinationChanged: ("The output folder changed. Choose the folder again.", "输出文件夹已变化，请重新选择。")
         case .inputTooLarge: ("The input is empty or exceeds 64 MiB.", "输入文件为空或超过 64 MiB。")
         case .dimensionsTooLarge: ("The image or canvas exceeds processing limits. Reduce the requested size.", "图片或画布超过处理上限，请减小目标尺寸。")
         case .invalidOptions: ("Enter a valid size between 1 and 16384 pixels and choose a supported format.", "请输入 1–16384 像素的有效尺寸，并选择支持的格式。")

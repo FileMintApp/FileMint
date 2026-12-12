@@ -12,6 +12,126 @@ struct FileDrawerFilesTests {
         try body(root, FileDrawerDirectory(root: root))
     }
 
+    @Test func collectionRetainsOrderAndRejectsReplacementsWithoutWriting() throws {
+        try workspace { root, drawer in
+            var collected = FileDrawerCollection<Void>()
+            let destination = try FileDrawerDirectory(root: drawer.createFolder(named: "Output"))
+            for (index, name) in ["Report.txt", "Photo.jpg", "Notes.md"].enumerated() {
+                let url = try drawer.createFolder(named: "Source-\(index)")
+                try Data([UInt8(index)]).write(to: url.appendingPathComponent(name))
+                let folder = try FileDrawerDirectory(root: url)
+                let entries = try folder.list()
+                let count = try collected.add(entries, from: folder, grant: ())
+                let repeated = try collected.add(entries, from: folder, grant: ())
+                #expect(count == 1 && repeated == 0)
+            }
+            try collected.validate()
+            #expect(collected.items.map(\.entry.name) == ["Report.txt", "Photo.jpg", "Notes.md"])
+            try collected.validate(forCopyTo: destination)
+            let first = try #require(collected.items.first)
+            #expect(throws: FileDrawerCollectionError.sameFolder) { try collected.validate(forCopyTo: first.directory) }
+            let original = root.appendingPathComponent("original")
+            try FileManager.default.moveItem(at: first.entry.url, to: original)
+            try Data([99]).write(to: first.entry.url)
+            #expect(throws: FileDrawerCollectionError.staleEntry) { try collected.validate() }
+            #expect(throws: FileDrawerCollectionError.staleEntry) { try collected.validate(forCopyTo: destination) }
+            let replacement = try first.directory.list()
+            #expect(throws: FileDrawerCollectionError.staleEntry) {
+                try collected.add(replacement, from: first.directory, grant: ())
+            }
+            #expect(collected.items.count == 3)
+            collected.remove { $0.id == first.entry.url }
+            try collected.validate(forCopyTo: destination)
+            #expect(try destination.list().isEmpty)
+            #expect(try Data(contentsOf: first.entry.url) == Data([99]))
+            #expect(try Data(contentsOf: original) == Data([0]))
+        }
+    }
+
+    @Test func collectionUsesTheSourceAndDestinationVolumesNameRules() throws {
+        try workspace { root, drawer in
+            let fm = FileManager.default
+            let source = try FileDrawerDirectory(root: drawer.createFolder(named: "Source"))
+            let destination = try FileDrawerDirectory(root: drawer.createFolder(named: "Target"))
+            let sensitive = try #require(root.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
+                .volumeSupportsCaseSensitiveNames as Bool?)
+            let photo = source.url.appendingPathComponent("Photo.jpg")
+            let uppercase = source.url.appendingPathComponent("PHOTO.jpg")
+            let link = source.url.appendingPathComponent("Other.jpg")
+            try Data([7]).write(to: photo)
+            var collection = FileDrawerCollection<Void>()
+            let first = try collection.add(source.list(), from: source, grant: ())
+            #expect(first == 1)
+            if sensitive {
+                try Data([8]).write(to: uppercase, options: .withoutOverwriting)
+            } else {
+                try fm.moveItem(at: photo, to: uppercase)
+            }
+            let reopened = try FileDrawerDirectory(root: source.url)
+            let added = try collection.add(reopened.list(), from: reopened, grant: ())
+            #expect(added == (sensitive ? 1 : 0))
+            try fm.linkItem(at: uppercase, to: link)
+            let linked = try collection.add(source.list(), from: source, grant: ())
+            #expect(linked == 1)
+            #expect(collection.items.count == (sensitive ? 3 : 2))
+            try collection.validate()
+            try collection.validate(forCopyTo: destination)
+            try Data([42]).write(to: uppercase, options: .atomic)
+            #expect(throws: FileDrawerCollectionError.staleEntry) {
+                try collection.add(reopened.list(), from: reopened, grant: ())
+            }
+            #expect(throws: FileDrawerCollectionError.staleEntry) { try collection.validate() }
+            #expect(try destination.list().isEmpty)
+            #expect(try Data(contentsOf: link) == Data([sensitive ? 8 : 7]))
+        }
+    }
+
+    @Test func collectionCopyPreflightsEveryParentAndName() throws {
+        try workspace { _, drawer in
+            var collection = FileDrawerCollection<Void>()
+            let one = try FileDrawerDirectory(root: drawer.createFolder(named: "one"))
+            let two = try FileDrawerDirectory(root: drawer.createFolder(named: "two"))
+            let destination = try FileDrawerDirectory(root: drawer.createFolder(named: "deliver"))
+            let sourceFolder = try one.createFolder(named: "Notes")
+            let child = try FileDrawerDirectory(root: sourceFolder)
+            try collection.add(one.list(), from: one, grant: ())
+            #expect(throws: FileMoveError.invalidDestination) { try collection.validate(forCopyTo: child) }
+            try Data([3]).write(to: two.url.appendingPathComponent("NOTES"))
+            try collection.add(two.list(), from: two, grant: ())
+            try collection.validate()
+            if try destination.url.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames == true {
+                try collection.validate(forCopyTo: destination)
+            } else {
+                #expect(throws: FileDrawerCollectionError.duplicateNames) { try collection.validate(forCopyTo: destination) }
+            }
+            #expect(try destination.list().isEmpty)
+            collection.remove { $0.entry.isDirectory }
+            try Data([4]).write(to: destination.url.appendingPathComponent("NOTES"))
+            #expect(throws: FileMoveError.destinationExists) { try collection.validate(forCopyTo: destination) }
+            try FileManager.default.moveItem(at: two.url, to: drawer.url.appendingPathComponent("old"))
+            _ = try drawer.createFolder(named: "two")
+            #expect(throws: FileDrawerCollectionError.staleEntry) { try collection.validate() }
+        }
+    }
+
+    @Test func collectionLimitsRejectWholeBatchesAndSpecialEntries() throws {
+        try workspace { root, drawer in
+            var collection = FileDrawerCollection<Void>()
+            for i in 0...100 { try Data([1]).write(to: root.appendingPathComponent("item\(i)")) }
+            let entries = try drawer.list()
+            #expect(throws: FileDrawerCollectionError.full) { try collection.add(entries, from: drawer, grant: ()) }
+            #expect(collection.items.isEmpty)
+            try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("link"), withDestinationURL: entries[0].url)
+            let link = try #require(try drawer.list().first(where: \.isLink))
+            #expect(throws: FileDrawerCollectionError.unsupported) { try collection.add([entries[0], link], from: drawer, grant: ()) }
+            #expect(collection.items.isEmpty)
+            let count = try collection.add(Array(entries.prefix(100)), from: drawer, grant: ())
+            #expect(count == 100)
+            #expect(throws: FileDrawerCollectionError.full) { try collection.add(entries, from: drawer, grant: ()) }
+            #expect(collection.items.map(\.entry) == Array(entries.prefix(100)))
+        }
+    }
+
     @Test func metadataAndIdentity() throws {
         try workspace { root, drawer in
             let file = root.appendingPathComponent("brief.md")

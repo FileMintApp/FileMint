@@ -3,6 +3,37 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## FileDraw delivery, projects and batch operations — 2026-12-13
+
+On arm64 macOS 27.2.1 with Xcode 27.2, the primary worktree based on
+`b18a84e` passed offline verification and an unsigned Release build. Native
+run `run.j6_7zvka` passed batch rename, template workflow, resource tools,
+design UI, file drawer and favorite model. Removing or relinking a favorite
+retired the drawer destination without losing independently picked sources.
+After changes limited to preset locking and image output, `run.8k37ydmc`
+passed those two native suites again, including replacement of a picked folder
+before Run and explicit reselection. The offline preset test starts two
+processes from the same snapshot and checks that only one saves. A temporary
+case-sensitive APFS volume preserved two names differing only in case and
+a separate hard link. The case-insensitive target rejected the conflict before
+any copy.
+
+After disabling Finder reveal for a changed output directory, the resource
+fixture in `run.x3fl2ka_` lost key-window focus during the Chinese stitch
+scenario. The isolated resource run `run.b1u5ulk8` passed with the same
+verified build `run.UO1lRO` and new fixtures. The cause of the focus loss
+was not confirmed.
+
+The first external drag with signed Design QA build `run.SzWEig` started an
+AppKit session but ended without a matching copy. The destination stayed empty.
+With a fresh fixture and the Finder destination in front, a cross-window drag
+from the same build completed with a matching copy operation. Finder received
+three independent files with identical bytes to the three originals. The
+collection retained its entries. See the [collection and project checks](tasks/2026-12-12-collection-and-projects.md#evidence)
+and [batch checks](tasks/2026-12-12-file-workflows.md#evidence).
+These isolated checks did not exercise installed Finder callbacks, third-party
+drop targets, persisted access to real external folders or older macOS versions.
+
 ## Project folders and creation workflows — 2026-12-12
 
 On arm64 macOS 27.2.1 with Xcode 27.2, the primary checkout based on

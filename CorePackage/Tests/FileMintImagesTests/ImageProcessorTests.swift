@@ -216,11 +216,219 @@ struct ImageProcessorTests {
             options.format = .png
             options.longestEdge = 20
             let resized = ImageProcessor.run(tool: .resize, inputs: input, options: options, destination: nil)
+            #expect(resized.outputs.first?.lastPathComponent == "input-resize.png")
             let image = try decode(#require(resized.outputs.first))
             #expect(image.width == 20 && image.height == 10)
             let compressed = ImageProcessor.run(tool: .compress, inputs: input, options: options, destination: nil)
             #expect(compressed.failure == nil && compressed.outputs.first?.pathExtension == "png")
             #expect(try Data(contentsOf: original) == bytes)
+        }
+    }
+
+    @Test("Multiple sizes are independent, preserve orientation, avoid collisions and never enlarge")
+    func multipleSizes() throws {
+        try workspace { root in
+            let a = root.appendingPathComponent("one.png"), b = root.appendingPathComponent("two.png")
+            try fixture(a, width: 2400, height: 1200, orientation: 6)
+            try fixture(b)
+            let before = try [a, b].map { try Data(contentsOf: $0) }
+            let output = root.appendingPathComponent("output")
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
+            let taken = output.appendingPathComponent("one-480px.jpg")
+            try Data([42]).write(to: taken)
+            var options = ImageJobOptions()
+            options.resizeEdges = [480, 960, 1920]
+            options.format = .jpeg
+            let result = ImageProcessor.run(tool: .resize, inputs: try ImageProcessor.capture([a, b]),
+                                            options: options, destination: output)
+            #expect(result.completed == 2 && result.failure == nil && !result.cancelled && result.canRevealOutputs)
+            #expect(result.outputs.map(\.lastPathComponent) == ["one-480px 2.jpg", "one-960px.jpg",
+                                                                "one-1920px.jpg", "two-80px.jpg"])
+            let sizes = try result.outputs.map { url in
+                let image = try decode(url)
+                return [image.width, image.height]
+            }
+            #expect(sizes == [[240, 480], [480, 960], [960, 1920], [80, 40]])
+            #expect(try Data(contentsOf: taken) == Data([42]))
+            #expect(try [a, b].map { try Data(contentsOf: $0) } == before)
+        }
+    }
+
+    @Test("A replaced output directory cannot receive later sizes, inputs or a queued job")
+    func replacedDestination() throws {
+        try workspace { root in
+            let fm = FileManager.default
+            let a = root.appendingPathComponent("a.png"), b = root.appendingPathComponent("b.png")
+            try fixture(a)
+            try fixture(b)
+            let inputs = try ImageProcessor.capture([a, b])
+            let output = root.appendingPathComponent("output", isDirectory: true)
+            let moved = root.appendingPathComponent("moved", isDirectory: true)
+            try fm.createDirectory(at: output, withIntermediateDirectories: false)
+            let selected = try ImageOutputDirectory(output)
+            let first = output.appendingPathComponent("a-20px.png")
+            var options = ImageJobOptions()
+            options.resizeEdges = [20, 40, 80]
+            let result = ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: output,
+                canContinue: {
+                    let fm = FileManager.default
+                    if fm.fileExists(atPath: first.path), !fm.fileExists(atPath: moved.path) {
+                        do {
+                            try fm.moveItem(at: output, to: moved)
+                            try fm.createDirectory(at: output, withIntermediateDirectories: false)
+                        } catch { Issue.record(error) }
+                    }
+                    return true
+                })
+            #expect(result.failure == .destinationChanged && result.completed == 0 && result.outputs == [first])
+            #expect(!result.canRevealOutputs)
+            #expect(try fm.contentsOfDirectory(atPath: moved.path) == ["a-20px.png"])
+            #expect(try decode(moved.appendingPathComponent("a-20px.png")).width == 20)
+            let queued = ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: output,
+                                             authorizedDirectories: [selected])
+            #expect(queued.failure == .destinationChanged && queued.outputs.isEmpty)
+            #expect(try fm.contentsOfDirectory(atPath: output.path).isEmpty)
+
+            let second = root.appendingPathComponent("second", isDirectory: true)
+            let batch = ImageProcessor.run(tool: .convert, inputs: inputs, options: options, destination: output,
+                progress: { count in
+                    let fm = FileManager.default
+                    if count == 1 {
+                        do {
+                            try fm.moveItem(at: output, to: second)
+                            try fm.createDirectory(at: output, withIntermediateDirectories: false)
+                        } catch { Issue.record(error) }
+                    }
+                })
+            #expect(batch.failure == .destinationChanged && batch.completed == 1 && batch.outputs.count == 1)
+            #expect(!batch.canRevealOutputs)
+            #expect(try fm.contentsOfDirectory(atPath: second.path) == ["a-convert.png"])
+            #expect(try fm.contentsOfDirectory(atPath: output.path).isEmpty)
+        }
+    }
+
+    @Test("Changing a directory just before publication removes only the original staging files")
+    func replacedDuringPublication() throws {
+        try workspace { root in
+            let fm = FileManager.default
+            let output = root.appendingPathComponent("output", isDirectory: true)
+            let moved = root.appendingPathComponent("moved", isDirectory: true)
+            try fm.createDirectory(at: output, withIntermediateDirectories: false)
+            let selected = try ImageOutputDirectory(output)
+            let sentinel = output.appendingPathComponent("test.png")
+            #expect(throws: ResourceError.destinationChanged) {
+                try ImageOutput.publish(in: selected, stem: "test", suffix: "png", inputs: [], canContinue: {
+                    let fm = FileManager.default
+                    do {
+                        try fm.moveItem(at: output, to: moved)
+                        try fm.createDirectory(at: output, withIntermediateDirectories: false)
+                        try Data([99]).write(to: sentinel, options: .withoutOverwriting)
+                    } catch { Issue.record(error) }
+                    return true
+                }) { try Data([1]).write(to: $0) }
+            }
+            #expect(try fm.contentsOfDirectory(atPath: moved.path).isEmpty)
+            #expect(try fm.contentsOfDirectory(atPath: output.path) == ["test.png"])
+            #expect(try Data(contentsOf: sentinel) == Data([99]))
+        }
+    }
+
+    @Test("The two macOS temporary directory spellings work, but a selected symlink does not")
+    func outputSpelling() throws {
+        let fm = FileManager.default
+        let name = "FileMintImages-\(UUID())"
+        let root = URL(fileURLWithPath: "/private/tmp", isDirectory: true).appendingPathComponent(name, isDirectory: true)
+        let alias = URL(fileURLWithPath: "/tmp", isDirectory: true).appendingPathComponent(name, isDirectory: true)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("photo.png")
+        try fixture(source)
+        let inputs = try ImageProcessor.capture([source])
+        var options = ImageJobOptions()
+        options.resizeEdges = [20, 40]
+        for url in [root, alias] {
+            let job = ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: url)
+            #expect(job.completed == 1 && job.failure == nil)
+            #expect(try job.outputs.map { try decode($0).width } == [20, 40])
+        }
+        let link = root.appendingPathComponent("link")
+        try fm.createSymbolicLink(at: link, withDestinationURL: root)
+        #expect(throws: ResourceError.accessDenied) { try ImageOutputDirectory(link) }
+        #expect(try fm.contentsOfDirectory(atPath: root.path).count == 6)
+    }
+
+    @Test("Resize validates all Image I/O variants before publishing the first")
+    func roundedVariants() throws {
+        try workspace { root in
+            for (width, type) in [(6001, "public.jpeg"), (6001, "public.png"), (5201, "public.jpeg")] {
+                try autoreleasepool {
+                    let file = root.appendingPathComponent("square-\(width).\(type == "public.png" ? "png" : "jpg")")
+                    try largeFixture(file, width: width, height: width - 2, type: type)
+                    let before = try Data(contentsOf: file)
+                    let inputs = try ImageProcessor.capture([file])
+                    var options = ImageJobOptions()
+                    options.resizeEdges = [100, 4001]
+                    options.format = .jpeg
+                    let result = ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: nil)
+                    if width == 6001 {
+                        #expect(result.failure == .dimensionsTooLarge && result.completed == 0 && result.outputs.isEmpty)
+                        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).allSatisfy { !$0.contains("px.") && !$0.hasPrefix(".") })
+                    } else {
+                        #expect(result.failure == nil && result.completed == 1 && result.outputs.count == 2)
+                        #expect(try decode(#require(result.outputs.first)).width == 100)
+                        let large = try decode(#require(result.outputs.last))
+                        #expect(large.width == 4001 && large.height == 3999)
+                    }
+                    #expect(try Data(contentsOf: file) == before)
+                }
+            }
+        }
+    }
+
+    @Test("A ten-image web set publishes thirty distinct files and reports ten completed inputs")
+    func webBatch() throws {
+        try workspace { root in
+            let files = (1...10).map { root.appendingPathComponent("Photo-\($0).png") }
+            for file in files { try fixture(file, width: 1920, height: 960) }
+            let originals = try files.map { try Data(contentsOf: $0) }
+            var options = ImageJobOptions()
+            options.format = .jpeg
+            options.resizeEdges = [480, 960, 1920]
+            let result = ImageProcessor.run(tool: .resize, inputs: try ImageProcessor.capture(files),
+                                            options: options, destination: nil)
+            #expect(result.completed == 10 && result.failure == nil && !result.cancelled)
+            #expect(Set(result.outputs).count == 30)
+            for (index, output) in result.outputs.enumerated() {
+                let edge = [480, 960, 1920][index % 3]
+                #expect(output.lastPathComponent == "Photo-\(index / 3 + 1)-\(edge)px.jpg")
+                let image = try decode(output)
+                #expect(image.width == edge && image.height == edge / 2)
+            }
+            #expect(try files.map { try Data(contentsOf: $0) } == originals)
+        }
+    }
+
+    @Test("Revoking access between sizes preserves exactly the written variant and stops the batch")
+    func partialResize() throws {
+        try workspace { root in
+            let file = root.appendingPathComponent("sample.png")
+            try fixture(file)
+            let before = try Data(contentsOf: file)
+            let inputs = try ImageProcessor.capture([file])
+            let first = root.appendingPathComponent("sample-20px.png")
+            var options = ImageJobOptions()
+            options.resizeEdges = [20, 20]
+            let invalid = ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: nil)
+            #expect(invalid.failure == .invalidOptions && invalid.outputs.isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: first.path))
+            options.resizeEdges = [20, 40, 80]
+            let result = ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: nil,
+                canContinue: { !FileManager.default.fileExists(atPath: first.path) })
+            #expect(result.completed == 0 && result.outputs == [first] && result.failure == .disabled)
+            #expect(result.canRevealOutputs)
+            #expect(try decode(first).width == 20)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == ["sample-20px.png", "sample.png"])
+            #expect(try Data(contentsOf: file) == before)
         }
     }
 
@@ -444,23 +652,28 @@ struct ImageProcessorTests {
         }
     }
 
+    // Source images can exceed the 16 MP working budget. Generate them
+    // independently of ImageOutput.context and release them before decoding.
+    private func largeFixture(_ file: URL, width: Int, height: Int, type: String) throws {
+        try autoreleasepool {
+            let context = try #require(CGContext(data: nil, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(CGColor(gray: 1, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            let destination = try #require(CGImageDestinationCreateWithURL(file as CFURL, type as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, try #require(context.makeImage()), nil)
+            try #require(CGImageDestinationFinalize(destination))
+        }
+    }
+
     @Test("OCR processes large square inputs within its automatic working-pixel budget")
     func largeSquareOCR() throws {
         try workspace { root in
             for edge in [4096, 5000] {
                 try autoreleasepool {
                     let file = root.appendingPathComponent("square-\(edge).png")
-                    // Source images may exceed the 16 MP output/working budget;
-                    // construct them independently of ImageOutput.context.
-                    let context = try #require(CGContext(data: nil, width: edge, height: edge,
-                        bitsPerComponent: 8, bytesPerRow: edge * 4, space: CGColorSpaceCreateDeviceRGB(),
-                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-                    context.setFillColor(CGColor(gray: 1, alpha: 1))
-                    context.fill(CGRect(x: 0, y: 0, width: edge, height: edge))
-                    let destination = try #require(CGImageDestinationCreateWithURL(file as CFURL,
-                        "public.png" as CFString, 1, nil))
-                    CGImageDestinationAddImage(destination, try #require(context.makeImage()), nil)
-                    try #require(CGImageDestinationFinalize(destination))
+                    try largeFixture(file, width: edge, height: edge, type: "public.png")
                     let original = try Data(contentsOf: file)
                     let inputs = try ImageProcessor.capture([file])
                     let result = ImageProcessor.run(tool: .ocr, inputs: inputs,
@@ -471,6 +684,29 @@ struct ImageProcessorTests {
                 }
             }
         }
+    }
+
+    @Test("Stopping between variants retains one completed copy and leaves no staging")
+    func cancelBetweenSizes() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("source.png")
+        try fixture(file)
+        let inputs = try ImageProcessor.capture([file])
+        let first = root.appendingPathComponent("source-20px.png")
+        let task = Task {
+            var options = ImageJobOptions()
+            options.resizeEdges = [20, 40]
+            return ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: nil,
+                canContinue: {
+                    if FileManager.default.fileExists(atPath: first.path) { withUnsafeCurrentTask { $0?.cancel() } }
+                    return true
+                })
+        }
+        let result = await task.value
+        #expect(result.cancelled && result.failure == nil && result.completed == 0 && result.outputs == [first])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == ["source-20px.png", "source.png"])
     }
 
     @Test("cancellation before processing creates no output")
@@ -496,13 +732,13 @@ struct ImageProcessorTests {
             let sentinel = root.appendingPathComponent("keep.png")
             try Data("keep".utf8).write(to: sentinel)
             #expect(throws: ResourceError.encodingFailed) {
-                try ImageOutput.publish(in: root, stem: "failed", suffix: "png", inputs: [], canContinue: { true }) {
+                try ImageOutput.publish(in: ImageOutputDirectory(root), stem: "failed", suffix: "png", inputs: [], canContinue: { true }) {
                     try Data("partial".utf8).write(to: $0)
                     throw ResourceError.encodingFailed
                 }
             }
             #expect(throws: ResourceError.disabled) {
-                try ImageOutput.publish(in: root, stem: "disabled", suffix: "png", inputs: [], canContinue: { false }) {
+                try ImageOutput.publish(in: ImageOutputDirectory(root), stem: "disabled", suffix: "png", inputs: [], canContinue: { false }) {
                     try Data("complete but unpublished".utf8).write(to: $0)
                 }
             }
@@ -533,7 +769,7 @@ struct ImageProcessorTests {
         try workspace { root in
             var sentinel: URL?
             #expect(throws: ResourceError.encodingFailed) {
-                try ImageOutput.publishStaged(in: root, stem: "icons", suffix: "icons", inputs: [], canContinue: { true }) { stage in
+                try ImageOutput.publishStaged(in: ImageOutputDirectory(root), stem: "icons", suffix: "icons", inputs: [], canContinue: { true }) { stage in
                     try stage.createIconDirectory()
                     let first = stage.output.appendingPathComponent("icon_16x16.png")
                     try stage.writeFile(first) { _, handle in try handle.write(contentsOf: Data([1])) }
@@ -553,7 +789,7 @@ struct ImageProcessorTests {
         try workspace { root in
             var sentinel: URL?
             #expect(throws: ResourceError.encodingFailed) {
-                try ImageOutput.publish(in: root, stem: "failed", suffix: "png", inputs: [], canContinue: { true }) { output in
+                try ImageOutput.publish(in: ImageOutputDirectory(root), stem: "failed", suffix: "png", inputs: [], canContinue: { true }) { output in
                     try Data([9]).write(to: output, options: .atomic)
                     sentinel = output
                     throw ResourceError.encodingFailed
@@ -569,7 +805,7 @@ struct ImageProcessorTests {
         try workspace { root in
             let saved = OSAllocatedUnfairLock<URL?>(initialState: nil)
             #expect(throws: FileMoveError.sourceChanged) {
-                try ImageOutput.publish(in: root, stem: "test", suffix: "png", inputs: [], canContinue: {
+                try ImageOutput.publish(in: ImageOutputDirectory(root), stem: "test", suffix: "png", inputs: [], canContinue: {
                     guard let file = saved.withLock({ $0 }) else { return false }
                     return (try? Data([2]).write(to: file, options: .atomic)) != nil
                 }) { file in

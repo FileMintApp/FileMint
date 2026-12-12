@@ -3,11 +3,17 @@ import UniformTypeIdentifiers
 
 public enum ProjectFolderError: Error, Equatable, Sendable {
     case invalidStructureName, invalidName, invalidPath, conflictingPaths, tooLarge, unavailableTemplate, wrongExtension
+    case invalidPattern, invalidClient, missingClient
     case unsupportedParent, destinationChanged, occupied, stalePreview, cleanupRequired(String)
 
     public func message(_ language: AppLanguage) -> String {
         let zh = language.resolved() == .chinese
         switch self {
+        case .invalidPattern:
+            return zh ? "根目录名称须包含 {{project}}。路径变量仅支持 {{project}}、{{client}}、{{date}} 和 {{year}}。" :
+                "Include {{project}} in the root name. Use only {{project}}, {{client}}, {{date}} and {{year}} in paths."
+        case .missingClient: return zh ? "这套结构或起始文件使用了 {{client}}，请填写客户名称。" : "This structure or a starter uses {{client}}. Enter a client name."
+        case .invalidClient: return zh ? "请检查客户名称，不能包含路径分隔符、控制字符或首尾空格，最多 255 字节。" : "Use up to 255 bytes for the client name without separators, controls or outer spaces."
         case .invalidStructureName: return zh ? "请填写目录模板名称，最多 255 个 UTF-8 字节，不能包含控制字符。" : "Enter a structure name up to 255 UTF-8 bytes without control characters."
         case .invalidName: return zh ? "请检查新文件夹名称。不能以点号开头，不能包含路径分隔符或使用应用包后缀，最多 255 个 UTF-8 字节。" : "Check the new folder name. Use up to 255 UTF-8 bytes without a leading period, path separators or a package extension."
         case .invalidPath: return zh ? "请使用相对路径。每层最多 255 字节，不能使用空名称、首尾空格、.. 或应用包目录。" : "Use relative paths with names up to 255 bytes. Avoid empty names, outer spaces, .. and package folders."
@@ -44,15 +50,73 @@ public struct ProjectFolderTemplate: Identifiable, Codable, Equatable, Sendable 
     public let id: UUID
     public var name: String
     public var entries: [Entry]
+    /// Absence keeps even names containing double braces literal on upgrade.
+    public var rootPattern: String?
 
-    public init(name: String, entries: [Entry]) {
+    public init(name: String, entries: [Entry], rootPattern: String? = nil) {
         id = UUID()
         self.name = name
         self.entries = entries
+        self.rootPattern = rootPattern
     }
 
     public func validate(templates: [FileTemplate]) throws {
         _ = try expanded(templates: templates)
+        if let rootPattern {
+            guard Self.validRootName(rootPattern) else {
+                throw ProjectFolderError.invalidName
+            }
+            guard rootPattern.contains("{{project}}") else { throw ProjectFolderError.invalidPattern }
+            _ = try Self.tokens(in: rootPattern)
+            for entry in entries {
+                _ = try Self.tokens(in: entry.path)
+            }
+        }
+    }
+
+    private static let pattern = try! NSRegularExpression(pattern: #"\{\{(project|client|date|year)\}\}|\{\{|\}\}"#)
+
+    private static func tokens(in path: String) throws -> [NSTextCheckingResult] {
+        let matches = pattern.matches(in: path, range: NSRange(path.startIndex..., in: path))
+        guard !path.contains("{{{"), !path.contains("}}}"),
+              matches.allSatisfy({ $0.range(at: 1).location != NSNotFound }) else {
+            throw ProjectFolderError.invalidPattern
+        }
+        return matches
+    }
+
+    /// Resolve once from the original pattern. Values cannot introduce path
+    /// separators, and braces in user input never become another substitution.
+    func resolve(project: String, client: String, date: Date, templates: [FileTemplate]) throws -> (String, Self) {
+        guard let rootPattern else { return (project, self) }
+        try validate(templates: templates)
+        guard Self.validComponent(project, directory: false) else { throw ProjectFolderError.invalidName }
+        guard client.isEmpty || Self.validComponent(client, directory: false) else { throw ProjectFolderError.invalidClient }
+        let day = TemplateRenderer.formattedDate(date), year = TemplateRenderer.year(date)
+        func resolve(_ path: String) throws -> String {
+            try TemplateRenderer.substitute(in: path as NSString, matches: Self.tokens(in: path)) { token in
+                switch token {
+                case "project": return project
+                case "client":
+                    guard !client.isEmpty else { throw ProjectFolderError.missingClient }
+                    return client
+                case "date": return day
+                default: return year
+                }
+            }
+        }
+        let root = try resolve(rootPattern)
+        var resolved = self
+        resolved.rootPattern = nil
+        for index in entries.indices {
+            resolved.entries[index].path = try resolve(entries[index].path)
+        }
+        return (root, resolved)
+    }
+
+    static func validRootName(_ name: String) -> Bool {
+        // A combining mark can join the period in the first Swift Character.
+        name.utf8.first != 0x2E && validComponent(name, directory: true)
     }
 
     static func validComponent(_ name: String, directory: Bool) -> Bool {
@@ -105,7 +169,8 @@ public struct ProjectFolderTemplate: Identifiable, Codable, Equatable, Sendable 
                 if let sourceID {
                     guard let matches = sources[sourceID], matches.count == 1, let match = matches.first,
                           match.isEnabled else { throw ProjectFolderError.unavailableTemplate }
-                    guard FilenamePolicy.normalizedFileExtension(match.fileExtension) == match.fileExtension,
+                    guard rootPattern == nil || (!match.fileExtension.contains("{{") && !match.fileExtension.contains("}}")),
+                          FilenamePolicy.normalizedFileExtension(match.fileExtension) == match.fileExtension,
                           component.lowercased().hasSuffix("." + match.fileExtension.lowercased()),
                           match.document == nil || match.document?.kind.rawValue == match.fileExtension else {
                         throw ProjectFolderError.wrongExtension

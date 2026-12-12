@@ -266,6 +266,14 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   timestamp and validated bytes per preview. Use the supplied leaf names for
   text rendering and exact verified bytes for Office. No per-file open actions.
   Edits invalidate the preview. Recheck the saved structure and its sources.
+- For a structure with a root pattern, supply a project name and a client name
+  when referenced. Use the same UTC date for root, descendants and starter text.
+  Expand once from each original pattern, validating user values as single
+  components and validating the expanded tree, including collisions and limits,
+  before staging. Render project and client tokens in text alongside normal body
+  tokens. Preserve unknown body text, literal input braces, Office bytes and
+  all ordinary creation semantics. Preview the resolved root, paths and text
+  from frozen bytes. Any input or source change requires another preview.
 - Only ordinary local writable directories are eligible. Reject links at the
   selected parent, packages and dataless destinations. Do not enumerate user
   folders, create links, copy arbitrary trees or request cloud downloads.

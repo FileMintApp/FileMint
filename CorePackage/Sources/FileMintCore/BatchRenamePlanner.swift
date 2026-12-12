@@ -56,7 +56,7 @@ public struct BatchRenameBatch: Equatable, Sendable {
     public static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id && lhs.sources == rhs.sources }
 }
 
-public enum BatchRenameOrder: String, Equatable, Sendable { case ascending, descending }
+public enum BatchRenameOrder: String, Codable, Equatable, Sendable { case ascending, descending }
 public enum BatchRenameCaseSensitivity: String, Equatable, Sendable { case unknown, sensitive, insensitive }
 
 /// Text stays attached to an explicit row order. Only a confirmed reassignment

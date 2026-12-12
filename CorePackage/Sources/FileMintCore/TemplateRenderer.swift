@@ -29,6 +29,18 @@ public enum TemplateRenderer {
     public static let maximumBytes = 32 * 1024 * 1024
     private static let tokenPattern = try! NSRegularExpression(pattern: #"\{\{(fileName|date|isoDate|year)\}\}"#)
 
+    private static let projectTokenPattern = try! NSRegularExpression(
+        pattern: #"\{\{(fileName|date|isoDate|year|project|client)\}\}"#)
+
+    static func renderProject(_ template: FileTemplate, context: TemplateContext,
+                              project: String, client: String) throws -> String {
+        if client.isEmpty, template.content.range(of: "{{client}}", options: .literal) != nil {
+            throw ProjectFolderError.missingClient
+        }
+        return try expand(template.content, context: context, excerpt: false,
+                          variables: ["project": project, "client": client])
+    }
+
     public static func render(_ template: FileTemplate, context: TemplateContext) throws(TemplateRenderError) -> String {
         try expand(template.content, context: context, excerpt: false)
     }
@@ -40,13 +52,14 @@ public enum TemplateRenderer {
 
     /// Stop enumeration at the budget. Never construct an array of all matches
     /// or the full expanded text for a short inspector excerpt.
-    private static func expand(_ content: String, context: TemplateContext, excerpt: Bool) throws(TemplateRenderError) -> String {
+    private static func expand(_ content: String, context: TemplateContext, excerpt: Bool,
+                               variables: [String: String] = [:]) throws(TemplateRenderError) -> String {
         guard context.fileName.utf8.count <= FilenamePolicy.maximumDefaultNameBytes else { throw .filenameTooLong }
         let limit = excerpt ? 4_096 : maximumBytes
         if content.utf8.count <= limit, !content.contains("{{") { return content }
         let source = content as NSString
         var output = "", consumed = 0, remaining = limit
-        var replacements: [String: String] = [:]
+        var replacements = variables
         func append(_ value: String) -> Bool {
             if value.utf8.count <= remaining {
                 output.append(value)
@@ -75,7 +88,8 @@ public enum TemplateRenderer {
             return append(source.substring(with: NSRange(location: consumed, length: length))) && length == count
         }
         var stopped = false
-        tokenPattern.enumerateMatches(in: content, range: NSRange(location: 0, length: source.length)) { match, _, stop in
+        let pattern = variables.isEmpty ? tokenPattern : projectTokenPattern
+        pattern.enumerateMatches(in: content, range: NSRange(location: 0, length: source.length)) { match, _, stop in
             guard let match else { return }
             let token = source.substring(with: match.range(at: 1))
             if replacements[token] == nil {

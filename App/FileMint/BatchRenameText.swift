@@ -26,11 +26,42 @@ enum BatchRenameText: Hashable {
     case ready, chooseRule, executing, results, resultHint, undoHint, nameBody, uppercaseHint, lowercaseHint
     case startInstruction, readyInstruction, checkingInstruction, reviewInstruction, noChangesInstruction
     case awaitingReassignment, stoppingInstruction
+    case presets, myPresets, examples, webNames, numberFirst, photoSequence, photo, modified
+    case saveAs, savePreset, updatePreset, removePreset, replaceDraft, loadPreset, presetName, save, update
+    case saveHint, replaceHintPreset, removeHint, invalidPresetName, duplicatePreset, invalidPresetRules
+    case presetLimit, presetChanged, presetSaveFailed, presetUnavailable
 
     func text(_ language: AppLanguage) -> String {
         let chinese = language.resolved() == .chinese
         switch self {
         case .title: return chinese ? "批量重命名" : "Batch Rename"
+        case .presets: return chinese ? "预设" : "Presets"
+        case .myPresets: return chinese ? "我的预设" : "My Presets"
+        case .examples: return chinese ? "内置示例" : "Examples"
+        case .webNames: return chinese ? "小写与连字符" : "Lowercase and Hyphens"
+        case .numberFirst: return chinese ? "三位编号在前" : "Three-Digit Prefix"
+        case .photoSequence: return chinese ? "照片连续编号" : "Numbered Photos"
+        case .photo: return chinese ? "照片" : "Photo"
+        case .modified: return chinese ? "已修改" : "Edited"
+        case .saveAs: return chinese ? "另存为…" : "Save As…"
+        case .savePreset: return chinese ? "另存为预设" : "Save as Preset"
+        case .updatePreset: return chinese ? "更新当前预设" : "Update Current Preset"
+        case .removePreset: return chinese ? "删除预设" : "Delete Preset"
+        case .replaceDraft: return chinese ? "替换当前规则？" : "Replace current rules?"
+        case .loadPreset: return chinese ? "载入预设" : "Load Preset"
+        case .presetName: return chinese ? "预设名称" : "Preset name"
+        case .save: return chinese ? "保存" : "Save"
+        case .update: return chinese ? "更新" : "Update"
+        case .saveHint: return chinese ? "仅在本机保存预设名称、规则中的文字与参数、排序方式。不会保存选中的文件或名称列表。" : "The name, rule text, parameters and sort order stay on this Mac. Your selection and name list are excluded."
+        case .replaceHintPreset: return chinese ? "载入「%@」将替换未保存的规则和排序。你仍需预览并确认改名。" : "Loading “%@” replaces unsaved rules and sort order. You can review the preview before renaming."
+        case .removeHint: return chinese ? "从本机删除「%@」？当前规则和文件会保留。" : "Delete “%@” from this Mac? Your current rules and files will stay unchanged."
+        case .invalidPresetName: return chinese ? "请填写单行名称，最多 128 个 UTF-8 字节。" : "Enter a single-line name of up to 128 UTF-8 bytes."
+        case .duplicatePreset: return chinese ? "已有同名预设，请换一个名称。" : "That name is in use. Choose another name."
+        case .invalidPresetRules: return chinese ? "请先检查规则参数。" : "Check your rule parameters first."
+        case .presetLimit: return chinese ? "预设库已满。最多保存 32 个预设，共 4 MiB。" : "The library is full. Save up to 32 presets within 4 MiB."
+        case .presetChanged: return chinese ? "预设库已更改。请重新打开批量重命名窗口。" : "The library changed. Reopen Batch Rename to load it again."
+        case .presetSaveFailed: return chinese ? "无法保存更改，原预设已保留。" : "Couldn’t save changes. Your previous presets are intact."
+        case .presetUnavailable: return chinese ? "无法读取我的预设。仍可手动编辑或使用内置示例。" : "Saved presets are unavailable. You can still edit rules or use examples."
         case .workspaceHint: return chinese ? "设置命名方式，预览并确认更改。" : "Set up your names, then review the changes."
         case .selectedCount: return chinese ? "%d 个项目" : "%d items"
         case .namingMethod: return chinese ? "命名方式" : "Naming method"

@@ -249,6 +249,22 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
                   "Project session did not finish")
         try check(try Data(contentsOf: folder.appendingPathComponent("Example/Notes/First.md")) == Data("# First.md".utf8),
                   "Project starter file differs from preview")
+        let variable = ProjectFolderTemplate(name: "Client", entries: [
+            .init(path: "{{year}}/{{project}}-{{date}}.md", templateID: "notes")
+        ], rootPattern: "{{client}}-{{project}}")
+        try model.updateProjectTemplate(variable)
+        session.prepare(variable, root: "Plan", model: model)
+        try await wait { !session.busy }
+        try check(session.preview == nil && session.error != nil, "Missing client produced a plan")
+        session.prepare(variable, root: "Plan", client: "Studio", date: CreationContentResolver.exampleDate, model: model)
+        try await wait { !session.busy }
+        try check(session.preview?.rootName == "Studio-Plan" && session.preview?.items.last?.textExcerpt == "# Plan-2026-01-01.md",
+                  "Project parameter preview lost a date or name")
+        session.create(model: model)
+        try await wait { !session.busy }
+        try check(try Data(contentsOf: folder.appendingPathComponent("Studio-Plan/2026/Plan-2026-01-01.md")) ==
+                  Data("# Plan-2026-01-01.md".utf8), "Project parameter output diverged from preview")
+        try model.updateProjectTemplate(variable, deleting: true)
         session.close()
         try model.updateProjectTemplate(structure, deleting: true)
         model.removeType("notes")

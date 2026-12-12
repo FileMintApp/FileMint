@@ -26,7 +26,8 @@ final class ProjectFolderSession: ObservableObject {
         error = nil
     }
 
-    func prepare(_ structure: ProjectFolderTemplate, root: String, model: PreferencesModel) {
+    func prepare(_ structure: ProjectFolderTemplate, root: String, client: String = "",
+                 date: Date = Date(), model: PreferencesModel) {
         guard !busy, let parent else { return }
         reset()
         let templates = model.committedPreferences.templates
@@ -34,7 +35,7 @@ final class ProjectFolderSession: ObservableObject {
         run(model) {
             let plan = try await model.performProjectWork {
                 try ProjectFolderPreview(structure: structure, rootName: root, parent: parent,
-                                         templates: templates, assets: assets)
+                                         templates: templates, assets: assets, capturedAt: date, client: client)
             }
             try Task.checkCancellation()
             self.preview = plan
@@ -99,6 +100,8 @@ struct ProjectFoldersView: View {
     @State private var selection: UUID?
     @State private var draft: ProjectFolderTemplate?
     @State private var rootName = ""
+    @State private var client = ""
+    @State private var projectDate = Date()
     @State private var deleting = false
     private var zh: Bool { model.preferences.language.resolved() == .chinese }
     private var structures: [ProjectFolderTemplate] { model.committedPreferences.projectTemplates }
@@ -150,8 +153,11 @@ struct ProjectFoldersView: View {
             if structures.isEmpty { addStructure() }
         }
         .onDisappear { session.close(); model.hasTemplateModalWork = false }
-        .onChange(of: selection) { _ in session.reset() }
-        .onChange(of: rootName) { _ in session.reset() }
+        .onChange(of: selection) { _ in
+            session.reset()
+            client = ""
+            projectDate = Date()
+        }
         .alert(zh ? "移除这套目录模板？" : "Remove this structure?", isPresented: $deleting) {
             Button(model.text(.cancel), role: .cancel) {}
             Button(model.text(.remove), role: .destructive) {
@@ -168,6 +174,14 @@ struct ProjectFoldersView: View {
         }
     }
 
+    private func input<Value>(_ field: Binding<Value>) -> Binding<Value> {
+        Binding(get: { field.wrappedValue }, set: { value in
+            guard !session.busy else { return }
+            session.reset()
+            field.wrappedValue = value
+        })
+    }
+
     private var controls: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -181,11 +195,30 @@ struct ProjectFoldersView: View {
                 Button(zh ? "编辑" : "Edit") { session.reset(); draft = selected }.disabled(selected == nil)
                 Button(model.text(.remove), role: .destructive) { deleting = true }.disabled(selected == nil)
             }
-            if selected != nil {
+            if let selected {
                 HStack {
-                    Text(zh ? "新文件夹名称" : "New folder name")
-                    TextField(zh ? "例如 海岸手记" : "e.g. Coastal Journal", text: $rootName)
-                        .accessibilityIdentifier("project.name")
+                    let title = selected.rootPattern == nil ? (zh ? "新文件夹名称" : "New folder name")
+                        : (zh ? "项目名称" : "Project name")
+                    Text(title)
+                    TextField(zh ? "例如 海岸手记" : "e.g. Coastal Journal", text: input($rootName))
+                        .accessibilityLabel(title).accessibilityIdentifier("project.name")
+                    if selected.rootPattern != nil {
+                        DatePicker(zh ? "日期 (UTC)" : "Date (UTC)", selection: input($projectDate),
+                                   displayedComponents: .date)
+                            .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+                            .fixedSize().accessibilityIdentifier("project.date")
+                    }
+                }
+                if let pattern = selected.rootPattern {
+                    HStack {
+                        Text(zh ? "客户名称" : "Client")
+                        TextField(zh ? "使用 {{client}} 时填写" : "Required for {{client}}", text: input($client))
+                            .accessibilityLabel(zh ? "客户名称" : "Client name")
+                            .accessibilityIdentifier("project.client")
+                        Text(verbatim: pattern).font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            .frame(maxWidth: 250, alignment: .trailing).help(pattern)
+                    }
                 }
                 HStack {
                     Image(systemName: "folder").foregroundStyle(palette.strong).accessibilityHidden(true)
@@ -225,7 +258,21 @@ struct ProjectFoldersView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(verbatim: preview.parent.appendingPathComponent(preview.rootName).path)
                         .textSelection(.enabled).font(.callout).foregroundStyle(palette.strong)
-                    ForEach(preview.items) { item in itemRow(item.path, source: item.source) }
+                    ForEach(preview.items) { item in
+                        if preview.structure.rootPattern != nil, let excerpt = item.textExcerpt {
+                            DisclosureGroup {
+                                Text(verbatim: excerpt.isEmpty ? (zh ? "空文件" : "Empty file") : excerpt)
+                                    .font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading).padding(8)
+                                    .background(FileMintStyle.sidebar, in: RoundedRectangle(cornerRadius: 6))
+                            } label: {
+                                itemRow(item.path, source: item.source)
+                            }
+                            .accessibilityIdentifier("project.previewText")
+                        } else {
+                            itemRow(item.path, source: item.source)
+                        }
+                    }
                 }.padding(4)
             }
         }.accessibilityIdentifier("project.previewTree")
@@ -257,14 +304,20 @@ struct ProjectFoldersView: View {
                 if session.preview != nil {
                     Button(zh ? "返回" : "Back") { session.reset() }
                     Button(zh ? "创建项目" : "Create Project") {
-                        guard let preview = session.preview, preview.structure.id == selection,
-                              preview.rootName.utf8.elementsEqual(rootName.utf8) else { session.reset(); return }
+                        guard let preview = session.preview, preview.structure == selected,
+                              preview.projectName.utf8.elementsEqual(rootName.utf8),
+                              preview.structure.rootPattern == nil ||
+                                (preview.client.utf8.elementsEqual(client.utf8) && preview.capturedAt == projectDate)
+                        else { session.reset(); return }
                         session.create(model: model)
                     }
                         .keyboardShortcut(.return, modifiers: .command)
                         .buttonStyle(MintButtonStyle(primary: true)).accessibilityIdentifier("project.create")
                 } else if let selected, session.created == nil {
-                    Button(zh ? "预览" : "Preview") { session.prepare(selected, root: rootName, model: model) }
+                    Button(zh ? "预览" : "Preview") {
+                        session.prepare(selected, root: rootName, client: client,
+                                        date: selected.rootPattern == nil ? Date() : projectDate, model: model)
+                    }
                         .keyboardShortcut(.defaultAction).buttonStyle(MintButtonStyle(primary: true))
                         .disabled(session.parent == nil || rootName.isEmpty).accessibilityIdentifier("project.preview")
                 }
@@ -308,6 +361,7 @@ struct ProjectFoldersView: View {
 private struct ProjectStructureEditor: View {
     @EnvironmentObject private var model: PreferencesModel
     @State var value: ProjectFolderTemplate
+    @State private var lastPattern = "{{project}}"
     @Binding var error: String?
     let cancel: () -> Void
     let save: (ProjectFolderTemplate) -> Void
@@ -321,6 +375,24 @@ private struct ProjectStructureEditor: View {
                 TextField(zh ? "例如 采风项目" : "e.g. Field trip", text: $value.name)
                     .accessibilityLabel(zh ? "目录模板名称" : "Structure name")
                     .accessibilityIdentifier("project.structureName")
+            }
+            Toggle(zh ? "使用项目变量" : "Use project variables", isOn: Binding(
+                get: { value.rootPattern != nil },
+                set: { enabled in
+                    if let previous = value.rootPattern { lastPattern = previous }
+                    value.rootPattern = enabled ? lastPattern : nil
+                }))
+                .toggleStyle(.checkbox).accessibilityIdentifier("project.variables")
+            if value.rootPattern != nil {
+                HStack {
+                    Text(zh ? "根目录名称" : "Root folder name")
+                    TextField("{{project}}", text: Binding(get: { value.rootPattern ?? "" }, set: { value.rootPattern = $0 }))
+                        .accessibilityLabel(zh ? "根目录名称" : "Root folder name")
+                        .accessibilityIdentifier("project.pattern")
+                }
+                Text(zh ? "根目录名称须含 {{project}}。相对路径和起始文本可使用 {{project}}、{{client}}、{{date}}、{{year}}。Office 文档只替换路径。" :
+                     "Include {{project}} in the root name. Paths and starter text accept {{project}}, {{client}}, {{date}} and {{year}}. Office contents stay intact.")
+                    .font(.callout).foregroundStyle(FileMintStyle.muted).fixedSize(horizontal: false, vertical: true)
             }
             Text(zh ? "每行填写相对路径，例如「笔记/简报.md」。文件名须带后缀，文件夹末尾不加斜杠。缺少的父目录会自动创建。" :
                 "Use relative paths like Notes/Brief.md. Include file extensions and omit trailing slashes on folders. Parent folders are added automatically.")

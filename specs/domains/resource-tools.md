@@ -86,6 +86,17 @@ Load for: Resource Tools menus, image processing, icon generation, stitching and
   Other tools and previews retain their existing system implementation.
 - Resize: longest edge in pixels, preserving aspect ratio without enlargement;
   decode via Image I/O downsampling. User explicitly chooses output format.
+  Accept one to five distinct integer edges (1–16,384 px), separated by commas
+  including Chinese commas, with quick size sets and an effective edge preview
+  for the selected image. Keep the 1920 default and single-size naming.
+  Reject incomplete, invalid or repeated values before authorization or output.
+  For multiple sizes, cap at the original edge, combine duplicates for each
+  source and validate all its targets before publishing its first variant.
+  Render each independently from one source snapshot, in entered order, with
+  shared format and quality. Preserve the actual pixel edge in the generated
+  `-<edge>px` name even for long source names. Recheck cancellation, identity
+  and scope per output. Count completed inputs separately from written files.
+  A partly exported first image also blocks replay of the batch.
 - Icons: ICNS (16/32/64/128/256/512/1024), ICO (16/32/48/64/128/256), or a new
   folder of those PNG sizes through 1024. Fit source centered into transparent
   squares, never distort its aspect ratio. Only expose system-writable formats.

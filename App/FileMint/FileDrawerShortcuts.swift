@@ -34,7 +34,7 @@ enum FileDrawerCommand: Hashable {
             guard case let .file(action) = command else { return nil }
             switch action {
             case .open where key == "O": return action
-            case .favorite, .reveal, .copyTo, .moveTo, .copyPaths: return action
+            case .collect, .favorite, .reveal, .copyTo, .moveTo, .copyPaths: return action
             default: return nil
             }
         }
@@ -59,7 +59,7 @@ enum FileDrawerCommand: Hashable {
         .init(.file(.rename), "↩", []), .init(.togglePreview, "Space", []),
         .init(.file(.reveal), "R", [.option, .command]), .init(.file(.favorite), "D", [.command, .shift]),
         .init(.file(.copy), "C"), .init(.file(.cut), "X"), .init(.file(.paste), "V"),
-        .init(.file(.copyPaths), "C", [.option, .command]),
+        .init(.file(.copyPaths), "C", [.option, .command]), .init(.file(.collect), "S", [.command, .shift]),
         .init(.file(.copyTo), "C", [.command, .shift]), .init(.file(.moveTo), "M", [.command, .shift]),
         .init(.file(.trash), "⌫"), .init(.file(.restore), "Z")
     ]

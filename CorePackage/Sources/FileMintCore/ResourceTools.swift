@@ -31,7 +31,7 @@ public enum ResourceTool: String, Codable, CaseIterable, Identifiable, Sendable 
         let pair: (String, String) = switch self {
         case .convert: ("JPEG, PNG, HEIC and TIFF", "JPEG、PNG、HEIC、TIFF")
         case .compress: ("Ready for sending and sharing", "让图片更适合发送与分享")
-        case .resize: ("Resize a batch, keep proportions", "保留比例，批量统一尺寸")
+        case .resize: ("Export one or more sizes per image", "每张图可一次导出多个尺寸")
         case .icons: ("ICNS, ICO and PNG size sets", "ICNS、ICO 与多尺寸 PNG")
         case .stitch: ("Turn several images into one", "把一组图片，拼成一张")
         case .ocr: ("Read editable text from images", "从图片中读出可编辑文字")
@@ -90,6 +90,13 @@ public enum ResourceToolsPolicy {
         }
     }
 
+    public static func resizeStem(_ original: String, edge: Int) -> String {
+        let tag = "-\(edge)px"
+        var stem = original
+        while stem.utf8.count + tag.utf8.count > 180 { stem.removeLast() }
+        return (stem.isEmpty ? "Image" : stem) + tag
+    }
+
     public static func outputName(stem: String, suffix: String, number: Int = 1) -> String {
         // Leave room for the generated suffix and filesystem UTF-8 name limit.
         var stem = stem
@@ -100,7 +107,7 @@ public enum ResourceToolsPolicy {
 }
 
 public enum ResourceError: String, Error, Sendable {
-    case invalidSelection, unsupportedImage, multipleFrames, sourceChanged, inputTooLarge
+    case invalidSelection, unsupportedImage, multipleFrames, sourceChanged, destinationChanged, inputTooLarge
     case dimensionsTooLarge, invalidOptions, unsupportedOutput, encodingFailed, accessDenied
     case noText, textTooLarge, disabled, failed, privateMetadataRemains
     case metadataTooLarge, metadataFormatUnavailable
@@ -131,14 +138,62 @@ public enum ImageOutputFormat: String, CaseIterable, Identifiable, Sendable {
 public struct ImageJobOptions: Equatable, Sendable {
     public var format: ImageOutputFormat = .png
     public var quality: Double = 0.8
-    public var longestEdge = 1920
+    public var resizeEdges = [1920]
+    public var longestEdge: Int {
+        get { resizeEdges.first ?? 0 }
+        set { resizeEdges = [newValue] }
+    }
     public var stitchEdge = 1024
     public var horizontal = false
     public init() {}
 
+    public static func parseResizeEdges(_ text: String) -> [Int]? {
+        guard text.utf8.count <= 128 else { return nil }
+        let parts = text.split(omittingEmptySubsequences: false) { $0 == "," || $0 == "，" }
+        var edges: [Int] = []
+        for part in parts {
+            let number = part.trimmingCharacters(in: .whitespaces)
+            guard number.utf8.allSatisfy({ (48...57).contains($0) }), let value = Int(number) else { return nil }
+            edges.append(value)
+        }
+        return validEdges(edges) ? edges : nil
+    }
+
+    private static func validEdges(_ edges: [Int]) -> Bool {
+        (1...5).contains(edges.count) && edges.allSatisfy { (1...ResourceToolsPolicy.maximumDimension).contains($0) }
+            && Set(edges).count == edges.count
+    }
+
+    /// Check the whole set before any output for this source. Small originals
+    /// can collapse several requested edges into the same native size.
+    public func resizeTargets(for source: ImageDimensions) throws -> [Int] {
+        try resizeTargets(for: source, verifyRounding: { _ in })
+    }
+
+    /// The preview has metadata only. At run time Image I/O can also confirm
+    /// the geometry when rounding up by one pixel would exceed the budget.
+    package func resizeTargets(for source: ImageDimensions, verifyRounding: (Int) throws -> Void) throws -> [Int] {
+        guard Self.validEdges(resizeEdges) else { throw ResourceError.invalidOptions }
+        let longest = max(source.width, source.height), shortest = min(source.width, source.height)
+        var targets: [Int] = []
+        for edge in resizeEdges {
+            let size = try source.fitting(longestEdge: edge)
+            let effective = max(size.width, size.height)
+            guard !targets.contains(effective) else { continue }
+            let scaled = shortest * effective
+            let limit = ResourceToolsPolicy.maximumWorkingPixels / effective
+            // fitting() floors the short side. Image I/O normally rounds to
+            // the nearest pixel. Never shrink an explicitly requested edge.
+            guard (scaled + longest / 2) / longest <= limit else { throw ResourceError.dimensionsTooLarge }
+            if (scaled + longest - 1) / longest > limit { try verifyRounding(effective) }
+            targets.append(effective)
+        }
+        return targets
+    }
+
     public func validate(for tool: ResourceTool) throws {
         guard quality.isFinite, (0...1).contains(quality),
-              (1...ResourceToolsPolicy.maximumDimension).contains(longestEdge),
+              Self.validEdges(resizeEdges),
               (1...ResourceToolsPolicy.maximumDimension).contains(stitchEdge) else {
             throw ResourceError.invalidOptions
         }
@@ -164,9 +219,10 @@ public struct ImageDimensions: Equatable, Sendable {
     public func fitting(longestEdge: Int) throws -> Self {
         try validate(source: true)
         guard (1...ResourceToolsPolicy.maximumDimension).contains(longestEdge) else { throw ResourceError.invalidOptions }
-        let scale = min(1, Double(longestEdge) / Double(max(width, height)))
-        let size = Self(width: max(1, Int((Double(width) * scale).rounded(.down))),
-                        height: max(1, Int((Double(height) * scale).rounded(.down))))
+        // Source and edge limits above bound these products on 64-bit macOS.
+        // Integer division avoids rounding an exact longest edge down by one.
+        let original = max(width, height), edge = min(longestEdge, original)
+        let size = Self(width: max(1, width * edge / original), height: max(1, height * edge / original))
         try size.validate()
         return size
     }

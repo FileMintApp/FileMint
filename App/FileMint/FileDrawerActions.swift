@@ -224,6 +224,25 @@ extension FileDrawerModel {
         })
     }
 
+    func copyCollectionHere() {
+        guard let target = location, let snapshot = currentCollection(forCopyTo: target) else { return }
+        performBatch(snapshot.items, prepare: {
+            try snapshot.validate(forCopyTo: target.folder)
+            return { item in
+                try item.directory.validateCollectionEntry(item.entry)
+                try item.directory.transfer(item.entry, to: target.folder, move: false)
+                return item.id
+            }
+        }, handleResult: { completed, error in
+            self.finishCollectionCopy(completed)
+            self.refresh()
+            let summary = self.text("Copied \(completed.count)/\(snapshot.items.count) items.",
+                                    "已拷贝 \(completed.count)/\(snapshot.items.count) 项。")
+            self.message = summary + (error.map { " " + self.errorText($0) } ?? "")
+            return true
+        }, finished: { _ in })
+    }
+
     func trash() {
         guard !busy, !interacting, let window, let source = location else { return }
         let items = selectedEntries

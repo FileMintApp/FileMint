@@ -56,6 +56,16 @@ Open a folder from the edge of your screen, start a document in Finder or find a
 
 Choose an edge or a corner under **File Drawer → Appearance → Screen position**. You can set width and height separately. The drawer remembers the last folder by default, or you can set a location to use each time. In the file list, ⌘⌥1, ⌘⌥2 and ⌘⌥3 switch between icons, list and compact list.
 
+### Collect items across folders {#drawer-collection}
+
+<p class="doc-preview">Development preview · Temporary collection</p>
+
+1. In the file list, select items and press ⇧⌘S or choose **Add to Collection**. Visit another folder and add more. Click the count at the bottom to review names and source folders. Pin the drawer to keep it open when switching windows.
+2. To copy into Finder, open the destination folder. Grab the **Drag All** handle at the bottom of the drawer and drop it on an empty spot in the Finder window. The originals and the collection stay in place.
+3. To copy within the drawer, browse to another folder and choose **Copy Here** (two documents in narrow drawers). Resolve duplicate names, occupied destinations or changed sources before copying. Completed copies leave the collection. Unfinished items stay available.
+
+Collect up to 100 available local files or ordinary folders. Repeated additions count once. Links, aliases, packages and undownloaded items are excluded. Closing the drawer clears the collection. Removing items or clearing the collection leaves the originals untouched.
+
 ## Enable the Finder menu {#complete-the-first-time-setup}
 
 1. Open FileMint from Applications. In **Finder & Folders**, check the extension status and follow the button to enable FileMint in System Settings. On macOS 15 and later, look under **General → Login Items & Extensions → Finder**. On earlier versions, look under **Privacy & Security → Extensions**.
@@ -147,6 +157,10 @@ Open **Templates & Types → Project Folders**. The editor opens on first use. O
 2. Name the new folder “Coastal Journal”. Avoid a leading period. Use **Choose Location…** to select a local parent folder. Choose **Preview** to check the destination, complete tree and starter templates before any output is written.
 3. After reviewing the preview, choose **Create Project** or press ⌘↩. Starter files use the names you entered. Text uses the final filename and the time of preview. Office files retain their original contents and formatting. If the name is taken, choose another name or location. FileMint never merges or replaces an existing project.
 
+**Enter project details once.** Turn on **Use project variables** in the structure editor. Include <code v-pre>{{project}}</code> in the root name, for example <code v-pre>{{client}}-{{project}}</code>. Set the brief’s relative path to <code v-pre>{{year}}/{{project}}-{{date}}.md</code>. Save, enter Studio as the client and Coast as the project, and select January 1, 2026 in UTC. Preview shows `Studio-Coast/2026/Coast-2026-01-01.md`.
+
+The same four variables work in starter text. Expand a text row to read its beginning. An ellipsis marks a shortened preview. Enter a client whenever referenced. Preview again after an edit. Standalone file creation and existing structures without variables keep their previous behavior.
+
 Save up to 64 structures, each with 1–128 items including implied folders, 12 levels and 128 MiB of content. Each name can use up to 255 UTF-8 bytes. Choose an ordinary writable local folder. Avoid links, app bundles and cloud placeholders. If you disable or delete a starter template, edit the structure and select an available template.
 
 You can cancel before the final rename. If another app changes a temporary item, FileMint preserves anything it cannot remove safely. Follow the message and press ⇧⌘. in the selected folder to inspect hidden items before handling them.
@@ -217,6 +231,12 @@ Go to **Extensions → File & Folder Tools**. Enable the master switch, then cho
   <span>View full size <span aria-hidden="true">↗</span></span>
 </a>
 
+<p class="doc-preview">Development preview · Rename presets</p>
+
+In **Rules → Presets**, choose **Numbered Photos**. Change the shared name to **Coast** to preview names like `Coast-001.jpg`. Choose **Save as Preset…** to keep the rules and sort order. Loading the preset checks your new selection for conflicts. Review the preview before committing.
+
+After editing, choose **Update Current Preset…** or save a new copy. Deleting a preset leaves the current rules in place. Name lists stay out of presets.
+
 ### File Info and checksums
 
 Enable **File Info**, right-click **one ordinary local file** in Finder and choose **File Info…**. The window opens with the name, size, location and dates. To verify a download, keep SHA-256 or pick the publisher’s algorithm, click **Calculate**, then expand **Compare checksum** and paste the expected value.
@@ -253,6 +273,12 @@ Open **Extensions → Resource Tools → Use Tools**. Choose an action and pick 
 </a>
 
 To convert, compress or resize, review the image, parameters and output location before saving the new file. You can also generate icons or stitch two or more images. After extracting text with OCR, edit the result in the window, then copy it or save it as TXT. The original images are kept.
+
+<p class="doc-preview">Development preview · Export multiple sizes</p>
+
+In **Resize Image → Size sets**, choose **Web** or enter up to five different longest edges from 1 to 16384 pixels, separated by commas. Each copy uses the selected format, quality and destination. Select a thumbnail to check its output edges.
+
+For an 800 px original, entering `480, 960, 1920` produces just `Coast-480px.png` and `Coast-800px.png` with PNG selected. FileMint avoids enlargement and combines matching sizes. If processing stops, check the completed copies in Finder before exporting any missing sizes.
 
 ### Remove private image metadata
 

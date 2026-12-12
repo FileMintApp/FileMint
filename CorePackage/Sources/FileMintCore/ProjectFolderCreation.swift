@@ -2,29 +2,45 @@ import Darwin
 import Foundation
 
 /// Immutable, bounded materialization. The UI and the writer consume the
-/// same ordered items; no path or content gets resolved again on submission.
+/// same ordered items. Revalidation never substitutes data into the preview.
 public struct ProjectFolderPreview: Sendable {
     public struct Item: Sendable, Identifiable {
         public var id: String { path }
         public let path: String
         public let source: FileTemplate?
         public let bytes: Data?
+
+        /// Show only a bounded prefix of the bytes frozen for the writer.
+        public var textExcerpt: String? {
+            guard source?.document == nil, let bytes else { return nil }
+            let limit = 2048
+            guard bytes.count > limit else { return String(decoding: bytes, as: UTF8.self) }
+            var end = limit
+            while bytes[end] & 0xc0 == 0x80 { end -= 1 }
+            return String(decoding: bytes.prefix(end), as: UTF8.self) + "…"
+        }
     }
 
     public let parent: URL
     public let rootName: String
+    public let projectName: String
+    public let client: String
+    public let capturedAt: Date
     public let structure: ProjectFolderTemplate
     public let items: [Item]
     public let byteCount: Int
     private let parentID: BatchRenameIdentity
+    private let assets: DocumentTemplateStore
 
     public init(structure: ProjectFolderTemplate, rootName: String, parent: URL,
                 templates: [FileTemplate], assets: DocumentTemplateStore = .init(),
-                capturedAt: Date = Date()) throws {
-        guard !rootName.hasPrefix("."), ProjectFolderTemplate.validComponent(rootName, directory: true) else {
+                capturedAt: Date = Date(), client: String = "") throws {
+        let project = rootName
+        let (rootName, resolved) = try structure.resolve(project: project, client: client, date: capturedAt, templates: templates)
+        guard ProjectFolderTemplate.validRootName(rootName) else {
             throw ProjectFolderError.invalidName
         }
-        let entries = try structure.expanded(templates: templates)
+        let entries = try resolved.expanded(templates: templates)
         let directory = try Self.openParent(parent)
         guard try BatchRenameIdentity.at(rootName, in: directory.fd) == nil else { throw ProjectFolderError.occupied }
         var result = [Item]()
@@ -37,8 +53,14 @@ public struct ProjectFolderPreview: Sendable {
                     bytes = try assets.data(for: document)
                 } else {
                     let leaf = (entry.path as NSString).lastPathComponent
-                    let body = try CreationContentResolver.text(template: source, fileName: leaf,
+                    let body: String
+                    if structure.rootPattern != nil {
+                        body = try TemplateRenderer.renderProject(source, context: .init(fileName: leaf, createdAt: capturedAt),
+                                                                  project: project, client: client)
+                    } else {
+                        body = try CreationContentResolver.text(template: source, fileName: leaf,
                                                                 mode: .template, capturedAt: capturedAt)
+                    }
                     bytes = Data(body.utf8)
                 }
                 total += bytes?.count ?? 0
@@ -48,7 +70,11 @@ public struct ProjectFolderPreview: Sendable {
         }
         self.parent = parent
         self.parentID = directory.identity
+        self.assets = assets
         self.rootName = rootName
+        self.projectName = project
+        self.client = structure.rootPattern == nil ? "" : client
+        self.capturedAt = capturedAt
         self.structure = structure
         items = result
         byteCount = total
@@ -75,12 +101,37 @@ public struct ProjectFolderPreview: Sendable {
         try create(in: preferences, afterStagingItem: { _ in })
     }
 
+    private func validateSources(in preferences: FileMintPreferences) throws {
+        let matches = preferences.projectTemplates.filter { $0.id == structure.id }
+        guard matches.count == 1, let saved = matches.first, saved == structure,
+              let (root, resolved) = try? saved.resolve(project: projectName, client: client, date: capturedAt,
+                                                       templates: preferences.templates),
+              root.utf8.elementsEqual(rootName.utf8),
+              let current = try? resolved.expanded(templates: preferences.templates),
+              current.count == items.count else { throw ProjectFolderError.stalePreview }
+        for (entry, item) in zip(current, items) {
+            try Task.checkCancellation()
+            // String equality alone accepts canonically equivalent spellings
+            // that would change the exact filename or rendered UTF-8 bytes.
+            guard entry.path.utf8.elementsEqual(item.path.utf8), entry.source == item.source else {
+                throw ProjectFolderError.stalePreview
+            }
+            guard let source = entry.source, let frozen = item.source else { continue }
+            if let document = source.document {
+                guard let data = try? assets.data(for: document), data == item.bytes else {
+                    throw ProjectFolderError.stalePreview
+                }
+            } else if !source.content.utf8.elementsEqual(frozen.content.utf8) {
+                throw ProjectFolderError.stalePreview
+            }
+        }
+    }
+
     // Internal seam for cancellation, interference and partial-write tests.
     func create(in preferences: FileMintPreferences, afterStagingItem: (URL) throws -> Void) throws -> URL {
         try Task.checkCancellation()
-        guard preferences.projectTemplates.contains(structure),
-              let current = try? structure.expanded(templates: preferences.templates),
-              current.map(\.source) == items.map(\.source) else { throw ProjectFolderError.stalePreview }
+        try validateSources(in: preferences)
+        try Task.checkCancellation()
         let directory = try Self.openParent(parent)
         guard directory.identity == parentID else { throw ProjectFolderError.destinationChanged }
         guard try BatchRenameIdentity.at(rootName, in: directory.fd) == nil else { throw ProjectFolderError.occupied }

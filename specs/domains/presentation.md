@@ -277,6 +277,10 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   action. With no rules, offer clearly labeled starting actions for replacing
   text, adding a prefix and numbering, plus access to every other rule. These
   actions add one ordinary editable rule, never a saved preset or an execution.
+- In Rules mode, keep the Presets menu distinct from single-rule starters.
+  Separate built-in examples from saved presets, identify the current choice
+  and edits, and explain what is saved locally. Preset dialogs never commit
+  or close the underlying rename operation.
 - Keep original-name ordering next to the preview it affects. Give new names
   stronger emphasis than originals; use text and symbols for row states, never
   color alone. Keep every row visible in the virtualized table. Selecting a row

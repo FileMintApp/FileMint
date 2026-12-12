@@ -538,8 +538,27 @@ The following rules apply only to batch rename, not to the existing tools above.
   Mode changes preserve both in-memory drafts and invalidate submission. Returning
   to a populated list after its order changed requires the same reassignment;
   cancellation keeps the previous mode/order. Clipboard text is read only on
-  explicit Paste; oversized input leaves previous text intact. There are no saved
-  rule/list presets or clipboard history.
+  explicit Paste; oversized input leaves previous text intact. Never save a
+  name list or clipboard history.
+
+### Reusable rename presets
+
+- Rules mode offers editable built-in examples and named local presets. Loading
+  copies the ordered rules and sort order into a new draft and invalidates the
+  previous preview. Recheck against the current selection, including numbering
+  overflow, name conflicts and list reassignment on return to a populated list.
+  Never execute on load. Confirm before discarding modified rules.
+- Only explicit Save or Update stores a preset. Include its name, identity,
+  effective parameters (an empty replacement means delete), rule order and
+  original-name sort direction. Never capture inactive fields, selection,
+  paths, grants, previews, timestamps, history or list text. Keep it separate
+  from preferences, package exchange, operation evidence and undo.
+- Allow up to 32 user presets with trimmed, nonempty single-line names up to
+  128 UTF-8 bytes, unique ignoring case and canonical equivalence. Require
+  1–32 parameter-valid rules. Use a versioned, private, bounded (4 MiB) file.
+  Reject stale edits, damaged or unsupported stores without replacing them.
+  Keep the last saved collection on failure. Confirm update and removal.
+  Removal never clears the current draft or touches selected items.
 
 ### Preview and request ownership
 

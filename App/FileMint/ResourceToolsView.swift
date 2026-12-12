@@ -304,7 +304,11 @@ struct ResourceToolsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .help("\(compression.originalBytes) B → \(compression.outputBytes) B")
                     }
-                    if result.completed == 0, result.failure != nil, model.tool != .removeMetadata {
+                    if model.tool == .resize && model.options.resizeEdges.count > 1 {
+                        Text(String(format: text(.exportedCount), result.outputs.count))
+                            .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                    }
+                    if model.canEditOptions {
                         Button(text(.editOptions)) { model.editOptions() }.buttonStyle(MintButtonStyle())
                     }
                 }
@@ -345,13 +349,7 @@ struct ResourceToolsView: View {
             }
         }
         if model.tool == .compress { Text(text(.compressHint)).font(.system(size: 10)).foregroundStyle(.secondary) }
-        if model.tool == .resize {
-            VStack(alignment: .leading, spacing: 9) {
-                inspectorLabel(text(.longestEdge))
-                TextField(text(.longestEdge), value: $model.options.longestEdge, format: .number.grouping(.never))
-                Text(label(.reduceWithoutUpscale)).font(.system(size: 10)).foregroundStyle(.secondary)
-            }
-        }
+        if model.tool == .resize { resizeOptions }
         if model.tool == .icons { Text(text(.iconHint)).font(.system(size: 10)).foregroundStyle(.secondary) }
         if model.tool == .removeMetadata { Text(text(.metadataHint)).font(.system(size: 11)).foregroundStyle(.secondary) }
         if model.tool == .stitch {
@@ -364,6 +362,41 @@ struct ResourceToolsView: View {
                 TextField(label(.outputSize), value: $model.options.stitchEdge, format: .number.grouping(.never))
             }
         }
+    }
+
+    private var resizeOptions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                inspectorLabel(text(.longestEdge))
+                Spacer(minLength: 4)
+                Menu(text(.sizeSets)) {
+                    sizeSet(.webSizes, "480, 960, 1920")
+                    sizeSet(.thumbnailSizes, "160, 320, 640")
+                    sizeSet(.singleSize, "1920")
+                }
+                .menuStyle(.borderlessButton).fixedSize()
+                .accessibilityIdentifier("resource.resizeSets")
+            }
+            TextField(text(.longestEdge), text: $model.resizeText)
+                .monospacedDigit().accessibilityIdentifier("resource.resizeEdges")
+            if let error = model.resizeError {
+                Text(error == .invalidOptions ? text(.invalidSizes) : error.message(model.language))
+                    .font(.caption).foregroundStyle(.red)
+            } else {
+                Text(text(.sizeHint)).font(.caption).foregroundStyle(.secondary)
+                if let edges = model.resizePreview {
+                    Text(text(.selectedEdges)).font(.caption).foregroundStyle(.secondary)
+                    Text(edges.map(String.init).joined(separator: " · ") + " px")
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .accessibilityIdentifier("resource.resizePreview")
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func sizeSet(_ title: ResourceText, _ sizes: String) -> some View {
+        Button(text(title) + " · " + sizes + " px") { model.resizeText = sizes }
     }
 
     private var ocrResult: some View {
@@ -402,10 +435,10 @@ struct ResourceToolsView: View {
             } else if model.result == nil && model.tool != .removeMetadata {
                 Button(model.tool == .ocr ? model.tool.title(model.language).replacingOccurrences(of: "…", with: "") : label(.start)) { model.run() }
                     .keyboardShortcut(.defaultAction).buttonStyle(MintButtonStyle(primary: true))
-                    .disabled(model.isRunning || model.isPreparing || model.inputs.isEmpty)
+                    .disabled(model.isRunning || model.isPreparing || model.inputs.isEmpty || model.resizeError != nil)
             } else if model.tool == .ocr && model.hasText {
                 Button(text(.saveText)) { model.saveText() }.buttonStyle(MintButtonStyle(primary: true)).disabled(model.isRunning)
-            } else if !(model.result?.outputs.isEmpty ?? true) {
+            } else if model.result?.canRevealOutputs == true {
                 Button(text(.showOutputs)) { model.showOutputs() }.buttonStyle(MintButtonStyle(primary: true))
             }
         }

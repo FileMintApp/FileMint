@@ -1,7 +1,7 @@
 import CoreFoundation
 import Foundation
 
-public enum BatchRenameRule: Equatable, Sendable {
+public enum BatchRenameRule: Codable, Equatable, Sendable {
     case replace(search: String, replacement: String)
     case prepend(String)
     case append(String)
@@ -26,13 +26,13 @@ public enum BatchRenameRule: Equatable, Sendable {
     }
 }
 
-public struct BatchRenameNumbering: Equatable, Sendable {
-    public enum Position: Equatable, Sendable {
+public struct BatchRenameNumbering: Codable, Equatable, Sendable {
+    public enum Position: String, Codable, Equatable, Sendable {
         case before
         case after
     }
 
-    public enum Body: Equatable, Sendable {
+    public enum Body: Codable, Equatable, Sendable {
         case current
         case unified(String)
 
