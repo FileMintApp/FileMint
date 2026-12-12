@@ -27,6 +27,7 @@ import { withBase } from 'vitepress'
   <a href="#file-drawer">浏览文件</a>
   <a href="#先完成首次设置">启用 Finder 菜单</a>
   <a href="#保存常用模板">设置模板</a>
+  <a href="#project-folders">项目目录预览</a>
   <a href="#批量重命名">批量改名</a>
   <a href="#处理图片与提取文字">处理图片</a>
   <a href="#遇到问题时">排查问题</a>
@@ -65,6 +66,16 @@ import { withBase } from 'vitepress'
 
 只用主应用时，可以从侧栏打开 **新建文件…**，也可以在 **资源工具 → 使用工具** 中选图。[查看 Finder 右键菜单示例](./new-file)
 
+### 创建第一个文件 {#first-file}
+
+<p class="doc-preview">开发预览 · 正式版暂未提供此引导</p>
+
+在 **通用 → 创建第一个文件** 查看步骤。已有配置的用户点击 **查看步骤** 即可展开。按提示去系统设置启用 Finder 扩展，回到 FileMint 查看实际状态。若现在不方便设置，可点击 **稍后继续**。
+
+选择 **授权**，只选需要的工作文件夹。FileMint 会核对已保存的授权和当前写入权限。授权不会把文件夹加入 Finder 菜单范围，需要时请在 **Finder 与文件夹** 添加。
+
+在 Finder 里新建文件，或直接点击引导中的 **新建文件…** 打开草稿。核对保存位置，点击 **创建**。引导展开期间首次保存成功后会显示实际文件名。取消或写入失败时可以重试。关闭应用后，创建结果会清空，已保存的设置和授权会保留。
+
 ## 在当前位置创建文件
 
 ### 一步创建常用格式
@@ -102,6 +113,44 @@ import { withBase } from 'vitepress'
 
 要做一份自己的项目简报模板，点击 **新建模板**，把后缀填为 `md`，填写默认文件名与正文，保存并启用。在 Finder 菜单中选它会直接创建，在快捷搜索中选它则先打开草稿。要分享或备份模板，可在 **管理** 中选择导出，导入时先核对预览。
 
+### 给模板分组、置顶和搜索 {#template-library}
+
+<p class="doc-preview">开发预览 · 正式版暂未提供这些模板库控件</p>
+
+<a class="doc-shot" :href="withBase('/images/current/library-zh.png')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/library-zh.png')" width="2080" height="1440" loading="lazy" alt="项目简报已置顶，模板库上方显示搜索和分组筛选">
+  <span>查看原图 <span aria-hidden="true">↗</span></span>
+</a>
+
+1. 在 **模板与类型 → 编辑模板** 填写分组名，或点击 **选择已有分组** 后保存。文本和 Office 模板都能分组。改分组只影响当前模板。
+2. 在模板库输入名称或后缀，比如 `.md`。可叠加分组和启用状态筛选。同一后缀的不同模板分别显示。
+3. 选中已启用的模板，点击 **置顶**。用拖动手柄或 **管理 → 上移 / 下移** 调整置顶项之间的顺序。置顶不会改变 Finder 顺序和默认模板。停用或移除模板会取消置顶。
+
+### 一次创建项目目录和起始文件 {#project-folders}
+
+<p class="doc-preview">开发预览 · 正式版暂未提供项目目录模板</p>
+
+<a class="doc-shot" :href="withBase('/images/current/project-folders-zh.png')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/project-folders-zh.png')" width="1340" height="1070" loading="lazy" alt="首次打开项目目录编辑器，示例行分别是资料文件夹和 README.md">
+  <span>查看原图 <span aria-hidden="true">↗</span></span>
+</a>
+
+打开 **模板与类型 → 项目目录**。首次使用会直接进入编辑器，已有目录模板时选择 **新建结构**。在 **目录模板名称** 中填入「采风项目」，修改示例行，用 **添加一行** 补齐下表内容。
+
+| 相对路径 | 起始模板 |
+| --- | --- |
+| `资料` | 文件夹 |
+| `笔记/简报.md` | Markdown |
+| `预算.xlsx` | Excel 工作簿 |
+
+1. 点击 **保存**。只填写相对路径，文件夹末尾不加斜杠。缺少的父目录会自动补齐。文件要写全后缀并选择对应的已启用模板。
+2. 将新文件夹命名为「海岸手记」，名称不要以点号开头。点击 **选择位置…** 选一个本机上层文件夹。点击 **预览**，核对目标、完整目录结构和起始模板。此时还没有写入。
+3. 核对后点击 **创建项目** 或按 ⌘↩。起始文件使用表中指定的名称。文本正文按实际文件名和本次预览时间生成，Office 文件保留原模板的内容和格式。已有同名项目时，请换名称或位置，FileMint 不会合并或覆盖。
+
+最多保存 64 套结构。每套包含 1–128 个项目（含自动补齐的父目录），最多 12 层，总内容不超过 128 MiB。每层名称最多 255 个 UTF-8 字节。请选择可写的本地普通目录，避开符号链接、应用包和云端占位目录。模板停用或删除后，请重新编辑结构并选择可用模板。
+
+确认创建后，可在最终写入完成前取消。若临时内容被其他程序改动，FileMint 会保留不能安全清理的项目。按提示在所选目录中按 ⇧⌘. 查看隐藏项，核对内容后再处理。
+
 ### 用日期和项目名生成文件名 {#filename-rules}
 
 <p class="doc-preview">开发预览 · 正式版暂未提供文件名规则</p>
@@ -110,8 +159,8 @@ import { withBase } from 'vitepress'
 2. 例如，把规则设为 <code v-pre>简报-{{project}}-{{date}}.md</code>，默认项目填「海岸」。在示例日期 2026 年 1 月 1 日，文件名会显示为 **简报-海岸-2026-01-01.md**。
 3. 希望每次都填项目名，就把 **默认项目** 留空。此时预览里的 FileMint 只是示例。保存模板后，在 Finder 选中它会先打开草稿。填入项目，核对名称，再点击 **创建**。
 
-<a class="doc-shot doc-portrait" :href="withBase('/images/current/filename-rule-zh.webp')" target="_blank" rel="noopener noreferrer">
-  <img :src="withBase('/images/current/filename-rule-zh.webp')" width="940" height="1138" loading="lazy" alt="模板编辑器在默认文件名下方显示插入变量的按钮、默认项目和按 UTC 生成的文件名示例">
+<a class="doc-shot doc-portrait" :href="withBase('/images/current/filename-rule-zh.png')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/filename-rule-zh.png')" width="940" height="1138" loading="lazy" alt="模板编辑器在默认文件名下方显示插入变量的按钮、默认项目和按 UTC 生成的文件名示例">
   <span>查看原图 <span aria-hidden="true">↗</span></span>
 </a>
 
@@ -214,6 +263,22 @@ import { withBase } from 'vitepress'
 **通用 → 外观** 可调整深浅模式、强调色、语言与 Finder 菜单图标。彩色模式支持为模板及部分菜单动作选择符号和配色；系统单色模式跟随 Finder 的外观。选择 **关于 → 检查更新** 可手动查找新版，自动检查开关在 **通用**。[查看更新步骤](./install#后续更新)。
 
 ## 遇到问题时
+
+### 创建失败后保留草稿 {#creation-recovery}
+
+<p class="doc-preview">开发预览 · 正式版暂未提供完整的恢复指引</p>
+
+保留当前面板，按提示处理后再创建。取消授权不会清空草稿。改选保存位置后，先核对名称、正文和新位置，再点 **创建**。
+
+| 看到的提示 | 下一步 |
+| --- | --- |
+| 文件夹不可用或已变化 | 重新连接磁盘，核对文件夹是否改名、移动或被替换。重新选择目标，或改选其他文件夹。 |
+| 无法恢复授权 | 重新授权该文件夹，在 **文件访问** 中核对保存记录。 |
+| 授权已恢复，系统仍拒绝写入 | 检查 Finder「显示简介」中的「共享与权限」和系统隐私设置。 |
+| 磁盘只读、空间或配额不足 | 改用可写磁盘，或释放空间后重试。 |
+| 名称冲突或路径过长 | 换个名称或缩短路径。若提示保留了原文件，请先检查提示中的恢复位置。 |
+
+### 其他常见问题
 
 <details>
 <summary>Finder 没有「新建文件」</summary>

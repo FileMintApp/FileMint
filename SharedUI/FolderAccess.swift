@@ -97,6 +97,28 @@ enum FolderAccess {
         }
     }
 
+    /// A saved path, a usable security scope, and system write access are
+    /// distinct. Probe only the requested directory, without writing a file.
+    nonisolated static func creationStatus(for directory: URL, restored: Bool,
+                                           preferences: FileMintPreferences,
+                                           remembered: RememberedFileAccess) -> CreationFolderStatus {
+        let saved: SavedFolderAccess
+        if restored { saved = .restored }
+        else {
+            do {
+                let paths = try remembered.directoryWritePaths() + Array(preferences.monitoredFolderBookmarks.keys)
+                let roots = paths.filter { $0.hasPrefix("/") }.map { URL(fileURLWithPath: $0, isDirectory: true) }
+                saved = FolderScope.contains(directory, in: roots) ? .needsRenewal : .none
+            } catch { saved = .unreadable }
+        }
+        do {
+            try checkDirectory(directory, mode: W_OK)
+            return .init(saved: saved, problem: nil)
+        } catch {
+            return .init(saved: saved, problem: CreationRecovery.issue(for: error, access: saved) ?? .write)
+        }
+    }
+
     static func authorizationPanel(for target: URL? = nil, selection: Selection,
                                    language: AppLanguage, detail: String? = nil) -> NSOpenPanel {
         let panel = NSOpenPanel()
@@ -161,6 +183,12 @@ enum FolderAccess {
         defer { scopes.forEach { $0.stopAccessingSecurityScopedResource() } }
         return try ExternalDraftDirectoryAccess.resolveDirectory(directory)
     }
+}
+
+struct CreationFolderStatus: Sendable {
+    let saved: SavedFolderAccess
+    let problem: CreationRecovery?
+    var hasWritableGrant: Bool { saved == .restored && problem == nil }
 }
 
 /// General authorization granted by an explicit file-operation picker. These

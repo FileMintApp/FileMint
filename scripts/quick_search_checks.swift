@@ -292,6 +292,9 @@ enum QuickSearchChecks {
         let field = try await searchField(in: panel)
         guard let editor = field.currentEditor() as? NSTextView else { throw Failure(message: "drawer launch query had no editor") }
         editor.insertText("FileDraw", replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
+        // The dismissal tests deliberately leave an unfinished Settings search.
+        // Return to All through the real shortcut before invoking an action.
+        try postKeys([("1", 18)], to: panel, modifiers: .command)
         try postKeys([("\r", 36)], to: panel)
         try await waitUntilClosed(search, failure: "the FileDraw command did not close Quick Search")
         for _ in 0..<150 {

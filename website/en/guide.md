@@ -27,6 +27,7 @@ Open a folder from the edge of your screen, start a document in Finder or find a
   <a href="#file-drawer">Browse files</a>
   <a href="#complete-the-first-time-setup">Set up Finder</a>
   <a href="#save-reusable-templates">Save templates</a>
+  <a href="#project-folders">Project preview</a>
   <a href="#batch-rename">Rename in bulk</a>
   <a href="#process-images-and-extract-text">Edit images</a>
   <a href="#if-something-is-not-working">Troubleshoot</a>
@@ -65,6 +66,16 @@ Choose an edge or a corner under **File Drawer → Appearance → Screen positio
 
 You can also use **New File…** from the app sidebar, or choose images directly in **Resource Tools → Use Tools**. [See the Finder menu](./new-file).
 
+### Create your first file {#first-file}
+
+<p class="doc-preview">Development preview · The walkthrough is not yet in the stable release</p>
+
+Open **General → Create your first file**. If you already use FileMint, choose **Show steps**. Enable the Finder extension in System Settings, then return to FileMint to check its status. Choose **Maybe later** to hide the steps and resume when ready.
+
+Choose **Authorize** and select just your working folder. FileMint checks whether it can restore saved access and whether the folder is writable. Add a location under **Finder & Folders** separately if you need its Finder menu.
+
+Create a file in Finder or use **New File…** in the guide to open a draft directly. Check the location and choose **Create**. While expanded, the guide shows the first filename successfully saved. You can retry after cancellation or failure. Quitting clears the result and keeps your saved settings and grants.
+
 ## Create a file where you are
 
 ### Make a common file in one step
@@ -102,6 +113,44 @@ In **File Creation → Templates & Types**, select a template in the library. It
 
 To make your own project brief template, click **New Template**, enter `md` as the extension and enter a default filename and the headings you reuse. Save and enable the template. Choosing it from Finder creates the file immediately. Choosing it from Quick Search opens a draft for review. To share or back up templates, use **Manage** to export them. Imports open for review first.
 
+### Group, pin and search templates {#template-library}
+
+<p class="doc-preview">Development preview · These library controls are not yet in the stable release</p>
+
+<a class="doc-shot" :href="withBase('/images/current/library-en.png')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/library-en.png')" width="1920" height="1360" loading="lazy" alt="Library search and group filters above a pinned Project Brief template">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
+
+1. In **Templates & Types → Edit Template**, type a group name or choose one from **Existing Groups** and save. This works for text and Office templates. Each change applies to the selected template.
+2. Search the library by name or extension, such as `.md`. Combine a group with the enabled or disabled filter. Templates sharing an extension appear separately.
+3. Select an enabled template and click **Pin**. Drag the handles or use **Manage → Move Up / Move Down** to reorder pins. Pinning leaves the Finder order and defaults unchanged. Disabling or removing a template clears its pin.
+
+### Create a project folder with starter files {#project-folders}
+
+<p class="doc-preview">Development preview · Project folder templates are not yet in the stable release</p>
+
+<a class="doc-shot" :href="withBase('/images/current/project-folders-en.png')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/project-folders-en.png')" width="1340" height="1070" loading="lazy" alt="The project editor starts with sample rows for Assets and README.md">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
+
+Open **Templates & Types → Project Folders**. The editor opens on first use. Otherwise choose **New Structure**. Enter “Field trip” under **Structure name**, edit the sample rows and use **Add Row** to complete the example.
+
+| Relative path | Starter template |
+| --- | --- |
+| `Assets` | Folder |
+| `Notes/Brief.md` | Markdown |
+| `Budget.xlsx` | Excel Workbook |
+
+1. Choose **Save**. Use relative paths and omit trailing slashes on folders. FileMint adds missing parent folders. Enter each file’s full extension and choose a matching enabled template.
+2. Name the new folder “Coastal Journal”. Avoid a leading period. Use **Choose Location…** to select a local parent folder. Choose **Preview** to check the destination, complete tree and starter templates before any output is written.
+3. After reviewing the preview, choose **Create Project** or press ⌘↩. Starter files use the names you entered. Text uses the final filename and the time of preview. Office files retain their original contents and formatting. If the name is taken, choose another name or location. FileMint never merges or replaces an existing project.
+
+Save up to 64 structures, each with 1–128 items including implied folders, 12 levels and 128 MiB of content. Each name can use up to 255 UTF-8 bytes. Choose an ordinary writable local folder. Avoid links, app bundles and cloud placeholders. If you disable or delete a starter template, edit the structure and select an available template.
+
+You can cancel before the final rename. If another app changes a temporary item, FileMint preserves anything it cannot remove safely. Follow the message and press ⇧⌘. in the selected folder to inspect hidden items before handling them.
+
 ### Name files by project and date {#filename-rules}
 
 <p class="doc-preview">Development preview · Filename rules are not yet in the stable release</p>
@@ -110,8 +159,8 @@ To make your own project brief template, click **New Template**, enter `md` as t
 2. Try <code v-pre>Brief-{{project}}-{{date}}.md</code> with **Default project** set to “Coast”. For the example date of January 1, 2026, the editor shows **Brief-Coast-2026-01-01.md**.
 3. To enter a project each time, leave **Default project** blank. “FileMint” in the preview is just an example. Save the template and choose it in Finder to open a draft. Enter a project, check the name and click **Create**.
 
-<a class="doc-shot" :href="withBase('/images/current/filename-rule-en.webp')" target="_blank" rel="noopener noreferrer">
-  <img :src="withBase('/images/current/filename-rule-en.webp')" width="1360" height="1138" loading="lazy" alt="Template editor showing variable insertion buttons, the optional default project field and a UTC filename example">
+<a class="doc-shot" :href="withBase('/images/current/filename-rule-en.png')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/filename-rule-en.png')" width="1360" height="1138" loading="lazy" alt="Template editor showing variable insertion buttons, the optional default project field and a UTC filename example">
   <span>View full size <span aria-hidden="true">↗</span></span>
 </a>
 
@@ -214,6 +263,22 @@ Choose downloaded JPEG, PNG, TIFF or supported single-image HEIC files and run *
 In **General → Appearance**, choose a light or dark appearance, accent color, language and Finder menu icon style. Colored mode lets you choose symbols and colors for templates and supported actions. System Monochrome follows Finder’s appearance. To check for an update manually, open **About → Check for Updates**. The automatic check switch is in **General**. [See update instructions](./install#later-updates).
 
 ## If something is not working
+
+### Recover a draft after a failed save {#creation-recovery}
+
+<p class="doc-preview">Development preview · The full recovery guidance is not yet in the stable release</p>
+
+Keep the panel open while you resolve the issue. Cancelling an authorization prompt preserves the draft. If you change the save location, check the name, text and destination before choosing **Create** again.
+
+| Message | What to do |
+| --- | --- |
+| Folder unavailable or changed | Reconnect the disk and check whether the folder moved, was renamed or was replaced. Select it again or choose another folder. |
+| Saved access could not be restored | Authorize the folder again and review its saved entry in **File Access**. |
+| Access restored but writing denied | Check **Sharing & Permissions** in Finder’s Get Info window and review system privacy settings. |
+| Volume read-only, full or over quota | Choose a writable disk or free space and retry. |
+| Name taken or path too long | Rename the file or shorten the path. If FileMint preserved an earlier file, inspect the recovery location first. |
+
+### Other common issues
 
 <details>
 <summary>New File is missing from Finder</summary>

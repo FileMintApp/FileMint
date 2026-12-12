@@ -492,8 +492,10 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   preview. Explain how to enable the extension, select a working folder, and
   create text or Office files from enabled templates. Use the existing stable
   release download link and link to the installation and detailed setup guides.
-- Both README languages and website homepages show a future roadmap as grouped
-  TODO checklists. Describe concrete user outcomes without priorities, release
+- Both README languages and website homepages share grouped roadmap checklists.
+  Move implemented items to a clearly marked development preview with bilingual
+  usage guidance. When there are no future items, omit the empty TODO list.
+  Describe concrete user outcomes without priorities, release
   assignments or delivery dates, and distinguish planned work from available
   features. Website checklists reuse the corresponding README content. Keep
   implementation guidance and completion criteria in docs/ROADMAP.md; checking

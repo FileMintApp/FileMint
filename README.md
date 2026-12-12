@@ -113,10 +113,41 @@ Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd> in FileMint to search creation 
 Give a text or Office template a naming pattern. For a project called Coastal Journal, `{{project}}-{{date}}.md` becomes **Coastal Journal-2026-01-01.md** on January 1, 2026 UTC.
 
 <p align="center">
-  <a href="website/public/images/current/filename-rule-en.webp"><img src="website/public/images/current/filename-rule-en.webp" width="560" alt="Template editor with Date, Year and Project insertion controls, a default project and a live filename example"></a>
+  <a href="website/public/images/current/filename-rule-en.png"><img src="website/public/images/current/filename-rule-en.png" width="560" alt="Template editor with Date, Year and Project insertion controls, a default project and a live filename example"></a>
 </p>
 
 Both `{{date}}` and `{{year}}` use UTC. Set a default `{{project}}` or enter one for a single draft. If the project is missing, Finder opens the draft so you can fill it in and confirm. Type a complete filename to override the rule for that file. [Explore filename rules](https://filemintapp.github.io/FileMint/en/guide.html#filename-rules)
+
+## Project folders and templates
+
+> **Development preview** · These four workflows are available in development builds. The stable download does not include them yet.
+
+<p align="center">
+  <a href="website/public/images/current/library-en.png"><img src="website/public/images/current/library-en.png" width="54%" alt="Template library with search, a group filter and the pinned Project Brief"></a>
+  &nbsp;
+  <a href="website/public/images/current/project-folders-en.png"><img src="website/public/images/current/project-folders-en.png" width="40%" alt="Project folder editor with an Assets folder and a Markdown starter file"></a>
+</p>
+
+<!-- #region roadmap -->
+<div class="roadmap-group">
+
+### Set up a project
+
+- [x] **Project folder templates** — Save a structure in **Templates & Types → Project Folders**. Name the project, review it, then create the `Assets` folder, `Notes/Brief.md` and `Budget.xlsx` together. If the name is taken, the existing project stays intact.
+- [x] **Custom template groups and pinned templates** — Assign a group in the editor. Search by name or extension and pin frequent choices. Pin order is independent of the Finder menu.
+
+</div>
+<div class="roadmap-group">
+
+### Create your first file
+
+- [x] **In-app first-file walkthrough** — Check Finder status, authorize a folder and see the result in **General**. Resume later or start a draft directly in FileMint.
+- [x] **Recovery guidance for failed creation** — If a folder disappears, saved access fails or a disk fills up, follow the suggested steps or change the destination. Your draft stays in the panel.
+
+</div>
+<!-- #endregion roadmap -->
+
+[Project example and limits](https://filemintapp.github.io/FileMint/en/guide.html#project-folders) · [Recover a draft](https://filemintapp.github.io/FileMint/en/guide.html#creation-recovery) · [Implementation and acceptance (Chinese)](docs/ROADMAP.md)
 
 ## Organize and verify files
 
@@ -143,29 +174,6 @@ Batch Rename, File Info and Copy File Contents are off by default. Enable them i
 FileMint needs no account and collects no analytics. File creation, imported Office templates, checksums and image processing stay on your Mac. FileDraw reads folders as you open them. FileMint reads the clipboard only when you request a paste or clipboard action. Review saved folder permissions in **File Access**.
 
 The Finder extension runs offline. By default, the running app checks GitHub for release information at most once every seven days. Turn automatic checks off in **General** if you prefer. You decide when to download an update. [Privacy policy](PRIVACY.md)
-
-## On the roadmap
-
-<!-- #region roadmap -->
-<div class="roadmap-group">
-
-### Project folders
-
-- [ ] **Project folder templates** — Create a familiar folder structure and starter files in one action.
-
-</div>
-<div class="roadmap-group">
-
-### Finding templates and everyday use
-
-- [ ] **Custom template groups and pinned templates** — Organize templates by purpose, pin the ones you use often and search within the template library.
-- [ ] **In-app first-file walkthrough** — Follow the steps to enable the Finder extension, grant folder access and see when your first file is created.
-- [ ] **Recovery guidance for failed creation** — Get specific steps when the destination folder is unavailable or a write fails.
-
-</div>
-<!-- #endregion roadmap -->
-
-[Implementation roadmap (Chinese)](docs/ROADMAP.md) · [Report a problem or propose a feature](https://github.com/FileMintApp/FileMint/issues)
 
 ## Source, license and credits
 

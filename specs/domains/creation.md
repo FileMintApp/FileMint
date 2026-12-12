@@ -258,6 +258,37 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   be recreated or silently substituted. Quit/restart guards include dispatch work
   after the panel closes. Native callback success proves handoff only.
 
+## Project creation
+
+- From the app, choose a saved [structure](templates.md#project-folder-templates),
+  new visible root name (no leading dot) and explicit existing parent. Preview the exact relative tree,
+  starter sources and destination before the separate Create action. Freeze one
+  timestamp and validated bytes per preview. Use the supplied leaf names for
+  text rendering and exact verified bytes for Office. No per-file open actions.
+  Edits invalidate the preview. Recheck the saved structure and its sources.
+- Only ordinary local writable directories are eligible. Reject links at the
+  selected parent, packages and dataless destinations. Do not enumerate user
+  folders, create links, copy arbitrary trees or request cloud downloads.
+  Hold picker access through worker cleanup. Verify parent identity and use
+  no-follow descriptor-relative operations inside a private sibling stage.
+  Publish the complete root exclusively. Never merge, replace or auto-increment.
+- Run preparation and creation off the UI thread with a visible waiting state.
+  Support cancellation until the final rename. On error/cancel clean only known
+  unchanged owned entries in reverse order. Preserve unexpected entries and
+  report incomplete cleanup. Show success only after publication.
+
+## Creation recovery
+
+- Keep failed drafts intact. Distinguish unavailable or changed locations,
+  Finder scope, saved authorization that cannot be restored, actual access
+  denial, read-only storage, space, invalid names, conflicts and other write
+  failures. Offer a location change when appropriate, never guess a new target.
+  Preserve specific replacement recovery locations, Office and rendering errors.
+- Only native permission failures can prompt for access. Explain renewed access
+  and cancelled authorization. Another destination requires explicit Create.
+  Quick failures give appropriate next steps without replaying a ticket or
+  replacing an open draft. No path or draft logging.
+
 ## Working context
 
 - Implementation entry points: `FilenamePolicy.swift`, `TemplateRenderer.swift`, `CustomFileDraft.swift`, `FileCreationService.swift`, `BinaryFileWriter.swift`, `CreationRoute.swift`, `QuickCreationTicket.swift`, `ClipboardImageEncoder.swift`; `SharedUI/CustomFileSavePanelController.swift`, `App/FileMint/PlainTextEditor.swift` and creation handling in `PreferencesModel.swift`.

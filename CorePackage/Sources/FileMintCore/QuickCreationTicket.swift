@@ -94,7 +94,11 @@ public struct QuickCreationTicketStore: Sendable {
         // clipboard capture. Automatic writes still require resolved scope;
         // draft submission obtains any missing access through the native picker.
         let scope = preferences.validatingFinderVolumes(ticket.finderVolumes ?? [])
-        guard FolderScope.directoryAccess(ticket.directory, in: scope.finderFolderURLs) != .outsideScope else { return nil }
+        guard FolderScope.directoryAccess(ticket.directory, in: scope.finderFolderURLs) != .outsideScope else {
+            let rejection = FolderScope.rejection(of: ticket.directory, in: scope.finderFolderURLs)
+            if case .destinationIsNotDirectory = rejection { throw rejection }
+            return nil
+        }
         return ticket
     }
 }

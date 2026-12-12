@@ -57,6 +57,7 @@ final class CustomFileSavePanelController: NSObject {
     private var finderVolumes: [FinderExternalVolume] = []
     private var finderDirectoryIdentity: CreationDirectoryIdentity?
     var rememberAuthorizedFolder: ((URL) throws -> Void)?
+    var checkCreationFolder: ((URL, Bool) async -> CreationRecovery)?
     var snapshotFollowUp: ((FileTemplate?, CreationActionSelection, CreationApplication?) -> CreationFollowUp?)?
     var completeCreation: ((FileCreationResult, CreationFollowUp?, AppLanguage) async -> Void)?
     var chooseApplication: (() async throws -> CreationApplication?)?
@@ -286,7 +287,8 @@ final class CustomFileSavePanelController: NSObject {
         documentTemplates: DocumentTemplateStore = DocumentTemplateStore(),
         external: ExternalDraftPresentation? = nil,
         fromFinder: Bool = false,
-        finderVolumes: [FinderExternalVolume] = []
+        finderVolumes: [FinderExternalVolume] = [],
+        recovery: CreationRecovery? = nil
     ) {
         if panel != nil {
             bringPanelForward(selectFileName: false)
@@ -305,7 +307,7 @@ final class CustomFileSavePanelController: NSObject {
         destinationSource = external != nil ? .external : (fromFinder ? .finder : .app)
         self.finderVolumes = finderVolumes
         finderDirectoryIdentity = finderVolumes.isEmpty ? nil : try? CreationDirectoryIdentity.capture(defaultDirectory)
-        rejectedRequestMessage = nil
+        rejectedRequestMessage = recovery?.message(preferences.language)
         temporaryApplication = nil
         creationApplications = preferences.creationApplications
         templates = preferences.templates
@@ -656,6 +658,7 @@ final class CustomFileSavePanelController: NSObject {
         ])
 
         let notice = wrappingLabel("", maximumNumberOfLines: 5)
+        notice.setAccessibilityIdentifier("creation.notice")
         notice.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         notice.textColor = .secondaryLabelColor
         notice.isHidden = true
@@ -840,6 +843,7 @@ final class CustomFileSavePanelController: NSObject {
                 )
                 self.directoryPicker = nil
                 if let selectedDirectory {
+                    self.dismissExternalRequestNotice()
                     if self.externalPresentation != nil { self.selectExternalDirectory(selectedDirectory) }
                     else { self.destinationSource = .app }
                 }
@@ -941,6 +945,12 @@ final class CustomFileSavePanelController: NSObject {
             let outcome = await Task.detached(priority: .userInitiated) {
                 Result { try FileCreationService(documentTemplates: assets).createFile(request) }
             }.value
+            var permissionIssue: CreationRecovery?
+            if case .failure(let error) = outcome, FolderAccess.isPermissionError(error) {
+                // Keep inputs locked and access alive while checking this exact
+                // destination. A restored bookmark is not proof of write access.
+                permissionIssue = await checkCreationFolder?(directoryURL, !configuredAccess.isEmpty) ?? .authorize
+            }
             isCreating = false
             setDraftInputsEnabled(true)
             updateCreateAvailability()
@@ -954,18 +964,45 @@ final class CustomFileSavePanelController: NSObject {
             case .failure(FileMintError.fileAlreadyExists(_, let replacement?)):
                 confirmReplacement(of: replacement)
             case .failure(let error):
-                if allowsAuthorization, FolderAccess.isPermissionError(error) { authorizeForRetry(directoryURL) }
-                else { showError(error) }
+                if allowsAuthorization, let issue = permissionIssue, issue == .authorize || issue == .renew {
+                    authorizeForRetry(directoryURL, reason: issue)
+                } else if let issue = permissionIssue ?? CreationRecovery.issue(for: error) {
+                    showRecovery(issue)
+                } else { showError(error) }
             }
         }
     }
 
-    private func authorizeForRetry(_ directory: URL) {
+    private func showRecovery(_ issue: CreationRecovery) {
+        guard let panel else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = FileMintStrings.text(.createFileErrorTitle, language: language)
+        alert.informativeText = issue.message(language) + "\n" + (language.resolved() == .chinese
+            ? "草稿已保留，请核对后再创建。" : "Your draft is still here. Review it before creating again.")
+        alert.addButton(withTitle: language.resolved() == .chinese ? "返回草稿" : "Back to Draft")
+        if issue.offersLocationChange {
+            alert.addButton(withTitle: FileMintStrings.text(.chooseOtherFolder, language: language))
+        }
+        alert.beginSheetModal(for: panel) { [weak self] response in
+            guard let self, self.panel === panel else { return }
+            if response == .alertSecondButtonReturn { self.chooseOtherFolder(nil) }
+            else { self.bringPanelForward(selectFileName: false) }
+        }
+    }
+
+    private func authorizeForRetry(_ directory: URL, reason: CreationRecovery = .authorize) {
         guard let panel else { return }
         let picker = FolderAccess.authorizationPanel(for: directory, selection: .folder, language: language,
-            detail: FileMintStrings.text(.directoryWriteAuthorizationHint, language: language))
+            detail: reason.message(language) + "\n" + FileMintStrings.text(.directoryWriteAuthorizationHint, language: language))
         picker.beginSheetModal(for: panel) { [weak self] response in
-            guard response == .OK, let url = picker.url else { return }
+            guard response == .OK, let url = picker.url else {
+                guard let self, self.panel === panel else { return }
+                self.showExternalRequestNotice(self.language.resolved() == .chinese
+                    ? "已取消授权，草稿仍保留。可更改保存位置，或再点「创建」重试。"
+                    : "Authorization cancelled. Your draft is intact. Change the save location or choose Create to retry.")
+                return
+            }
             defer { url.stopAccessingSecurityScopedResource() }
             guard let self, self.panel === panel, let remember = self.rememberAuthorizedFolder else { return }
             let selectedPath = url.resolvingSymlinksInPath().standardizedFileURL.path
@@ -973,19 +1010,20 @@ final class CustomFileSavePanelController: NSObject {
             let isOriginal = selected.path == directory.resolvingSymlinksInPath().standardizedFileURL.path
             if self.destinationSource == .finder, isOriginal,
                FolderScope.directoryAccess(directory, in: self.finderRoots?(self.finderVolumes) ?? []) != .allowed {
-                self.showError(FileMintError.outsideFinderScope)
+                self.showRecovery(.outsideScope)
                 return
             }
             if self.destinationSource == .finder, isOriginal, !self.finderVolumes.isEmpty {
                 guard let identity = try? CreationDirectoryIdentity.capture(directory),
                       self.finderDirectoryIdentity == nil || self.finderDirectoryIdentity == identity else {
-                    self.showError(FileMintError.destinationChanged)
+                    self.showRecovery(.changed)
                     return
                 }
                 self.finderDirectoryIdentity = identity
             }
             do { try remember(url) }
-            catch { self.showError(error); return }
+            catch { self.showRecovery(.grantStore); return }
+            self.dismissExternalRequestNotice()
             if self.externalPresentation != nil {
                 self.selectExternalDirectory(selected, nativeSelection: false)
                 return

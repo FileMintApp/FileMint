@@ -342,6 +342,19 @@ owns the operation behavior and private-state format/limits.
   versioned template journal and its exact assets/commit marker on startup. Corrupt
   settings/journals preserve evidence and block further template mutations.
 
+## Creation workflow preferences
+
+- Older settings have no project structures or pins. Preserve existing template
+  groups, valid local pins and structures across unrelated changes and settings
+  round trips. A damaged structure list must not silently overwrite saved data.
+  Keep the existing settings size limit and rollback on failed saves.
+- General offers an inline, collapsible first-file guide. New users see steps,
+  existing settings default to compact. Remember the visibility choice only.
+  No modal onboarding, login changes or automatic opening of settings. Derive
+  actual extension and access state again on return. A successful creation
+  receipt from a quick action or draft is the only success signal, kept in
+  memory. Opening settings, granting access, cancel and failure never count.
+
 ## Working context
 
 - Implementation entry points: `App/FileMint/FileMintApp.swift`, `AppDelegate.swift`, `SettingsWindowController.swift`, `LoginItemService.swift`, `PreferencesModel.swift`, `GlobalShortcut*`, `QuickSearch*`; `Preferences.swift`, `LoginItemPolicy.swift`, `Localization.swift`.

@@ -84,6 +84,20 @@ public enum FolderScope {
         return error.domain == NSPOSIXErrorDomain && [Int(EACCES), Int(EPERM)].contains(error.code)
     }
 
+    /// Missing targets can also fail realpath. Diagnose only a requested path
+    /// inside the lexical scope. This never grants access or changes admission.
+    public static func rejection(of directory: URL, in folders: [URL]) -> FileMintError {
+        if contains(directory, in: folders) {
+            do { _ = try CreationDirectoryIdentity.capture(directory) }
+            catch {
+                if CreationRecovery.issue(for: error) == .unavailable {
+                    return .destinationIsNotDirectory(directory)
+                }
+            }
+        }
+        return .outsideFinderScope
+    }
+
     /// Finder may omit callbacks for protected folders registered alone.
     /// Observation ancestors do not expand menu scope or grant file access.
     public static func observationRoots(for folders: [URL], home: URL) -> Set<URL> {

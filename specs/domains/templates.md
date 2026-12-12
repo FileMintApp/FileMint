@@ -186,6 +186,38 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   confirmation, before encoding. Publish exclusively. Verify a claimed version
   before replacing it and restore or identify its recovery location on failure.
 
+## Library organization
+
+- Edit a template's group in the text or Office editor, choosing an existing
+  group or entering a name. Use the existing portable group field. Empty input
+  returns to Custom. Keep copied groups and never add local pins to V1 packages.
+  Localize preset group labels in the library and editor without rewriting saved
+  keys. Preserve custom names and distinguish them from translated labels.
+- Combine a group filter and local name, alias or suffix search with the enabled
+  filter. Include disabled rows for management and preserve distinct stable IDs.
+  No content indexing. Show each template once. Pins precede ordinary rows,
+  in the user's pin order. Moving a pin changes only this order. Ordinary moves
+  still change saved ranks. Never drag across the pin boundary.
+- Persist enabled pins separately from rank, defaults and Finder placement.
+  Remove duplicate, missing and disabled pins on load/save. Reset built-in pins
+  on built-in restoration. New and copied templates start unpinned.
+
+## Project folder templates
+
+- Templates & Types manages named, reusable structures in local preferences.
+  Add, edit and remove structures independently of file templates. Each row
+  specifies a relative directory or literal relative filename and an exact
+  enabled text or Office template ID. Include implicit parent directories once.
+  Missing, ambiguous, disabled or suffix-incompatible references require repair,
+  never substitute another template. No package export or Finder registration.
+- Validate before saving and previewing. Limit to 64 structures, 128 entries per
+  expanded structure, 12 levels, 255 UTF-8 bytes per component and 128 MiB total
+  output. No absolute or empty components, traversal, separators within names,
+  control characters, package directories, duplicate or case/normalization-ambiguous
+  paths, or file/directory conflicts. Use [project creation](creation.md#project-creation).
+  Distinguish structure-name errors from invalid project folder names. Keep
+  the path, source and row actions identifiable while editing a long list.
+
 ## Working context
 
 - Implementation entry points: `CorePackage/Sources/FileMintCore/FileTemplate.swift`, `DocumentTemplateStore.swift`, `OfficeDocumentValidator.swift`, `TemplateRenderer.swift`, `CustomFileDraft.swift`; type editing in `App/FileMint/TypesPane.swift` and `PreferencesModel.swift`.

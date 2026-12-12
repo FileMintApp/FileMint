@@ -267,6 +267,7 @@ enum CreationOpeningChecks {
                     }
                     let event = events.last!, expected = directory.appendingPathComponent(template.suggestedFileName)
                     try check(event.0 == expected && event.1 == kind, "Route used the wrong file or action")
+                    try check(model.firstFileName == "Created.js", "Guide lost the first quick creation receipt")
                     try check(!CustomFileSavePanelController.shared.hasActiveDraft, "Successful creation did not close the panel")
                     if kind == .openWithApplication { try await received(expected) }
                     if let document = template.document {

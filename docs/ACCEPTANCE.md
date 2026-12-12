@@ -3,6 +3,41 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## Project folders and creation workflows — 2026-12-12
+
+On arm64 macOS 27.2.1 with Xcode 27.2, the primary checkout based on
+`795a40b` exercised project publication, library organization, the first-file
+guide and recovery. The offline suite races six publishers, cancels just
+before rename and verifies that substituted links and modified items survive.
+The isolated template fixture saved a structure, previewed without writing,
+created the expected starter bytes and preserved the draft after a missing
+destination. It also checked restored, forgotten and invalid grants.
+
+Native run `run.uye2gf3k` failed to locate the resumed guide actions.
+After separating accessibility identifiers and awaiting the folder check,
+`run.cghdo1yv` passed template workflow, opening, update scheduling and
+design QA, including Chinese/light and English/dark settings. The initial
+Quick Search run passed local navigation and draft preservation, then failed
+to register Control–Option–K (`eventHotKeyExistsErr`, −9878). No change
+to system shortcuts or other apps was made to free that combination.
+
+After sharing the permission check and making the next step explicit,
+`run.kcx4_zhb` passed template workflow, creation opening and design QA.
+
+Pre-commit review localized template groups and refined the structure editor.
+In `run.5ase516c`, the template checks passed with an unreadable synthetic
+grant store. Design QA lost focus during a favorite search check. That check
+passed in both languages in `run.8e3qrksg`, where Quick Search then lost focus.
+In `run.dcbl49_x` the earlier focus and registration checks passed, but the
+FileDraw test inherited a Settings-only search. Its isolated scenario passed.
+After the fixture used Command-1 to return to All, `run._h0vpzbf` passed the
+complete Quick Search suite including registration and the FileDraw handoff.
+The final offline suite, unsigned Release build and website build passed. The
+[task record](tasks/2026-12-12-readme-goals.md#evidence) lists the separate
+results and scope. Installed Finder callbacks, real external
+folder consent across restarts and macOS 13 remain unverified. Website checks
+used the local production build, without deployment.
+
 ## Scan QR Code — 2026-12-12
 
 On arm64 macOS 27.2.1 with Xcode 27.2, the primary checkout based on

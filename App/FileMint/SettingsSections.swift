@@ -9,7 +9,7 @@ struct GeneralPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if !model.extensionEnabled {
+                if !model.extensionEnabled && model.preferences.firstFileGuideCollapsed {
                     VStack(alignment: .leading, spacing: 12) {
                         Label(model.text(.finderExtension), systemImage: "puzzlepiece.extension")
                             .font(.system(size: 15, weight: .semibold))
@@ -26,6 +26,7 @@ struct GeneralPane: View {
                     .mintSurface()
                     .accessibilityIdentifier("onboarding.finderExtension")
                 }
+                FirstFileGuide()
                 SettingsSection(title: model.text(.appearance)) {
                     PreferenceRow(title: model.text(.theme)) {
                         Picker(model.text(.theme), selection: Binding(

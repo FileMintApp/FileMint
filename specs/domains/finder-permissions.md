@@ -308,6 +308,17 @@ owns selection, naming, storage support and recovery semantics.
   Hold destination grants through native handoff, and keep settings closed during
   cold/warm Finder creation. No installed app or real preferences are QA fixtures.
 
+## First file and recovery
+
+- Keep the disabled-extension card independently available. In General show
+  the next step, actual system status, an explicit File Access picker, a
+  resumable folder selection and a direct draft action even without Finder.
+  Explain when a chosen location is outside menu scope. Never add a menu
+  location implicitly. A configured path alone proves neither access nor writes.
+- Check restoration and actual directory search/write access without creating
+  a probe. Limit checks to the selected target and applicable grants. Release
+  scopes after each check. Project creation uses a temporary picker grant only.
+
 ## Working context
 
 - Implementation entry points: `FinderSyncExtension/`, `SharedUI/FolderAccess.swift`, `FolderScope.swift`, `FileMenuAction.swift`, `QuickCreationTicket.swift`; folder persistence in `Preferences.swift` and `PreferencesModel.swift`.

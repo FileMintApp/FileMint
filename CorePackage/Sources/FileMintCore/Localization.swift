@@ -646,26 +646,20 @@ public enum FileMintStrings {
     }
 
     public static func templateGroupName(for template: FileTemplate, language: AppLanguage) -> String {
-        switch language.resolved() {
-        case .english, .system:
-            return template.group
-        case .chinese:
-            switch template.group {
-            case "Basic":
-                return "基础"
-            case "Writing":
-                return "写作"
-            case "Code":
-                return "代码"
-            case "Data":
-                return "数据"
-            case "Web":
-                return "网页"
-            case "Office":
-                return "办公"
-            default:
-                return template.group
-            }
+        templateGroupName(template.group, language: language)
+    }
+
+    public static func templateGroupName(_ group: String, language: AppLanguage) -> String {
+        guard language.resolved() == .chinese else { return group }
+        switch group {
+        case "Basic": return "基础"
+        case "Writing": return "写作"
+        case "Code": return "代码"
+        case "Data": return "数据"
+        case "Web": return "网页"
+        case "Office": return "办公"
+        case "Custom": return "自定义"
+        default: return group
         }
     }
 

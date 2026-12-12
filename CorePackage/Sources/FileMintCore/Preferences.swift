@@ -31,6 +31,9 @@ public enum NewFileMenuPlacement: String, Codable, CaseIterable, Sendable {
 
 public struct FileMintPreferences: Codable, Equatable, Sendable {
     public var templates: [FileTemplate]
+    public var pinnedTemplateIDs: [String] = []
+    public var projectTemplates: [ProjectFolderTemplate] = []
+    public var firstFileGuideCollapsed = false
     public var removedBuiltInTemplateIDs: [String] = []
     public var defaultTemplateIDs: [String: String] = [:]
     public var monitoredFolderURLs: [URL]
@@ -122,7 +125,7 @@ public struct FileMintPreferences: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case templates
+        case templates, pinnedTemplateIDs, projectTemplates, firstFileGuideCollapsed
         case removedBuiltInTemplateIDs
         case defaultTemplateIDs
         case monitoredFolderURLs
@@ -183,6 +186,18 @@ public struct FileMintPreferences: Codable, Equatable, Sendable {
         removedBuiltInTemplateIDs = Array(Set((try? container.decode([String].self, forKey: .removedBuiltInTemplateIDs)) ?? [])
             .intersection(builtInIDs)).sorted()
         templates = TemplateCatalog.migratingTemplates(templates, excludingBuiltInIDs: Set(removedBuiltInTemplateIDs))
+        pinnedTemplateIDs = TemplateCatalog.validPins(
+            (try? container.decode([String].self, forKey: .pinnedTemplateIDs)) ?? [], in: templates)
+        firstFileGuideCollapsed = (try? container.decode(Bool.self, forKey: .firstFileGuideCollapsed)) ?? true
+        if container.contains(.projectTemplates) {
+            projectTemplates = try container.decode([ProjectFolderTemplate].self, forKey: .projectTemplates)
+            guard projectTemplates.count <= ProjectFolderTemplate.maximumTemplates,
+                  Set(projectTemplates.map(\.id)).count == projectTemplates.count,
+                  projectTemplates.allSatisfy({
+                      (1...ProjectFolderTemplate.maximumItems).contains($0.entries.count)
+                          && Set($0.entries.map(\.id)).count == $0.entries.count
+                  }) else { throw FileMintPreferencesStoreError.invalidFile }
+        }
         defaultTemplateIDs = TemplateCatalog.validDefaults(
             (try? container.decode([String: String].self, forKey: .defaultTemplateIDs)) ?? [:], in: templates)
         monitoredFolderBookmarks = (try? container.decode([String: Data].self, forKey: .monitoredFolderBookmarks)) ?? [:]

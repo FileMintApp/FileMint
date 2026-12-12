@@ -57,7 +57,7 @@ enum PinnedCreationWriter {
             switch FolderScope.directoryAccess(directory, in: finderRoots) {
             case .allowed: break
             case .requiresAuthorization: throw posix(EACCES)
-            case .outsideScope: throw FileMintError.outsideFinderScope
+            case .outsideScope: throw FolderScope.rejection(of: directory, in: finderRoots)
             }
         }
         try validateScope()

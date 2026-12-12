@@ -229,10 +229,23 @@
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after { content: '+'; font-weight: 350; font-size: 24px; color: var(--site-highlight); }
 .faq details[open] summary::after { content: '−'; }
-.faq details :is(p,.roadmap-content) { padding-bottom: 22px; }
-.roadmap-content h3 { font-size: 16px; margin-block: 16px 8px; }
-.roadmap-content li { font-size: 15px; line-height: 1.7; padding-block: 6px; color: var(--muted); }
-.roadmap-content .task-checkbox { margin-right: 6px; }
+.faq details p { padding-bottom: 22px; }
+.project-story { border-top: 1px solid var(--line); grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); }
+.mint-home .project-story h2 { margin-top: 0; border: 0; padding: 0; font-size: clamp(2rem, 4vw, 3.15rem); }
+.project-story .chapter-copy p { margin-block-start: 0; margin-block-end: 12px; }
+.project-story .chapter-copy .text-link { margin-top: 0; }
+.library-shot { display: block; max-width: 100%; margin-top: 24px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--elevation); }
+.mint-home .library-shot { cursor: zoom-in; }
+.project-story .roadmap-content h3 { font-size: 20px; margin: 0 0 10px; }
+.project-story .roadmap-content ul { margin: 0; padding: 0; }
+.roadmap-content .roadmap-group + .roadmap-group { margin-top: 24px; }
+.roadmap-content li { position: relative; padding: 6px 0 6px 26px; font-size: 16px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
+.roadmap-content strong { color: var(--vp-c-text-1); }
+.roadmap-content code { font: 500 14px/1.7 var(--vp-font-family-mono); color: var(--site-highlight); white-space: nowrap; }
+.roadmap-content .task-checkbox { position: absolute; left: 0; top: 12px; width: 15px; height: 15px; accent-color: var(--site-highlight); margin: 0; }
+.roadmap-content .task-checkbox:checked { appearance: none; background: var(--site-highlight); border-radius: 50%; }
+.roadmap-content .task-checkbox:checked::after { content: ''; display: block; width: 5px; height: 9px; margin: 2px 5px; border: solid var(--vp-c-bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.roadmap-content nav { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; }
 .roadmap-content .header-anchor { display: none; }
 .download-band { background: var(--vp-c-bg-alt); border-top: 1px solid var(--line); padding-block: 72px 48px; text-align: center; }
 .download-band img { margin: 0 auto 20px; border-radius: 20px; box-shadow: var(--elevation); }

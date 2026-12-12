@@ -33,6 +33,8 @@ File creation, templates, image processing and text recognition run on your Mac.
 
 **Sharing templates.** When you export a template package, it contains the selected templates’ text or Office document contents. With [filename rules (development preview)](./guide#filename-rules), the package also contains each rule and its default project. One-time project entries in drafts stay out of the template. Check the contents and project names before sharing.
 
+**Project folders and template library (development preview).** Local settings store relative paths, starter template references, groups, pin order and guide visibility. Template packages include group names. Project structures and pin order stay local. Selecting a project destination grants temporary access for that session. Library queries and the first-file result stay in memory.
+
 **Folder access.** Your chosen folder locations and permission bookmarks are stored locally. Review or remove remembered folder grants in **File Access**. The drawer remembers the last location by default. A saved path alone grants no access.
 
 **File operations.** Copying names or paths and batch renaming use information about the selected items without reading file contents. Records for interrupted renames and the most recent undo stay on your Mac. Delete Permanently handles the selected items using your confirmation setting and does not log their paths or contents. **Open with App** hands selected items or the current folder to the local app you choose. That app controls what happens next.

@@ -1101,6 +1101,8 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                                                      (.english, .dark, 960.0, 680.0)] {
             if let i = model.preferences.templates.firstIndex(where: { $0.id == sample.id }) {
                 model.preferences.templates[i].displayName = language == .chinese ? "项目简报" : "Project Brief"
+                model.preferences.templates[i].group = language == .chinese ? "项目资料" : "Project documents"
+                model.preferences.pinnedTemplateIDs = [sample.id]
                 if language == .english {
                     model.preferences.templates[i].content = "# Project Brief\n\n## Scope\n- Define deliverables\n- Confirm milestones"
                     model.preferences.templates[i].suggestedFileName = "Project Brief.md"
@@ -1123,6 +1125,26 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                     let saved = store.load()
                     try await checkFilenameRuleEditor(templateID: sample.id, language: language, output: output)
                     try require(store.load() == saved, "Cancelling the filename editor changed saved preferences")
+                } else if pane == .general {
+                    let saved = store.load().firstFileGuideCollapsed
+                    try await clickSetting("onboarding.toggle", in: view)
+                    try require(store.load().firstFileGuideCollapsed != saved, "Guide visibility did not persist")
+                    try await clickSetting("onboarding.toggle", in: view)
+                    try require(store.load().firstFileGuideCollapsed == saved, "Guide did not resume")
+                    if !saved {
+                        for _ in 0..<60 where find("onboarding.authorize", below: view) == nil {
+                            try await Task.sleep(for: .milliseconds(25))
+                        }
+                        try require(find("onboarding.authorize", below: view) != nil, "Folder action missing after grant check")
+                        try require(find("onboarding.result", below: view) != nil, "Guide result row missing after resume")
+                        if model.firstFileName == nil {
+                            try await clickSetting("onboarding.create", in: view)
+                            guard let panel = CustomFileSavePanelController.shared.panel, panel.isVisible,
+                                  panel.attachedSheet == nil else { throw ResourceError.failed }
+                            panel.performClose(nil)
+                            try require(model.firstFileName == nil, "Cancelling the guide draft reported success")
+                        }
+                    }
                 } else if pane == .favoriteLocations {
                     try await checkFavoriteSearchFocus(in: view, output: output)
                 }
@@ -1164,6 +1186,37 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         defer { model.preferences.templatePreviewEnabled = originalPreview }
         model.preferences.templatePreviewEnabled = language == .english
         guard let content = window.contentView else { throw ResourceError.failed }
+        guard find("templates.search", in: content) != nil, find("templates.groupFilter", in: content) != nil,
+              find("templates.pin", in: content) != nil else { throw failure("Library organization controls missing") }
+        try await press("templates.projects", in: content)
+        for _ in 0..<50 where window.attachedSheet?.isVisible != true { try await Task.sleep(for: .milliseconds(20)) }
+        guard let projectSheet = window.attachedSheet, let project = projectSheet.contentView else {
+            throw failure("Missing project sheet")
+        }
+        for _ in 0..<60 where find("project.structureName", in: project) == nil {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        guard find("project.structureName", in: project) != nil, find("project.path", in: project) != nil,
+              find("project.source", in: project) != nil, find("project.save", in: project) != nil else {
+            throw failure("Missing project structure controls")
+        }
+        project.layoutSubtreeIfNeeded()
+        projectSheet.display()
+        guard let image = project.bitmapImageRepForCachingDisplay(in: project.bounds) else { throw ResourceError.failed }
+        project.cacheDisplay(in: project.bounds, to: image)
+        guard let capture = image.representation(using: .png, properties: [:]) else { throw ResourceError.failed }
+        try capture.write(to: output.appendingPathComponent("\(language.rawValue)-project.png"))
+        func rowCount() -> Int {
+            nodes(project).filter { attribute($0, "accessibilityIdentifier") as? String == "project.path" }.count
+        }
+        let existingRows = rowCount()
+        try await press("project.addRow", in: project)
+        guard rowCount() == existingRows + 1 else { throw failure("Add Row did not insert an editable path") }
+        try await press("project.cancelEdit", in: project)
+        guard projectSheet.isVisible, let close = projectSheet.contentView else { throw failure("Lost project manager") }
+        try await press("project.close", in: close)
+        for _ in 0..<50 where window.attachedSheet != nil { try await Task.sleep(for: .milliseconds(20)) }
+        guard window.attachedSheet == nil else { throw failure("Project sheet did not dismiss") }
         try await press("templates.\(templateID).edit", in: content)
         for _ in 0..<50 where window.attachedSheet?.isVisible != true { try await Task.sleep(for: .milliseconds(20)) }
         guard let sheet = window.attachedSheet, let editor = sheet.contentView else { throw failure("Editor did not open") }
@@ -1172,7 +1225,8 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         }
         try await Task.sleep(for: .milliseconds(180))
         let expected = (language == .chinese ? "项目简报" : "Project Brief") + "-FileMint-2026-01-01.md"
-        guard find("templateEditor.defaultProject", in: editor) != nil,
+        guard find("templateEditor.group", in: editor) != nil,
+              find("templateEditor.defaultProject", in: editor) != nil,
               let example = find("template.filenameExample", in: editor),
               nodes(example).contains(where: { node in
                   ["accessibilityValue", "accessibilityLabel", "accessibilityTitle"].contains {
@@ -1319,6 +1373,22 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         try await Task.sleep(for: .milliseconds(100))
         try check(find("templates.\(first).edit", below: content) != nil, "The library lost arrow-key navigation after taking row focus")
         try check(store.load() == saved, "Selecting a template changed preferences")
+        try await clickSetting("templates.pin", in: content)
+        try check(store.load().pinnedTemplateIDs == [first], "Pin button did not persist the selected template")
+        try await clickSetting("templates.pin", in: content)
+        try check(store.load() == saved, "Pin/unpin changed template ranks or another setting")
+        try await clickSetting("templates.search", in: content)
+        guard let search = window.firstResponder as? NSTextView else { throw ResourceError.failed }
+        search.insertText(".md", replacementRange: NSRange(location: 0, length: 0))
+        try await Task.sleep(for: .milliseconds(120))
+        try check(find("templates.markdown.edit", below: content) != nil &&
+                  find("templates.\(first).select", below: content) == nil, "Search did not filter and reselect")
+        search.selectAll(nil)
+        search.deleteBackward(nil)
+        try await Task.sleep(for: .milliseconds(120))
+        try check(find("templates.\(first).select", below: content) != nil && store.load() == saved,
+                  "Clearing a search did not restore the unmodified library")
+        try await clickSetting("templates.\(first).select", in: content)
         model.setCreationFeature(preview: true)
         try await Task.sleep(for: .milliseconds(120))
         try check(find("templates.fullPreview", below: content) != nil, "Enabling previews did not update the inspector")

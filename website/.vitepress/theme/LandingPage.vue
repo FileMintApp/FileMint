@@ -13,8 +13,8 @@ const drawerGuide = computed(() => guide('file-drawer', 'file-drawer'))
 const drawerDemo = computed(() => page('filedraw-demo'))
 const searchGuide = computed(() => guide('用快捷搜索找到操作、模板和设置', 'find-actions-templates-and-settings-with-quick-search'))
 
-function capture(name: string, width: number, height: number, zh: string, en: string) {
-  return { src: withBase(`/images/current/${name}-${props.lang}.webp`), alt: t(zh, en), width, height }
+function capture(name: string, width: number, height: number, zh: string, en: string, format = 'webp') {
+  return { src: withBase(`/images/current/${name}-${props.lang}.${format}`), alt: t(zh, en), width, height }
 }
 const workspaces = computed(() => ({
   drawer: {
@@ -119,7 +119,10 @@ const questions = computed(() => [
   [t('FileMint 怎样收费？', 'How is FileMint licensed?'), t('个人、教育、研究及其他非商业用途免费。商业使用须事先取得书面授权，或单独购买商业许可。', 'Personal, educational, research and other non-commercial use is free. Commercial use requires prior written authorization or a separate commercial license.')]
 ])
 const rulePhoto = computed(() => capture('filename-rule', props.lang === 'zh' ? 940 : 1360, 1138,
-  '开发版模板编辑器中的文件名变量、项目输入与预览', 'Development build showing the filename editor, project field and preview'))
+  '开发版模板编辑器中的文件名变量、项目输入与预览', 'Development build showing the filename editor, project field and preview', 'png'))
+const libraryPhoto = computed(() => capture('library', props.lang === 'zh' ? 2080 : 1920, props.lang === 'zh' ? 1440 : 1360,
+  '开发版模板库中的分组筛选、置顶的项目简报和项目目录入口',
+  'Development library with group filters, a pinned Project Brief and the Project Folders button', 'png'))
 const command = 'brew install --cask filemintapp/tap/filemint'
 const copyResult = ref('')
 async function copyCommand() {
@@ -252,6 +255,26 @@ const productIcon = withBase('/apple-touch-icon.png')
       </div>
     </section>
 
+    <section id="roadmap" class="section-band wrap directory project-story" aria-labelledby="project-heading">
+      <div class="chapter-copy">
+        <p class="overline">{{ t('开发预览', 'Development preview') }}</p>
+        <h2 id="project-heading">{{ t('项目目录，', 'New project,') }}<br><em>{{ t('一次建好。', 'familiar folders.') }}</em></h2>
+        <p>{{ t('以下四项可在开发版中使用，正式版下载暂未包含。', 'These four workflows are available in development builds. The stable download does not include them yet.') }}</p>
+        <a class="text-link" :href="guide('project-folders', 'project-folders')">{{ t('查看项目目录示例', 'See a sample project') }} ↗</a>
+        <button class="library-shot" type="button" @click="enlarge(libraryPhoto)" :aria-label="t('放大模板库截图', 'Enlarge template library screenshot')">
+          <img v-bind="libraryPhoto" loading="lazy">
+        </button>
+      </div>
+      <div class="roadmap-content">
+        <slot />
+        <nav :aria-label="t('创建指南', 'Creation guides')">
+          <a class="text-link" :href="guide('template-library', 'template-library')">{{ t('整理模板库', 'Organize templates') }} ↗</a>
+          <a class="text-link" :href="guide('first-file', 'first-file')">{{ t('首次创建', 'First file') }} ↗</a>
+          <a class="text-link" :href="guide('creation-recovery', 'creation-recovery')">{{ t('恢复草稿', 'Recover a draft') }} ↗</a>
+        </nav>
+      </div>
+    </section>
+
     <section id="file-tools" class="section-band wrap">
       <header class="section-intro"><div><p class="overline">Finder</p><h2>{{ t('改名前有预览，', 'Review a batch.') }}<br><em>{{ t('下载后能核对。', 'Verify a file.') }}</em></h2></div>
         <p>{{ t('在「文件（夹）工具」中启用需要的操作。这两项默认关闭，可以分别添加到 Finder 菜单。', 'Enable the actions you need in File & Folder Tools. Both start off and can be added to Finder independently.') }}</p>
@@ -289,9 +312,6 @@ const productIcon = withBase('/apple-touch-icon.png')
       <div class="chapter-copy"><h2>{{ t('安装前', 'Before you install') }}</h2><a class="text-link" :href="page('install')">{{ t('安装指南', 'Installation guide') }} ↗</a></div>
       <div>
         <details v-for="question in questions" :key="question[0]"><summary>{{ question[0] }}</summary><p>{{ question[1] }}</p></details>
-        <details id="roadmap"><summary>{{ t('未来计划', 'What’s on the roadmap?') }}</summary>
-          <div class="roadmap-content"><slot /></div>
-        </details>
       </div>
     </section>
 

@@ -14,9 +14,7 @@ struct TypesPane: View {
             }
         }
 
-        func includes(_ template: FileTemplate) -> Bool {
-            self == .all || template.isEnabled == (self == .enabled)
-        }
+        var enabled: Bool? { self == .all ? nil : self == .enabled }
     }
 
     @Environment(\.finderMenuIconStyle) private var iconStyle
@@ -26,6 +24,9 @@ struct TypesPane: View {
     @FocusState private var libraryFocused: Bool
     @State private var selection: String?
     @State private var filter = Filter.all
+    @State private var group: String?
+    @State private var query = ""
+    @State private var showingProjects = false
     @State private var editor: TypeEditorDraft?
     @State private var preview: FileTemplate?
     @State private var exporting = false
@@ -37,16 +38,25 @@ struct TypesPane: View {
     private var language: AppLanguage { model.preferences.language }
     private var chinese: Bool { language.resolved() == .chinese }
     private var selected: FileTemplate? { model.preferences.templates.first { $0.id == selection } }
+    private var visibleTemplates: [FileTemplate] {
+        model.preferences.libraryTemplates(query: query, group: group, enabled: filter.enabled)
+    }
 
     init(selectionID: String? = nil) { _selection = State(initialValue: selectionID) }
 
     var body: some View {
-        let templates = model.preferences.templates.filter(filter.includes)
+        let templates = visibleTemplates
         let ids = templates.map(\.id)
+        let groups = model.preferences.libraryGroupNames
         let defaultIDs = Set(TemplateCatalog.effectiveDefaultTemplateIDs(in: model.preferences.templates,
             defaults: model.preferences.defaultTemplateIDs).values)
         VStack(alignment: .leading, spacing: 0) {
             SettingsPageHeader(pane: .fileTypes, language: language) {
+                Button { showingProjects = true } label: {
+                    Label(chinese ? "项目目录" : "Project Folders", systemImage: "folder.badge.plus")
+                }
+                .disabled(!model.templateMutationAllowed)
+                .accessibilityIdentifier("templates.projects")
                 Button {
                     editor = TypeEditorDraft(reveal: model.preferences.revealAfterCreation)
                 } label: {
@@ -65,12 +75,12 @@ struct TypesPane: View {
             }
             GeometryReader { proxy in
                 HStack(spacing: 0) {
-                    library(templates, defaults: defaultIDs)
+                    library(templates, defaults: defaultIDs, groups: groups)
                         .frame(width: proxy.size.width * 0.47)
                     Rectangle().fill(FileMintStyle.line).frame(width: 0.7)
                     ScrollView {
                         if let selected {
-                            inspector(selected)
+                            inspector(selected, groupName: groups[selected.group] ?? selected.group)
                         } else {
                             Text(chinese ? "选择一个模板以查看详情" : "Select a template to see its details")
                                 .foregroundStyle(FileMintStyle.muted).font(.system(size: 12))
@@ -95,6 +105,7 @@ struct TypesPane: View {
         .sheet(item: $model.packageReview) { review in TemplateImportReviewView(review: review).environmentObject(model) }
         .sheet(isPresented: $exporting) { TemplateExportSelectionView(selectedID: selection).environmentObject(model) }
         .sheet(item: $editor) { TypeEditor(draft: $0).environmentObject(model).fileMintTheme() }
+        .sheet(isPresented: $showingProjects) { ProjectFoldersView().environmentObject(model).fileMintTheme() }
         .sheet(item: $preview) { template in
             VStack(alignment: .leading, spacing: 12) {
                 Text(model.templateDisplayName(for: template)).font(.title2)
@@ -126,6 +137,9 @@ struct TypesPane: View {
         }
         .onAppear { refreshSelection(in: ids) }
         .onChange(of: ids) { refreshSelection(in: $0) }
+        .onChange(of: groups) { values in
+            if let group, values[group] == nil { self.group = nil }
+        }
     }
 
     private func refreshSelection(in ids: [String]) {
@@ -133,13 +147,31 @@ struct TypesPane: View {
         selection = ids.first
     }
 
-    private func library(_ templates: [FileTemplate], defaults: Set<String>) -> some View {
-        VStack(spacing: 0) {
+    private func library(_ templates: [FileTemplate], defaults: Set<String>, groups: [String: String]) -> some View {
+        let ids = templates.map(\.id)
+        let pins = Set(model.preferences.pinnedTemplateIDs)
+        return VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(FileMintStyle.muted).accessibilityHidden(true)
+                TextField(chinese ? "搜索名称或后缀" : "Search name or extension", text: $query)
+                    .accessibilityIdentifier("templates.search")
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).accessibilityLabel(chinese ? "清除搜索" : "Clear search")
+                }
+            }.padding(.horizontal, 13).padding(.top, 10)
             HStack {
                 Picker(chinese ? "筛选模板" : "Filter Templates", selection: $filter) {
                     ForEach(Filter.allCases, id: \.self) { Text($0.title(chinese: chinese)).tag($0) }
                 }.settingsMenu(width: nil).accessibilityIdentifier("templates.filter")
-                Spacer()
+                Picker(chinese ? "分组" : "Group", selection: $group) {
+                    Text(chinese ? "全部分组" : "All Groups").tag(String?.none)
+                    ForEach(groups.keys.sorted(), id: \.self) { key in
+                        Text(verbatim: groups[key] ?? key).tag(Optional(key))
+                    }
+                }.labelsHidden().pickerStyle(.menu).controlSize(.small).lineLimit(1)
+                    .accessibilityIdentifier("templates.groupFilter")
+                Spacer(minLength: 0)
                 if model.isMutatingTemplates { ProgressView().controlSize(.small) }
                 Text(templates.count.formatted()).font(.system(size: 10, design: .monospaced))
                     .padding(.horizontal, 6).padding(.vertical, 2)
@@ -150,7 +182,9 @@ struct TypesPane: View {
                 ScrollView {
                     LazyVStack(spacing: 1) {
                         ForEach(templates) { template in
-                            templateRow(template, isDefault: defaults.contains(template.id)).id(template.id)
+                            templateRow(template, groupName: groups[template.group] ?? template.group,
+                                        isDefault: defaults.contains(template.id),
+                                        ids: ids, pins: pins).id(template.id)
                         }
                     }.padding(5)
                     if templates.isEmpty {
@@ -169,24 +203,28 @@ struct TypesPane: View {
                     selection = templates[next].id
                     proxy.scrollTo(templates[next].id)
                 }
+                .onChange(of: ids) { visible in
+                    if let id = selection, visible.contains(id) { proxy.scrollTo(id) }
+                    else if let first = visible.first { proxy.scrollTo(first, anchor: .top) }
+                }
             }
             Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
             HStack {
                 Text("\(model.enabledTemplates.count) \(model.text(.enabledTypes))")
                     .font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
                 Spacer()
-                manageMenu
+                manageMenu(ids: ids, pins: pins)
             }.padding(.horizontal, 13).frame(height: 35)
         }
     }
 
-    private var manageMenu: some View {
+    private func manageMenu(ids: [String], pins: Set<String>) -> some View {
         let title = chinese ? "管理" : "Manage"
+        let up = moveTarget(-1, ids: ids, pins: pins)
+        let down = moveTarget(1, ids: ids, pins: pins)
         return Menu {
-            Button(model.text(.moveUp)) { moveSelected(by: -1) }
-                .disabled(!model.canMoveTemplate(id: selection ?? "", by: -1))
-            Button(model.text(.moveDown)) { moveSelected(by: 1) }
-                .disabled(!model.canMoveTemplate(id: selection ?? "", by: 1))
+            Button(model.text(.moveUp)) { moveSelected(to: up) }.disabled(up == nil)
+            Button(model.text(.moveDown)) { moveSelected(to: down) }.disabled(down == nil)
             Button(model.text(.makeDefaultTemplate)) {
                 if let selected { model.setDefaultTemplate(selected) }
             }.disabled(selected.map { !$0.isEnabled || model.isDefaultTemplate($0) } ?? true)
@@ -203,12 +241,18 @@ struct TypesPane: View {
             .accessibilityIdentifier("templates.manage")
     }
 
-    private func moveSelected(by offset: Int) {
-        guard let selection else { return }
-        withAnimation(dragAnimation) { model.moveTemplate(id: selection, by: offset) }
+    private func moveTarget(_ offset: Int, ids: [String], pins: Set<String>) -> String? {
+        guard let selection, let index = ids.firstIndex(of: selection), ids.indices.contains(index + offset),
+              pins.contains(selection) == pins.contains(ids[index + offset]) else { return nil }
+        return ids[index + offset]
     }
 
-    private func inspector(_ template: FileTemplate) -> some View {
+    private func moveSelected(to target: String?) {
+        guard let selection, let target else { return }
+        withAnimation(dragAnimation) { model.moveTemplate(selection, to: target) }
+    }
+
+    private func inspector(_ template: FileTemplate, groupName: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(template.document != nil ? (chinese ? "Office 文档模板" : "Office Document Template")
                 : (chinese ? "文本模板" : "Text Template"))
@@ -217,6 +261,17 @@ struct TypesPane: View {
                 .font(.system(size: 21, weight: .semibold)).tracking(-0.4)
                 .accessibilityAddTraits(.isHeader).padding(.top, 4).padding(.bottom, 15)
                 .accessibilityIdentifier("templates.inspectorTitle")
+            let pinned = model.preferences.pinnedTemplateIDs.contains(template.id)
+            HStack {
+                Label(groupName, systemImage: "folder").font(.caption).lineLimit(1)
+                    .foregroundStyle(FileMintStyle.muted).help(groupName)
+                Spacer()
+                Button { model.toggleTemplatePin(template.id) } label: {
+                    Label(pinned ? (chinese ? "取消置顶" : "Unpin") : (chinese ? "置顶" : "Pin"),
+                          systemImage: pinned ? "pin.slash" : "pin")
+                }.disabled(!template.isEnabled || !model.templateMutationAllowed)
+                    .accessibilityIdentifier("templates.pin")
+            }.padding(.bottom, 12)
             if model.preferences.templatePreviewEnabled {
                 HStack {
                     Text(chinese ? "内容预览" : "Content Preview")
@@ -314,10 +369,12 @@ struct TypesPane: View {
         editor = TypeEditorDraft(template, placement: model.preferences.templateMenuPlacement(for: id))
     }
 
-    private func templateRow(_ template: FileTemplate, isDefault: Bool) -> some View {
+    private func templateRow(_ template: FileTemplate, groupName: String, isDefault: Bool,
+                             ids: [String], pins: Set<String>) -> some View {
         let name = model.templateDisplayName(for: template)
         let enabled = Filter.enabled.title(chinese: chinese)
         let disabled = Filter.disabled.title(chinese: chinese)
+        let pinned = pins.contains(template.id)
         return TemplateLibraryRow(isSelected: selection == template.id, libraryFocused: libraryFocused) {
             Button {
                 selection = template.id
@@ -329,6 +386,7 @@ struct TypesPane: View {
                         Text(name).font(.system(size: 13, weight: .medium)).lineLimit(1)
                         HStack(spacing: 6) {
                             Text(verbatim: "." + template.fileExtension).font(.system(size: 10, design: .monospaced))
+                            Text(verbatim: groupName).font(.system(size: 10)).lineLimit(1)
                             if template.filenameRule != nil {
                                 Image(systemName: "curlybraces").font(.system(size: 11))
                                     .help(chinese ? "使用文件名规则" : "Uses a filename rule")
@@ -336,6 +394,7 @@ struct TypesPane: View {
                         }.foregroundStyle(FileMintStyle.muted)
                     }
                     Spacer(minLength: 4)
+                    if pinned { Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(palette.strong) }
                     if isDefault {
                         Text(model.text(.defaultTemplate)).font(.system(size: 10)).foregroundStyle(FileMintStyle.muted)
                             .lineLimit(1)
@@ -350,7 +409,8 @@ struct TypesPane: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel([name, template.fileExtension, template.isEnabled ? enabled : disabled,
+            .accessibilityLabel([name, template.fileExtension, groupName, template.isEnabled ? enabled : disabled,
+                pinned ? (chinese ? "已置顶" : "Pinned") : nil,
                 template.filenameRule != nil ? (chinese ? "文件名规则" : "Filename Rule") : nil,
                 isDefault ? model.text(.defaultTemplate) : nil].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(selection == template.id ? .isSelected : [])
@@ -367,10 +427,10 @@ struct TypesPane: View {
                 .help(model.text(.templateReorderHint)).accessibilityHidden(true)
         }
         .overlay(alignment: .top) {
-            if isDropTarget(template.id, after: false) { SettingsInsertionIndicator().offset(y: -2) }
+            if isDropTarget(template.id, after: false, ids: ids, pins: pins) { SettingsInsertionIndicator().offset(y: -2) }
         }
         .overlay(alignment: .bottom) {
-            if isDropTarget(template.id, after: true) { SettingsInsertionIndicator().offset(y: 2) }
+            if isDropTarget(template.id, after: true, ids: ids, pins: pins) { SettingsInsertionIndicator().offset(y: 2) }
         }
         .zIndex(dropTargetID == template.id ? 1 : 0)
         .onDrop(of: [UTType.plainText.identifier], isTargeted: Binding(
@@ -395,31 +455,31 @@ struct TypesPane: View {
         }
     }
 
-    private func isDropTarget(_ targetID: String, after: Bool) -> Bool {
+    private func isDropTarget(_ targetID: String, after: Bool, ids: [String], pins: Set<String>) -> Bool {
         guard dropTargetID == targetID, let draggedTemplateID,
-              let source = model.preferences.templates.firstIndex(where: { $0.id == draggedTemplateID }),
-              let target = model.preferences.templates.firstIndex(where: { $0.id == targetID }),
+              pins.contains(draggedTemplateID) == pins.contains(targetID),
+              let source = ids.firstIndex(of: draggedTemplateID), let target = ids.firstIndex(of: targetID),
               source != target else { return false }
         return (source < target) == after
     }
 
     private func dropTemplate(_ providers: [NSItemProvider], on targetID: String) -> Bool {
+        defer {
+            withAnimation(dragAnimation) {
+                draggedTemplateID = nil
+                dropTargetID = nil
+            }
+        }
         guard let sourceID = draggedTemplateID,
+              model.preferences.pinnedTemplateIDs.contains(sourceID) == model.preferences.pinnedTemplateIDs.contains(targetID),
               let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return false }
         provider.loadObject(ofClass: NSString.self) { object, _ in
             guard object as? String == sourceID else { return }
             DispatchQueue.main.async {
-                guard let source = model.preferences.templates.firstIndex(where: { $0.id == sourceID }),
-                      let target = model.preferences.templates.firstIndex(where: { $0.id == targetID }),
-                      source != target else { return }
                 withAnimation(dragAnimation) {
-                    model.moveTemplates(fromOffsets: IndexSet(integer: source), toOffset: target + (source < target ? 1 : 0))
+                    model.moveTemplate(sourceID, to: targetID)
                 }
             }
-        }
-        withAnimation(dragAnimation) {
-            draggedTemplateID = nil
-            dropTargetID = nil
         }
         return true
     }
@@ -538,6 +598,8 @@ private struct TypeEditorDraft: Identifiable {
     var action = TemplateCreationAction.basic(reveal: true)
     var application: CreationApplication?
     var name = ""
+    var group = "Custom"
+    var typedGroup: String?
     var suffix = ""
     var content = ""
     var suggestedFileName = ""
@@ -559,6 +621,7 @@ private struct TypeEditorDraft: Identifiable {
         original = type
         action = type.afterCreation ?? .basic(reveal: true)
         name = type.displayName
+        group = type.group
         suffix = type.fileExtension
         suggestedFileName = type.suggestedFileName
         expandVariables = type.filenameRule != nil || !containsVariables
@@ -613,6 +676,7 @@ private struct TypeEditor: View {
                     }
                     filenameFields(template: preview.template, message: preview.error)
                     Divider()
+                    groupField
                     PreferenceRow(title: model.text(.toolMenuPosition)) {
                         CreationPlacementPicker(selection: $draft.menuPlacement, language: model.preferences.language,
                             label: model.text(.toolMenuPosition)).accessibilityIdentifier("templateEditor.placement")
@@ -687,6 +751,26 @@ private struct TypeEditor: View {
         }.disabled(isSaving).padding(26).frame(width: model.preferences.templatePreviewEnabled && !draft.isDocument ? 680 : 470).background(FileMintStyle.background)
             .onAppear { nameFocused = true; model.hasTemplateModalWork = true }
             .onDisappear { model.hasTemplateModalWork = false }
+    }
+
+    private var groupField: some View {
+        let groups = model.preferences.libraryGroupNames
+        let label = groups[draft.group] ?? FileMintStrings.templateGroupName(draft.group, language: model.preferences.language)
+        return HStack {
+            Text(chinese ? "分组" : "Group")
+            TextField(chinese ? "输入分组名称" : "Enter a group name", text: Binding(
+                get: { draft.typedGroup ?? label },
+                set: { draft.typedGroup = $0 == label ? nil : $0 }
+            )).accessibilityIdentifier("templateEditor.group")
+            Menu(chinese ? "选择已有分组" : "Existing Groups") {
+                ForEach(groups.keys.sorted(), id: \.self) { key in
+                    Button(groups[key] ?? key) {
+                        draft.group = key
+                        draft.typedGroup = nil
+                    }
+                }
+            }.fixedSize()
+        }
     }
 
     private func filenameFields(template: FileTemplate?, message: String?) -> some View {
@@ -766,7 +850,8 @@ private struct TypeEditor: View {
         do {
             try await model.saveType(name: draft.name, suffix: draft.suffix, content: draft.content, id: draft.templateID,
                 suggestedFileName: draft.suggestedFileName, filenameRule: draft.filenameRule, customMenuIcon: draft.customMenuIcon,
-                copy: draft.copiedTemplate, sourceID: draft.copySourceID, action: draft.action, application: draft.application, menuPlacement: draft.menuPlacement)
+                copy: draft.copiedTemplate, sourceID: draft.copySourceID, action: draft.action, application: draft.application,
+                menuPlacement: draft.menuPlacement, group: draft.typedGroup ?? draft.group)
             if let error = model.lastError { self.error = error } else { dismiss() }
         } catch TemplateValidationError.duplicateExtension { error = model.text(.duplicateType) }
         catch TemplateValidationError.emptyName { error = model.text(.emptyTypeName) }

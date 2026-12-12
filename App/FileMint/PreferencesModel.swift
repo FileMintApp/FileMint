@@ -21,6 +21,8 @@ final class PreferencesModel: ObservableObject {
     }
     @Published var lastError: String?
     @Published var extensionEnabled = false
+    @Published private(set) var firstFileName: String?
+    @Published private(set) var guideFolder: URL?
     @Published var loginItemState: LoginItemState = .notRegistered
     @Published private(set) var failedLoginItemChoice: Bool?
     @Published var isUpdatingLoginItem = false
@@ -116,6 +118,9 @@ final class PreferencesModel: ObservableObject {
             guard let self else { throw FileInfoError.accessSaveFailed }
             try self.rememberedFileAccess.rememberWriteDirectory(chosen)
         }
+        CustomFileSavePanelController.shared.checkCreationFolder = { [weak self] directory, restored in
+            await self?.permissionFailure(at: directory, restored: restored) ?? .authorize
+        }
         CustomFileSavePanelController.shared.loadApplicationIcon = { application in
             await CreationApplicationPresentation.icon(for: application)
         }
@@ -128,7 +133,9 @@ final class PreferencesModel: ObservableObject {
             self?.creationSnapshot(template: template, selection: selection, temporaryApplication: application)
         }
         CustomFileSavePanelController.shared.completeCreation = { [weak self] result, followUp, language in
-            guard let self, let followUp else { return }
+            guard let self else { return }
+            self.recordFirstFile(result)
+            guard let followUp else { return }
             await self.postCreationExecutor.complete(result, followUp: followUp, language: language)
         }
         CustomFileSavePanelController.shared.chooseApplication = { [weak self] in
@@ -368,12 +375,16 @@ final class PreferencesModel: ObservableObject {
             lastError = workflowText(.settingsBusy)
             return false
         }
-        if !allowingTemplateMutation && (isMutatingTemplates || templateRecoveryError != nil) && preferences.templates != committedPreferences.templates {
+        if !allowingTemplateMutation && (isMutatingTemplates || templateRecoveryError != nil) &&
+            (preferences.templates != committedPreferences.templates ||
+             preferences.projectTemplates != committedPreferences.projectTemplates ||
+             preferences.pinnedTemplateIDs != committedPreferences.pinnedTemplateIDs) {
             lastError = workflowText(.recoveryNeeded); return false
         }
         var reservationChanged = false
         do {
             preferences.normalizeCreationMenuPlacements()
+            preferences.pinnedTemplateIDs = TemplateCatalog.validPins(preferences.pinnedTemplateIDs, in: preferences.templates)
             preferences.defaultTemplateIDs = TemplateCatalog.validDefaults(preferences.defaultTemplateIDs, in: preferences.templates)
             let write = {
                 try self.store.save(self.preferences, recoveringInvalidFile: recoveringInvalidFile,
@@ -508,6 +519,8 @@ final class PreferencesModel: ObservableObject {
         guard templateMutationAllowed else { return }
         preferences.templates = TemplateCatalog.restoringBuiltIns(in: preferences.templates, revealAfterCreation: preferences.revealAfterCreation)
         preferences.removedBuiltInTemplateIDs = []
+        let builtIns = Set(TemplateCatalog.builtInTemplates.map(\.id))
+        preferences.pinnedTemplateIDs.removeAll { builtIns.contains($0) }
         for template in TemplateCatalog.builtInTemplates { preferences.templateMenuPlacements[template.id] = .submenu }
         isMutatingTemplates = true
         guard save(allowingTemplateMutation: true) else { preferences = previous; isMutatingTemplates = false; return }
@@ -525,28 +538,44 @@ final class PreferencesModel: ObservableObject {
         }
     }
 
-    func moveTemplates(fromOffsets source: IndexSet, toOffset destination: Int) {
+    func toggleTemplatePin(_ id: String) {
         guard templateMutationAllowed else { return }
         let previous = preferences
-        preferences.templates = TemplateCatalog.reorderedTemplates(preferences.templates, moving: source, to: destination)
+        preferences.togglePin(for: id)
         if !save() { preferences = previous }
     }
 
-    func moveTemplate(id: String, by offset: Int) {
-        let ordered = TemplateCatalog.sortedTemplates(from: preferences.templates)
-        guard let index = ordered.firstIndex(where: { $0.id == id }), ordered.indices.contains(index + offset) else { return }
-        moveTemplates(fromOffsets: IndexSet(integer: index), toOffset: index + offset + (offset > 0 ? 1 : 0))
+    func moveTemplate(_ source: String, to target: String) {
+        guard templateMutationAllowed else { return }
+        let previous = preferences
+        guard preferences.moveLibraryTemplate(source, to: target) else { return }
+        if !save() { preferences = previous }
     }
 
-    func canMoveTemplate(id: String, by offset: Int) -> Bool {
-        guard let index = preferences.templates.firstIndex(where: { $0.id == id }) else { return false }
-        return preferences.templates.indices.contains(index + offset)
+    func updateProjectTemplate(_ value: ProjectFolderTemplate, deleting: Bool = false) throws {
+        guard templateMutationAllowed else { throw TemplateTransactionError.recoveryRequired }
+        let previous = preferences
+        if deleting { preferences.projectTemplates.removeAll { $0.id == value.id } }
+        else { try preferences.saveProjectTemplate(value) }
+        guard save() else { preferences = previous; throw CocoaError(.fileWriteUnknown) }
+    }
+
+    func performProjectWork<T: Sendable>(_ operation: @escaping @Sendable () throws -> T) async throws -> T {
+        try Task.checkCancellation()
+        guard templateMutationAllowed else { throw TemplateTransactionError.recoveryRequired }
+        isMutatingTemplates = true
+        pendingCreationWork += 1
+        defer { isMutatingTemplates = false; pendingCreationWork -= 1 }
+        let worker = Task.detached(priority: .userInitiated, operation: operation)
+        return try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: { worker.cancel() }
     }
 
     func saveType(name: String, suffix: String, content: String, id: String?, suggestedFileName: String? = nil,
                   filenameRule: FilenameRule? = nil, customMenuIcon: MenuIconCustomization?, copy: FileTemplate? = nil, sourceID: String? = nil,
                   action: TemplateCreationAction? = nil, application: CreationApplication? = nil,
-                  menuPlacement: CreationMenuPlacement? = nil) async throws {
+                  menuPlacement: CreationMenuPlacement? = nil, group: String? = nil) async throws {
         guard templateMutationAllowed else { throw TemplateTransactionError.recoveryRequired }
         isMutatingTemplates = true; pendingCreationWork += 1
         defer { isMutatingTemplates = false; pendingCreationWork -= 1 }
@@ -562,7 +591,8 @@ final class PreferencesModel: ObservableObject {
             id: copy?.id ?? id, in: preferences.templates, suggestedFileName: suggestedFileName,
             replacingFileExtension: copy?.fileExtension, filenameRule: filenameRule)
         type.document = document; type.customMenuIcon = customMenuIcon
-        type.group = copy?.group ?? original?.group ?? "Custom"
+        let trimmed = group?.trimmingCharacters(in: .whitespacesAndNewlines)
+        type.group = trimmed == "" ? "Custom" : (trimmed ?? copy?.group ?? original?.group ?? "Custom")
         type.afterCreation = action ?? copy?.afterCreation ?? original?.afterCreation ?? .basic(reveal: preferences.revealAfterCreation)
         try type.afterCreation?.validate()
         if let application, type.afterCreation?.kind == .openWithApplication, type.afterCreation?.localApplicationID == application.id {
@@ -723,14 +753,54 @@ final class PreferencesModel: ObservableObject {
         try rememberedFileAccess.rememberWriteDirectory(chosen, expected: FolderAccess.diskRoot)
     }
 
-    func chooseDirectoryWriteAccess() {
+    func chooseDirectoryWriteAccess() { _ = authorizeDirectory() }
+
+    private func authorizeDirectory() -> URL? {
         let picker = FolderAccess.directoryWritePanel(language: preferences.language)
-        guard picker.runModal() == .OK, let chosen = picker.url else { return }
+        guard picker.runModal() == .OK, let chosen = picker.url else { return nil }
         defer { chosen.stopAccessingSecurityScopedResource() }
         do {
             try rememberedFileAccess.rememberWriteDirectory(chosen)
             lastError = nil
-        } catch { lastError = text(.directoryAccessChangeFailed) }
+            return URL(fileURLWithPath: chosen.resolvingSymlinksInPath().path, isDirectory: true)
+        } catch { lastError = text(.directoryAccessChangeFailed); return nil }
+    }
+
+    func chooseGuideFolder() {
+        if let chosen = authorizeDirectory() { guideFolder = chosen }
+    }
+
+    struct GuideFolder {
+        let url: URL
+        let status: CreationFolderStatus
+        let inScope: Bool
+    }
+
+    func checkGuideFolder(selected: URL? = nil) async throws -> GuideFolder? {
+        let preferences = committedPreferences
+        let remembered = rememberedFileAccess
+        return try await Task.detached(priority: .utility) { () throws -> GuideFolder? in
+            let folder: URL
+            if let selected {
+                // A damaged grant store must not redirect a user's explicit choice.
+                folder = selected
+            } else {
+                let paths = Set(try remembered.directoryWritePaths()).union(preferences.monitoredFolderBookmarks.keys)
+                guard paths.count == 1, let path = paths.first, path.hasPrefix("/") else { return nil }
+                folder = URL(fileURLWithPath: path, isDirectory: true)
+            }
+            let scope = FolderAccess.startSavedDirectoryWriteAccess(to: folder, in: preferences, remembered: remembered)
+            defer { scope?.stopAccessingSecurityScopedResource() }
+            let status = FolderAccess.creationStatus(for: folder, restored: scope != nil,
+                                                       preferences: preferences, remembered: remembered)
+            return GuideFolder(url: folder, status: status,
+                inScope: FolderScope.containsResolvedDirectory(folder, in: preferences.monitoredFolderURLs))
+        }.value
+    }
+
+    private func recordFirstFile(_ result: FileCreationResult) {
+        guard firstFileName == nil, !committedPreferences.firstFileGuideCollapsed else { return }
+        firstFileName = result.createdURL.lastPathComponent
     }
 
     @discardableResult
@@ -751,11 +821,11 @@ final class PreferencesModel: ObservableObject {
     enum CreationPresentation { case presented, busy, failed(FileMintTextKey) }
 
     @discardableResult
-    func newFile(templateID: String? = nil) -> CreationPresentation {
+    func newFile(templateID: String? = nil, in folder: URL? = nil) -> CreationPresentation {
         if CustomFileSavePanelController.shared.focusExistingPanel() { return .presented }
         guard !isPreparingCreation, externalInvocations.pendingRequestCount == 0, launcherWork.isEmpty else { return .busy }
         guard validateCreationTemplate(templateID) else { return .failed(.createFileErrorTitle) }
-        CustomFileSavePanelController.shared.present(in: initialCreationDirectory, preferences: committedPreferences,
+        CustomFileSavePanelController.shared.present(in: folder ?? initialCreationDirectory, preferences: committedPreferences,
             templateID: templateID, documentTemplates: documentTemplates)
         return .presented
     }
@@ -919,7 +989,8 @@ final class PreferencesModel: ObservableObject {
             guard externalInvocations.pendingRequestCount == 0, launcherWork.isEmpty else { return }
             if CustomFileSavePanelController.shared.focusExistingPanel() { return }
             guard FolderScope.directoryAccess(directory, in: committedPreferences.monitoredFolderURLs) != .outsideScope else {
-                showCreationFailure(workflowText(.outsideFinderScope))
+                let rejection = FolderScope.rejection(of: directory, in: committedPreferences.monitoredFolderURLs)
+                showCreationFailure((CreationRecovery.issue(for: rejection) ?? .outsideScope).message(preferences.language))
                 return
             }
             CustomFileSavePanelController.shared.present(in: directory, preferences: preferences,
@@ -947,25 +1018,33 @@ final class PreferencesModel: ObservableObject {
                 defer { configuredAccess.forEach { $0.stopAccessingSecurityScopedResource() } }
                 let scoped = committedPreferences.validatingFinderVolumes(finderVolumes)
                 let access = FolderScope.directoryAccess(ticket.directory, in: scoped.finderFolderURLs)
-                guard access != .outsideScope else { return }
+                guard access != .outsideScope else {
+                    let rejection = FolderScope.rejection(of: ticket.directory, in: scoped.finderFolderURLs)
+                    showCreationFailure((CreationRecovery.issue(for: rejection) ?? .outsideScope).message(preferences.language))
+                    return
+                }
                 if access == .requiresAuthorization, intent == .template {
+                    let issue = await permissionFailure(at: ticket.directory, restored: !configuredAccess.isEmpty)
                     guard preferences.templates.contains(where: { $0.id == ticket.templateID && $0.isEnabled }) else { return }
                     // Open the draft first; its Create action requests access
                     // only if writing to the selected destination needs it.
                     CustomFileSavePanelController.shared.present(in: ticket.directory, preferences: preferences,
                         templateID: ticket.templateID, initialFollowUp: originalFollowUp, capturedAt: ticket.issuedAt,
                         documentTemplates: documentTemplates,
-                        fromFinder: true, finderVolumes: finderVolumes)
+                        fromFinder: true, finderVolumes: finderVolumes,
+                        recovery: issue)
                     return
                 }
                 switch intent {
                 case .clipboardImage: await presentClipboardImage(in: ticket.directory, fromFinder: true, finderVolumes: finderVolumes)
                 case .clipboardText: presentClipboardText(in: ticket.directory, fromFinder: true, finderVolumes: finderVolumes)
-                case .template: await quickCreate(ticket, originalFollowUp: originalFollowUp)
+                case .template: await quickCreate(ticket, followUp: originalFollowUp, restored: !configuredAccess.isEmpty)
                 case .draft:
                     CustomFileSavePanelController.shared.present(in: ticket.directory, preferences: preferences,
                         documentTemplates: documentTemplates, fromFinder: true, finderVolumes: finderVolumes)
                 }
+            } catch let error as FileMintError {
+                showCreationFailure((CreationRecovery.issue(for: error) ?? .write).message(preferences.language))
             } catch { lastError = error.localizedDescription }
         }
     }
@@ -981,7 +1060,17 @@ final class PreferencesModel: ObservableObject {
                 roots: requiresFinderScope ? scoped.finderFolderURLs : nil, allowExactOutsideScope: external)
     }
 
-    private func quickCreate(_ ticket: QuickCreationTicket, originalFollowUp: CreationFollowUp? = nil) async {
+    private func permissionFailure(at directory: URL, restored: Bool) async -> CreationRecovery {
+        let preferences = committedPreferences
+        let remembered = rememberedFileAccess
+        return await Task.detached(priority: .userInitiated) {
+            let status = FolderAccess.creationStatus(for: directory, restored: restored,
+                preferences: preferences, remembered: remembered)
+            return status.problem ?? CreationRecovery.permissionFailure(access: status.saved)
+        }.value
+    }
+
+    private func quickCreate(_ ticket: QuickCreationTicket, followUp: CreationFollowUp, restored: Bool) async {
         let finderVolumes = ticket.finderVolumes ?? []
         let scope = committedPreferences.validatingFinderVolumes(finderVolumes).finderFolderURLs
         guard let template = TemplateCatalog.template(withID: ticket.templateID, in: preferences.templates),
@@ -990,7 +1079,6 @@ final class PreferencesModel: ObservableObject {
         let request = FileCreationRequest(destinationDirectory: ticket.directory, template: template,
                                            collisionStrategy: preferences.collisionStrategy == .replace ? .increment : preferences.collisionStrategy, capturedAt: ticket.issuedAt,
                                            finderRoots: scope, finderVolumes: finderVolumes)
-        let followUp = originalFollowUp ?? creationSnapshot(template: template, selection: .followTemplate)
         let accessed = ticket.directory.startAccessingSecurityScopedResource()
         defer { if accessed { ticket.directory.stopAccessingSecurityScopedResource() } }
         let assets = documentTemplates
@@ -999,16 +1087,25 @@ final class PreferencesModel: ObservableObject {
         }.value
         switch result {
         case .success(let created):
+            recordFirstFile(created)
             await postCreationExecutor.complete(created, followUp: followUp, language: preferences.language)
         case .failure(let error):
-            if FolderAccess.isPermissionError(error) || error is FilenameRuleError {
+            let issue: CreationRecovery? = FolderAccess.isPermissionError(error)
+                ? await permissionFailure(at: ticket.directory, restored: restored) : nil
+            if issue != nil || error is FilenameRuleError {
+                guard committedPreferences.templates.contains(where: { $0.id == template.id && $0.isEnabled }) else {
+                    showCreationFailure(QuickSearchText.unavailable.text(preferences.language))
+                    return
+                }
                 // Collect missing input and keep permission retries explicit in the same panel.
                 CustomFileSavePanelController.shared.present(in: ticket.directory, preferences: preferences, templateID: ticket.templateID,
                     initialFollowUp: followUp, capturedAt: request.capturedAt, templateSnapshot: template,
-                    documentTemplates: documentTemplates, fromFinder: true, finderVolumes: finderVolumes)
+                    documentTemplates: documentTemplates, fromFinder: true, finderVolumes: finderVolumes,
+                    recovery: issue)
             } else {
                 showCreationFailure((error as? DocumentTemplateError).map { text($0.textKey) }
-                    ?? (error as? TemplateRenderError)?.message(preferences.language) ?? error.localizedDescription)
+                    ?? (error as? TemplateRenderError)?.message(preferences.language)
+                    ?? CreationRecovery.issue(for: error)?.message(preferences.language) ?? error.localizedDescription)
             }
         }
     }

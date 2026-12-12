@@ -114,6 +114,7 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
             return
         }
         try await testReviewRegressions(model: model, store: store, assets: assets)
+        try await testCreationWorkflows(model: model, store: store, root: root)
         try await testFilenameRules(model: model, store: store, root: root, tickets: tickets)
         try testOversizedDraft(model: model, root: root)
         try await testFinderDraftScope(model: model, root: root)
@@ -181,6 +182,108 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
         try await testApplicationIcons(model: model, root: root, assets: assets)
         model.setCreationFeature(opening:false,preview:false)
     }
+    private func testCreationWorkflows(model: PreferencesModel, store: FileMintPreferencesStore, root: URL) async throws {
+        let original = model.committedPreferences
+        model.preferences.language = .english
+        model.preferences.revealAfterCreation = false
+        model.preferences.firstFileGuideCollapsed = true
+        try check(model.save() && store.load().firstFileGuideCollapsed, "Guide did not stay collapsed")
+        model.preferenceBinding(\.firstFileGuideCollapsed).wrappedValue = false
+        try check(!store.load().firstFileGuideCollapsed, "Guide did not resume")
+        let folder = root.appendingPathComponent("Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try model.rememberedFileAccess.rememberWriteDirectory(folder)
+        let status = try await model.checkGuideFolder()
+        try check(status?.status.hasWritableGrant == true && status?.inScope == true,
+                  "Saved folder did not pass an actual access check")
+        let another = root.appendingPathComponent("Another", isDirectory: true)
+        try FileManager.default.createDirectory(at: another, withIntermediateDirectories: false)
+        try model.rememberedFileAccess.rememberWriteDirectory(another)
+        let ambiguous = try await model.checkGuideFolder()
+        try check(ambiguous == nil, "The guide picked an arbitrary folder from multiple grants")
+        try check(model.forgetDirectoryWriteAccess(path: another.resolvingSymlinksInPath().path, legacy: false),
+                  "Extra guide grant cleanup")
+        let path = folder.resolvingSymlinksInPath().path
+        try check(model.forgetDirectoryWriteAccess(path: path, legacy: false), "Guide grant cleanup")
+        let cleared = try await model.checkGuideFolder()
+        try check(cleared == nil && model.firstFileName == nil, "Grant removal or authorization counted as creation")
+        let removed = FolderAccess.creationStatus(for: folder, restored: false, preferences: model.committedPreferences,
+            remembered: model.rememberedFileAccess)
+        try check(removed.saved == .none && !removed.hasWritableGrant, "A removed grant was treated as stale or restored")
+        let grantStore = root.appendingPathComponent("file-write-access.json")
+        let originalGrants = try Data(contentsOf: grantStore)
+        try Data("damaged".utf8).write(to: grantStore)
+        let retained = try await model.checkGuideFolder(selected: folder)
+        try check(retained?.url == folder && retained?.status.saved == .unreadable &&
+                  retained?.status.hasWritableGrant == false, "Grant failure redirected the selected guide folder")
+        try originalGrants.write(to: grantStore, options: .atomic)
+        var damaged = model.preferences
+        damaged.monitoredFolderBookmarks[path] = Data("bad bookmark".utf8)
+        let stale = FolderAccess.creationStatus(for: folder.resolvingSymlinksInPath(), restored: false,
+            preferences: damaged, remembered: model.rememberedFileAccess)
+        try check(stale.saved == .needsRenewal && !stale.hasWritableGrant, "Stale grant appeared writable")
+
+        try await model.saveType(name: "Case notes", suffix: "md", content: "# {{fileName}}",
+            id: "notes", customMenuIcon: nil, group: "  Client  ")
+        model.toggleTemplatePin("notes")
+        model.toggleTemplatePin("markdown")
+        model.moveTemplate("markdown", to: "notes")
+        try check(store.load().pinnedTemplateIDs == ["markdown", "notes"] &&
+                  store.load().libraryTemplates(query: "md", group: "Client").map(\.id) == ["notes"],
+                  "Pin order, group or suffix filter was not saved")
+        let structure = ProjectFolderTemplate(name: "Notes", entries: [
+            .init(path: "Notes/First.md", templateID: "notes"), .init(path: "Assets")
+        ])
+        try model.updateProjectTemplate(structure)
+        let session = ProjectFolderSession()
+        session.select(folder)
+        session.prepare(structure, root: "Example", model: model)
+        try await wait { !session.busy }
+        try check(session.preview?.items.map(\.path) == ["Notes", "Notes/First.md", "Assets"] &&
+                  (try FileManager.default.contentsOfDirectory(atPath: folder.path)).isEmpty,
+                  "Project preview changed the destination or lost entries")
+        session.create(model: model)
+        session.create(model: model)
+        try await wait { !session.busy }
+        try check(session.created?.lastPathComponent == "Example" && model.pendingCreationCount == 0,
+                  "Project session did not finish")
+        try check(try Data(contentsOf: folder.appendingPathComponent("Example/Notes/First.md")) == Data("# First.md".utf8),
+                  "Project starter file differs from preview")
+        session.close()
+        try model.updateProjectTemplate(structure, deleting: true)
+        model.removeType("notes")
+        try await wait { model.templateMutationAllowed }
+        try check(store.load().pinnedTemplateIDs == ["markdown"] && store.load().projectTemplates.isEmpty,
+                  "Template removal left a broken entry")
+        try check(model.firstFileName == nil && store.load().monitoredFolderURLs == original.monitoredFolderURLs,
+                  "Project activity changed the guide receipt or Finder scope")
+
+        let controller = CustomFileSavePanelController.shared
+        let missing = folder.appendingPathComponent("missing", isDirectory: true)
+        let body = "  Keep\n{{year}}  "
+        controller.present(in: missing, preferences: model.committedPreferences, initialText: body)
+        guard let panel = controller.panel, let create = panel.defaultButtonCell else {
+            throw CheckFailure(message: "Missing draft controls")
+        }
+        create.performClick(nil)
+        try await wait { panel.attachedSheet != nil }
+        func fields(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(fields) }
+        guard let alert = panel.attachedSheet, let view = alert.contentView, !(alert is NSOpenPanel),
+              fields(view).compactMap({ $0 as? NSTextField }).contains(where: { $0.stringValue.contains("save folder is unavailable") }),
+              fields(view).compactMap({ $0 as? NSButton }).count >= 2 else {
+            throw CheckFailure(message: "Unavailable destination lacks recovery actions")
+        }
+        panel.endSheet(alert, returnCode: .alertFirstButtonReturn)
+        try await wait { panel.attachedSheet == nil }
+        try check(model.firstFileName == nil && fields(panel.contentView!).compactMap { $0 as? NSTextView }.contains { $0.string == body },
+                  "Failed creation lost the draft or signalled success")
+        panel.close()
+        try check(!controller.hasActiveDraft && model.firstFileName == nil, "Cancel signalled success")
+        model.preferences = original
+        try check(model.save(), "Restore creation workflow fixture")
+        print("PASS project session, library persistence, guide grants, cancelled and failed draft recovery")
+    }
+
     private func testFilenameRules(model: PreferencesModel, store: FileMintPreferencesStore,
                                    root: URL, tickets: QuickCreationTicketStore) async throws {
         let original = model.preferences
@@ -228,6 +331,7 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
         create.performClick(nil)
         try await wait { !controller.hasActiveDraft && model.pendingCreationCount == 0 }
         try check(!controller.hasDraftContent, "A completed draft retained its body")
+        try check(model.firstFileName == expected, "The guide did not receive the actual published name")
         try check(try Data(contentsOf: folder.appendingPathComponent(expected)) == Data(("# " + expected).utf8),
                   "Confirmed draft output did not match its preview")
         try check(store.load() == saved, "A one-time project change persisted")
