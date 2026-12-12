@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import {
   addExampleEntry, demoDisplay, drawerFrame, drawerPositions, exampleFolders, examplePlaces,
   filterExampleEntries, previewFrame, sortExampleEntries
 } from '../.vitepress/theme/filedraw-demo.mjs'
-import { genieMesh, genieOpacity } from '../.vitepress/theme/filedraw-genie.mjs'
+import { genieClip, genieMesh, genieOpacity } from '../.vitepress/theme/filedraw-genie.mjs'
 
 test('native adaptive sizing puts the drawer six points from the simulated usable screen edges', () => {
   const coordinates = {
@@ -60,6 +62,29 @@ test('the Genie effect narrows the attached edge before the free edge moves', ()
   assert.equal(path[64], 1)
   assert.ok(path[65] > .3)
   assert.ok(mesh.vertices(.65)[1] > 0)
+})
+
+test('the animated glass follows the mesh without filtering the rectangular desktop behind it', () => {
+  for (const anchor of drawerPositions) {
+    const mesh = genieMesh(drawerFrame(anchor), anchor)
+    const vertices = mesh.vertices(.55)
+    const clip = genieClip(mesh, vertices)
+    const points = [...clip.matchAll(/([\d.]+)% ([\d.]+)%/g)]
+    assert.equal(points.length, mesh.outline.length, anchor.id)
+    mesh.outline.forEach((index, i) => {
+      assert.ok(Math.abs(points[i][1] / 100 - vertices[index * 2]) < .00001, anchor.id)
+      assert.ok(Math.abs(points[i][2] / 100 - vertices[index * 2 + 1]) < .00001, anchor.id)
+    })
+  }
+
+  // A polygon alone doesn't constrain backdrop-filter in Chromium.
+  const { compileStyle } = createRequire(import.meta.resolve('vitepress'))('vue/compiler-sfc')
+  const file = new URL('../.vitepress/theme/filedraw-demo.css', import.meta.url)
+  const { rawResult, errors } = compileStyle({ source: readFileSync(file, 'utf8'), filename: file.pathname, id: 'demo' })
+  assert.deepEqual(errors, [])
+  rawResult.root.walkDecls(/^(?:-webkit-)?backdrop-filter$/, declaration => {
+    if (declaration.value !== 'none') assert.doesNotMatch(declaration.parent.selector, /\.fd-genie/)
+  })
 })
 
 test('the sample sidebar follows native location order and numbered shortcuts in both languages', () => {

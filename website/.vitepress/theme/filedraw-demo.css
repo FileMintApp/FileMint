@@ -152,32 +152,41 @@
   position: absolute; top: 0; left: 0; width: var(--display-width); height: var(--display-height);
   transform: scale(var(--display-scale)); transform-origin: top left;
   isolation: isolate; color: #172a3f;
-  background: linear-gradient(160deg, #d0edf54a, #073c5f36 55%, #1436535e),
-    var(--fd-coast) center / cover no-repeat, #5089a8;
-  background-blend-mode: normal, luminosity;
+  --fd-sky: linear-gradient(160deg, #d0edf54a, #073c5f36 55%, #1436535e);
+  --fd-sea: #5089a8;
 }
 .dark .fd-desktop {
   color: #f2f7fe;
-  background-image: linear-gradient(155deg, #081f32a6, #25456270 55%, #05182c96), var(--fd-coast);
-  background-color: #315471;
+  --fd-sky: linear-gradient(155deg, #081f32a6, #25456270 55%, #05182c96);
+  --fd-sea: #315471;
+}
+.fd-desktop, .fd-genie-backdrop::before {
+  background: var(--fd-sky), var(--fd-coast) center / cover no-repeat, var(--fd-sea);
+  background-blend-mode: normal, luminosity;
 }
 .fd-menubar {
-  display: flex; align-items: center; justify-content: space-between; height: var(--display-menu); padding-inline: 18px;
-  background: #ecf5ff52; box-shadow: 0 1px #16375520; font-size: 14px; line-height: 1; font-weight: 530;
+  display: flex; align-items: center; justify-content: space-between; height: var(--display-menu); padding-inline: 20px;
+  color: #0a1420; background: linear-gradient(#f4fbff42, #eff9ff1f);
+  font: 500 14px/1 system-ui, sans-serif; letter-spacing: -.015em; white-space: nowrap;
 }
-.fd-app-menu, .fd-system-status { display: flex; align-items: center; }
-.fd-app-menu { gap: 20px; }
+.dark .fd-menubar { color: #fff; background: linear-gradient(#03132647, #03132624); text-shadow: 0 1px 3px #00132966; }
+.fd-app-menu, .fd-system-status, .fd-system-status time { display: flex; align-items: center; }
+.fd-app-menu { gap: 22px; }
 .fd-app-menu b { font-weight: 700; }
-.fd-app-menu .fd-icon { width: 18px; height: 18px; }
-.fd-system-status { gap: 18px; font-variant-numeric: tabular-nums; }
-.fd-system-status .fd-icon { width: 18px; height: 18px; stroke-width: 1.75; }
-.fd-system-status .fd-status-battery { width: 24px; }
-.fd-system-status time { margin-inline-start: -10px; }
-.fd-input-source {
-  display: grid; place-items: center; width: 17px; height: 17px; border: 1.5px solid currentColor;
-  border-radius: 3.5px; font-size: 11px; font-weight: 660;
+.fd-menubar .fd-icon { width: 20px; height: 20px; fill: currentColor; fill-rule: evenodd; stroke: none; }
+.fd-app-menu .fd-icon { margin: -2px -4px 0 -2px; }
+.fd-system-status { gap: 16px; }
+.fd-system-status time { gap: 8px; font-variant-numeric: tabular-nums; }
+.fd-system-status .fd-status-battery { width: 26px; height: 26px; }
+.fd-system-status .fd-spotlight { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.5; }
+.fd-menu-mint {
+  width: 19px; height: 19px; background: currentColor;
+  mask: url('../../../Resources/IconSource/FileMint-MenuBarIcon-54.png') center / contain no-repeat;
 }
-.dark .fd-menubar { background: #11264061; box-shadow: 0 1px #09162556; }
+.fd-input-source {
+  display: grid; place-items: center; width: 17px; height: 16px; border: 1.5px solid currentColor;
+  border-radius: 4px; font-size: 11px; font-weight: 650; letter-spacing: normal;
+}
 .fd-notch {
   position: absolute; z-index: 1; top: 0; left: 50%; width: 185px; height: 32px; transform: translateX(-50%);
   border-radius: 0 0 12px 12px; background: #090d14;
@@ -256,16 +265,27 @@
 .fd-peek footer kbd { margin-inline-start: 5px; }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .fd-drawer, .fd-genie-backdrop {
+  .fd-workarea { --fd-glass-filter: blur(30px) saturate(1.2); }
+  .fd-drawer, .fd-genie-backdrop::after {
     background: linear-gradient(var(--panel-tint), var(--panel-tint)), var(--fd-material);
-    -webkit-backdrop-filter: blur(30px) saturate(1.2); backdrop-filter: blur(30px) saturate(1.2);
   }
+  :where(.fd-desktop[data-visual="live"]) .fd-drawer {
+    -webkit-backdrop-filter: var(--fd-glass-filter); backdrop-filter: var(--fd-glass-filter);
+  }
+  /* A backdrop filter on the moving polygon can blur its entire bounding box.
+     Clip a filtered copy of the stationary wallpaper with the glass instead. */
+  .fd-genie-backdrop::before {
+    content: ""; position: absolute; left: calc(-1 * var(--drawer-x)); top: calc(-1 * var(--drawer-y));
+    width: var(--display-width); height: var(--display-height); filter: var(--fd-glass-filter);
+  }
+  .fd-genie-backdrop::after { content: ""; position: absolute; inset: 0; }
   .fd-dock { background: #dfeef27d; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
   .dark .fd-dock { background: #283e5b7d; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .fd-drawer, .fd-genie-backdrop, .fd-dock { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .fd-drawer, .fd-genie-backdrop { background: var(--panel-fill); }
+  .fd-drawer, .fd-dock { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .fd-drawer { background: var(--panel-fill); }
+  .fd-genie-backdrop::before, .fd-genie-backdrop::after { content: none; }
   .fd-dock { background: #dce8ef; }
   .dark .fd-dock { background: #344d65; }
 }

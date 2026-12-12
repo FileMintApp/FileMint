@@ -217,14 +217,16 @@ function activateDesktop(event) {
             <div class="fd-desktop" :style="desktopStyle" :data-active="active" :data-visual="visual" @click="activateDesktop">
               <div class="fd-menubar" aria-hidden="true">
                 <div class="fd-app-menu">
-                  <DemoIcon name="desktop" /><b>FileMint</b>
+                  <DemoIcon name="apple" /><b>{{ t('访达', 'Finder') }}</b>
                   <span>{{ t('文件', 'File') }}</span><span>{{ t('编辑', 'Edit') }}</span><span>{{ t('显示', 'View') }}</span>
-                  <span>{{ t('窗口', 'Window') }}</span><span>{{ t('帮助', 'Help') }}</span>
+                  <span>{{ t('前往', 'Go') }}</span><span>{{ t('窗口', 'Window') }}</span><span>{{ t('帮助', 'Help') }}</span>
                 </div>
                 <div class="fd-system-status">
-                  <span class="fd-input-source">{{ t('简', 'A') }}</span>
-                  <DemoIcon name="battery" class="fd-status-battery" /><DemoIcon name="wifi" /><DemoIcon name="search" /><DemoIcon name="controls" />
-                  <span>{{ t('12月10日 周四', 'Thu Dec 10') }}</span><time datetime="09:41">9:41</time>
+                  <span class="fd-menu-mint"></span>
+                  <span class="fd-input-source">{{ t('拼', 'A') }}</span>
+                  <DemoIcon name="battery" class="fd-status-battery" /><DemoIcon name="wifi" />
+                  <DemoIcon name="search" class="fd-spotlight" /><DemoIcon name="controls" />
+                  <time datetime="2026-12-10T09:41">{{ t('12月10日 周四', 'Thu Dec 10') }}<span>{{ t('09:41', '9:41 AM') }}</span></time>
                 </div>
               </div>
               <div class="fd-notch" aria-hidden="true"></div>

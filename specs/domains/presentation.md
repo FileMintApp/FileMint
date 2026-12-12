@@ -375,7 +375,9 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   homepages and READMEs, and in each usage guide's FileDraw section.
   Use one 1,728 × 1,117 logical-point desktop within a 16.2-inch
   notched MacBook Pro frame. Scale the entire display uniformly on all viewport
-  sizes. Show a blue desktop, menu bar and Dock around the live drawer. Put the
+  sizes. Show a blue desktop and Dock around the live drawer. Frame the notch
+  with a localized Finder menu bar, with the Apple menu on the left and the
+  FileMint menu-bar glyph, system status icons and clock on the right. Put the
   position map, open/close control and keyboard guide outside the simulated screen.
   Match the native default adaptive sizing and six-point edge inset against the
   display's usable area. Use the native 56-point title bar, 39-point path bar,
@@ -393,7 +395,8 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   and four corners in a spatial single-choice control. Preserve the folder,
   filter and selection across closing, moving and resizing the demonstration.
   Reuse the native Genie geometry to deform a snapshot of the live controls and
-  the outline of the glass during opening and closing. The web renderer uses
+  the outline of the glass during opening and closing. Keep the wallpaper
+  outside the moving outline sharp throughout both transitions. The web renderer uses
   `html-to-image` on demand to capture the drawer's own DOM for the mesh texture,
   since WebGL cannot sample live DOM. Provide a direct handoff when reduced motion
   is requested or a texture cannot be rendered. Use opaque surfaces for reduced
