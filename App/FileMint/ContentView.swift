@@ -41,11 +41,26 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 9) {
+            HStack(spacing: 8) {
                 Image(nsImage: NSApplication.shared.applicationIconImage)
-                    .resizable().frame(width: 37, height: 37).accessibilityHidden(true)
+                    .resizable().frame(width: 34, height: 34).accessibilityHidden(true)
                 Text("FileMint").font(.system(size: 18, weight: .semibold)).tracking(-0.6)
-            }.padding(.horizontal, 17).padding(.top, 45).padding(.bottom, 13)
+            }.padding(.horizontal, 16).padding(.top, 38).padding(.bottom, 10)
+            Button {
+                quickSearch.show(settings: model, favorites: favoriteLocations)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    Text(QuickSearchText.title.text(model.preferences.language)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    // The File menu owns this binding, independently of the optional global hotkey.
+                    Text("⇧⌘K").font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+                        .accessibilityHidden(true)
+                }
+            }
+            .buttonStyle(MintButtonStyle())
+            .padding(.horizontal, 12).padding(.bottom, 4)
+            .accessibilityIdentifier("settings.quickSearch")
             GeometryReader { viewport in
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -53,9 +68,9 @@ struct ContentView: View {
                             ForEach(PreferencesModel.Pane.allCases) { pane in
                                 if pane == .fileTypes || pane == .fileTools || pane == .general {
                                     Text(pane.groupTitle(model.preferences.language))
-                                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(FileMintStyle.muted)
+                                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(FileMintStyle.muted)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 9).padding(.top, 14).padding(.bottom, 4)
+                                        .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 4)
                                         .accessibilityAddTraits(.isHeader)
                                 }
                                 SettingsSidebarButton(title: model.text(pane.title), symbol: pane.symbol,
@@ -124,8 +139,9 @@ struct ContentView: View {
                             Image(systemName: "doc.badge.plus").accessibilityHidden(true)
                             Text(model.text(.customNewFile)).lineLimit(1)
                             Spacer(minLength: 2)
-                            Text("⌘N").foregroundStyle(.secondary)
-                        }.font(.system(size: 11, weight: .medium)).padding(.horizontal, 8).frame(height: 28)
+                            Text("⌘N").font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+                                .accessibilityHidden(true)
+                        }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 10).frame(height: 28)
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("settings.newFile")
                     Divider().frame(height: 18)
@@ -144,13 +160,19 @@ struct ContentView: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
                 Button { model.selectedPane = .folders } label: {
                     HStack(spacing: 6) {
-                        Circle().fill(model.extensionEnabled ? palette.accent : Color.secondary).frame(width: 5, height: 5)
+                        Image(systemName: model.extensionEnabled ? "checkmark.circle.fill" : "puzzlepiece.extension")
+                            .foregroundStyle(model.extensionEnabled ? palette.accent : FileMintStyle.muted)
+                            .accessibilityHidden(true)
                         Text((model.extensionEnabled ? InterfaceText.enabledFinder : .disabledFinder).text(model.preferences.language))
-                            .font(.system(size: 10)).foregroundStyle(FileMintStyle.muted)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .medium))
+                            .accessibilityHidden(true)
                     }
+                    .font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+                    .frame(minHeight: 20).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }.padding(.horizontal, 12).padding(.vertical, 10)
-        }.frame(width: 184).background(FileMintStyle.sidebar)
+        }.frame(width: 192).background(FileMintStyle.sidebar)
     }
 
     @ViewBuilder private var page: some View {
@@ -178,19 +200,13 @@ struct SettingsPageHeader<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text(pane.groupTitle(language)).font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(FileMintStyle.muted).tracking(0.35)
-                Text(FileMintStrings.text(pane.title, language: language))
-                    .font(.system(size: 30, weight: .semibold)).tracking(-0.7)
-                    .accessibilityAddTraits(.isHeader)
-                Text(pane.subtitleText(language)).font(.system(size: 12)).foregroundStyle(FileMintStyle.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        HStack(spacing: 12) {
+            MintPanelHeading(title: FileMintStrings.text(pane.title, language: language),
+                             subtitle: pane.subtitleText(language), symbol: pane.symbol,
+                             group: pane.groupTitle(language))
             Spacer(minLength: 0)
-            trailing.fixedSize().padding(.top, 15)
-        }.padding(.bottom, 21)
+            trailing.fixedSize()
+        }.padding(.bottom, 20)
     }
 }
 
@@ -216,20 +232,23 @@ private struct SettingsSidebarButton: View {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 13, weight: .medium))
                     .frame(width: 16).foregroundStyle(isSelected ? palette.strong : FileMintStyle.muted)
+                    .accessibilityHidden(true)
                 Text(title).font(.system(size: 12, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? palette.strong : FileMintStyle.ink)
                     .lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 9).frame(height: 29)
+            .padding(.horizontal, 10).frame(height: 29)
             .background {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(isSelected ? palette.selection : isHovered ? FileMintStyle.soft : Color.clear)
             }
-            .overlay {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(palette.accent.opacity(isFocused ? 0.55 : isSelected ? 0.20 : 0),
-                                  lineWidth: isFocused ? 1 : 0.5)
+            .overlay(MintSelectionOutline(selected: isSelected, focused: isFocused, radius: 6))
+            .overlay(alignment: .leading) {
+                if isSelected {
+                    Capsule().fill(palette.accent).frame(width: 3, height: 15)
+                        .padding(.leading, 3).accessibilityHidden(true)
+                }
             }
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
@@ -303,7 +322,7 @@ extension PreferencesModel.Pane {
     var symbol: String {
         switch self {
         case .general: "slider.horizontal.3"
-        case .shortcuts: "square.stack.3d.up"
+        case .shortcuts: "command"
         case .launchers: "terminal"
         case .creation: "doc.badge.plus"
         case .fileTypes: "doc.on.doc"

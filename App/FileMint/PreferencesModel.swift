@@ -523,7 +523,7 @@ final class PreferencesModel: ObservableObject {
     }
 
     func saveType(name: String, suffix: String, content: String, id: String?, suggestedFileName: String? = nil,
-                  customMenuIcon: MenuIconCustomization?, copy: FileTemplate? = nil, sourceID: String? = nil,
+                  filenameRule: FilenameRule? = nil, customMenuIcon: MenuIconCustomization?, copy: FileTemplate? = nil, sourceID: String? = nil,
                   action: TemplateCreationAction? = nil, application: CreationApplication? = nil,
                   menuPlacement: CreationMenuPlacement? = nil) async throws {
         guard templateMutationAllowed else { throw TemplateTransactionError.recoveryRequired }
@@ -539,7 +539,7 @@ final class PreferencesModel: ObservableObject {
         let previous = preferences
         var type = try TemplateCatalog.customTemplate(name: name, fileExtension: suffix, content: document == nil ? content : "",
             id: copy?.id ?? id, in: preferences.templates, suggestedFileName: suggestedFileName,
-            replacingFileExtension: copy?.fileExtension)
+            replacingFileExtension: copy?.fileExtension, filenameRule: filenameRule)
         type.document = document; type.customMenuIcon = customMenuIcon
         type.group = copy?.group ?? original?.group ?? "Custom"
         type.afterCreation = action ?? copy?.afterCreation ?? original?.afterCreation ?? .basic(reveal: preferences.revealAfterCreation)
@@ -930,7 +930,8 @@ final class PreferencesModel: ObservableObject {
                     // Open the draft first; its Create action requests access
                     // only if writing to the selected destination needs it.
                     CustomFileSavePanelController.shared.present(in: ticket.directory, preferences: preferences,
-                        templateID: ticket.templateID, initialFollowUp: originalFollowUp, documentTemplates: documentTemplates,
+                        templateID: ticket.templateID, initialFollowUp: originalFollowUp, capturedAt: ticket.issuedAt,
+                        documentTemplates: documentTemplates,
                         fromFinder: true, finderVolumes: finderVolumes)
                     return
                 }
@@ -964,7 +965,7 @@ final class PreferencesModel: ObservableObject {
               template.isEnabled,
               FolderScope.containsResolvedDirectory(ticket.directory, in: scope) else { return }
         let request = FileCreationRequest(destinationDirectory: ticket.directory, template: template,
-                                           collisionStrategy: preferences.collisionStrategy == .replace ? .increment : preferences.collisionStrategy, capturedAt: Date(),
+                                           collisionStrategy: preferences.collisionStrategy == .replace ? .increment : preferences.collisionStrategy, capturedAt: ticket.issuedAt,
                                            finderRoots: scope, finderVolumes: finderVolumes)
         let followUp = originalFollowUp ?? creationSnapshot(template: template, selection: .followTemplate)
         let accessed = ticket.directory.startAccessingSecurityScopedResource()
@@ -977,8 +978,8 @@ final class PreferencesModel: ObservableObject {
         case .success(let created):
             await postCreationExecutor.complete(created, followUp: followUp, language: preferences.language)
         case .failure(let error):
-            if FolderAccess.isPermissionError(error) {
-                // The retry remains an explicit user action in the single creation panel.
+            if FolderAccess.isPermissionError(error) || error is FilenameRuleError {
+                // Collect missing input and keep permission retries explicit in the same panel.
                 CustomFileSavePanelController.shared.present(in: ticket.directory, preferences: preferences, templateID: ticket.templateID,
                     initialFollowUp: followUp, capturedAt: request.capturedAt, templateSnapshot: template,
                     documentTemplates: documentTemplates, fromFinder: true, finderVolumes: finderVolumes)

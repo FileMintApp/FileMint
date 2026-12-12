@@ -23,12 +23,18 @@ const path = computed(() => {
 })
 const currentPlace = computed(() => path.value.findLast(id => saved.value.includes(id) || examplePlaces.some(place => place.id === id)))
 const query = ref('')
+const composing = ref(false)
 const sort = ref('name')
-const sorts = computed(() => ({ name: t('名称 ↑', 'Name ↑'), kind: t('类型 ↑', 'Kind ↑'), size: t('大小 ↓', 'Size ↓'), modified: t('修改时间 ↓', 'Modified ↓') }))
+const ascending = ref(true)
+const sorts = computed(() => ({ name: t('名称', 'Name'), kind: t('类型', 'Kind'), size: t('大小', 'Size'), modified: t('修改时间', 'Modified') }))
+watch(sort, field => { ascending.value = field === 'name' || field === 'kind' })
 const view = ref('list')
-const rows = computed(() => sortExampleEntries(filterExampleEntries(folder.value.entries, query.value), sort.value, props.lang))
+const rows = computed(() => sortExampleEntries(filterExampleEntries(folder.value.entries, query.value), sort.value, props.lang, ascending.value))
 const selection = ref('coast')
 const selected = computed(() => rows.value.find(entry => entry.id === selection.value))
+const canPreview = computed(() => !!selected.value && !selected.value.folder)
+const scope = computed(() => !selected.value ? t('当前目录', 'Current folder') :
+  selected.value.folder ? t('已选文件夹', 'Selected folder') : t('已选文件', 'Selected file'))
 const files = computed(() => rows.value.filter(entry => !entry.folder))
 const sidebarOpen = ref(true)
 const autoPreview = ref(false)
@@ -54,13 +60,22 @@ const actionSearch = ref(null)
 const nameField = ref(null)
 let popoverOpener
 
-const itemCount = n => t(n + ' 个项目', n === 1 ? '1 item' : n + ' items')
+const resultCount = computed(() => {
+  const n = rows.value.length
+  const total = folder.value.entries.length
+  if (selected.value) return t('已选 1 项', '1 selected')
+  if (query.value) return t(n + ' / ' + total + ' 项', n + ' of ' + total)
+  return t(n + ' 项', n === 1 ? '1 item' : n + ' items')
+})
 const ext = entry => entry.name.includes('.') ? entry.name.split('.').at(-1).toUpperCase().slice(0, 4) : 'TXT'
 const dateLabel = entry => entry.id.startsWith('sample-') ? t('本次体验', 'This session') : '2026/11/28'
 const previewText = entry => entry.text || t('空白文档', 'Empty document')
 const draftName = type => type === 'folder' ? t('未命名文件夹', 'Untitled folder') : t('未命名.txt', 'Untitled.txt')
-const folderChoices = computed(() => Object.entries(folders.value).filter(([id]) =>
-  overlay.value !== 'save' || (!saved.value.includes(id) && !examplePlaces.some(place => place.id === id))))
+const folderChoices = computed(() => {
+  const locations = [...examplePlaces.map(place => place.id), ...saved.value]
+  if (overlay.value === 'locations') return locations.map(id => [id, folders.value[id]])
+  return Object.entries(folders.value).filter(([id]) => overlay.value !== 'save' || !locations.includes(id))
+})
 const actions = computed(() => {
   const copy = { id: 'copy', name: t('拷贝示例路径', 'Copy sample path'), icon: 'copy' }
   let choices
@@ -93,7 +108,7 @@ function focusFiles() {
   if (top < list.value.scrollTop) list.value.scrollTop = top
   else if (bottom > list.value.scrollTop + list.value.clientHeight) list.value.scrollTop = bottom - list.value.clientHeight
 }
-defineExpose({ focusFiles, snapshotSource: () => body.value })
+defineExpose({ focusFiles, focusSearch, togglePreview, toggleActions, quickLook, canPreview, overlay, snapshotSource: () => body.value })
 
 function select(entry) {
   selection.value = entry?.id ?? null
@@ -163,6 +178,10 @@ function closePreview() {
   quickLook.value = false
   nextTick(focusFiles)
 }
+function togglePreview() {
+  if (quickLook.value) closePreview()
+  else showPreview()
+}
 function nextPreview(delta) {
   const index = files.value.indexOf(selected.value)
   select(files.value[(index + delta + files.value.length) % files.value.length])
@@ -187,6 +206,10 @@ function showOverlay(type, trigger, newKind = 'file') {
 function dismissOverlay() {
   overlay.value = ''
   nextTick(() => popoverOpener?.isConnected ? popoverOpener.focus({ preventScroll: true }) : focusFiles())
+}
+function toggleActions(trigger) {
+  if (overlay.value === 'actions') dismissOverlay()
+  else if (!overlay.value) showOverlay('actions', trigger)
 }
 function pickPlace(id) {
   if (overlay.value === 'save') saved.value.push(id)
@@ -217,8 +240,12 @@ function refresh() {
 }
 function focusSearch() {
   overlay.value = ''
-  quickLook.value = false
   nextTick(() => { search.value?.focus({ preventScroll: true }); search.value?.select() })
+}
+function clearSearch() {
+  if (composing.value) return
+  query.value = ''
+  focusSearch()
 }
 function runAction(id) {
   if (id === 'folder' || id === 'file') {
@@ -244,19 +271,18 @@ function onKey(event) {
   if (key === 'Escape') {
     stop()
     if (overlay.value) dismissOverlay()
-    else if (quickLook.value) closePreview()
     else if (target === search.value) focusFiles()
+    else if (quickLook.value) closePreview()
     else emit('close')
     return
   }
   if (command && key.toLowerCase() === 'k' && (!overlay.value || overlay.value === 'actions')) {
     stop()
-    if (overlay.value) dismissOverlay()
-    else showOverlay('actions', target)
+    if (!event.repeat) toggleActions(target)
     return
   }
   if (overlay.value) {
-    if (event.ctrlKey || event.metaKey || event.altKey || overlay.value !== 'actions') return
+    if (event.ctrlKey || event.metaKey || event.altKey || overlay.value === 'new') return
     const choices = [...popover.value.querySelectorAll('.fd-command')]
     if (key === 'Enter' && target === actionSearch.value && actions.value.length) {
       stop(); runAction(actions.value[0].id)
@@ -271,6 +297,7 @@ function onKey(event) {
   if (command) {
     const place = examplePlaces.find(place => place.key === key)
     if (key.toLowerCase() === 'f') { stop(); focusSearch() }
+    else if (key === '0' && target.tagName !== 'INPUT') { stop(); showOverlay('locations', target) }
     else if (key.toLowerCase() === 'l') { stop(); sidebarOpen.value = !sidebarOpen.value }
     else if (key.toLowerCase() === 'r') { stop(); refresh() }
     else if (key.toLowerCase() === 'o' && selected.value && target.tagName !== 'INPUT') { stop(); openEntry(selected.value) }
@@ -306,7 +333,7 @@ function onKey(event) {
     stop(); openEntry(entry)
   } else if (key === ' ' && !entry.folder) {
     stop()
-    if (!event.repeat) { select(entry); quickLook.value ? closePreview() : showPreview() }
+    if (!event.repeat) { select(entry); togglePreview() }
   }
 }
 </script>
@@ -316,7 +343,7 @@ function onKey(event) {
     :inert="!ready" :aria-hidden="!ready || undefined" @keydown="onKey">
     <div ref="body" class="fd-window-body" :inert="!!overlay">
       <header class="fd-drawer-head">
-        <DemoIcon name="drawer" /><h2 id="fd-drawer-title">{{ t('文件抽屉', 'File Drawer') }}</h2>
+        <span class="fd-head-icon"><DemoIcon name="drawer" /></span><h2 id="fd-drawer-title">{{ t('文件抽屉', 'File Drawer') }}</h2>
         <button class="fd-new fd-trailing" type="button" aria-haspopup="dialog" @click="showOverlay('new', $event.currentTarget)"><DemoIcon name="plus" />{{ t('新建', 'New') }}<DemoIcon name="down" /></button>
         <button type="button" class="fd-icon-button fd-pin" :aria-label="t('固定抽屉', 'Pin drawer')" :aria-pressed="pinned"
           :title="t('点击桌面后保持抽屉打开', 'Keep the drawer open when clicking the desktop')" @click="emit('update:pinned', !pinned)"><DemoIcon name="pin" /></button>
@@ -337,9 +364,12 @@ function onKey(event) {
         <button type="button" class="fd-icon-button" :aria-label="t('刷新', 'Refresh')" :title="t('刷新', 'Refresh')" @click="refresh"><DemoIcon name="refresh" /></button>
       </div>
       <div class="fd-columns">
-        <aside v-show="sidebarOpen" id="fd-places" class="fd-places" :aria-label="t('常用位置', 'Locations')">
+        <aside v-show="sidebarOpen" id="fd-places" class="fd-places" :lang="lang" :aria-label="t('常用位置', 'Locations')">
+          <button type="button" class="fd-location-menu" aria-haspopup="dialog" aria-keyshortcuts="Meta+0 Control+0"
+            :title="t('前往位置', 'Go to location')" @click="showOverlay('locations', $event.currentTarget)">
+            {{ t('常用位置', 'Locations') }}<DemoIcon name="down" /><small aria-hidden="true">⌘0</small>
+          </button>
           <div class="fd-place-list">
-            <h3>{{ t('常用位置', 'Locations') }}</h3>
             <button v-for="place in examplePlaces" :key="place.id" type="button" :aria-keyshortcuts="place.key ? 'Meta+' + place.key : undefined"
               :aria-current="place.id === currentPlace ? 'location' : undefined" @click="navigate(place.id)">
               <DemoIcon :name="place.icon" /><span>{{ place.id === 'home' ? t('主文件夹', 'Home') : folders[place.id].title }}</span><small v-if="place.key" aria-hidden="true">⌘{{ place.key }}</small>
@@ -352,15 +382,28 @@ function onKey(event) {
           <button type="button" class="fd-add-place" @click="showOverlay('save', $event.currentTarget)"><DemoIcon name="folderPlus" />{{ t('添加文件夹…', 'Add folder…') }}</button>
         </aside>
         <div class="fd-browser">
-          <div class="fd-directory"><span class="fd-folder" aria-hidden="true"></span><h3 :title="folder.title">{{ folder.title }}</h3></div>
-          <div class="fd-find">
-            <label class="fd-search"><DemoIcon name="search" /><input ref="search" v-model="query" type="search" autocomplete="off" :aria-label="t('搜索当前文件夹', 'Search this folder')" :placeholder="t('搜索当前文件夹', 'Search this folder')"><kbd aria-hidden="true">⌘F</kbd></label>
-            <label class="fd-selector fd-sort" :title="t('排序方式', 'Sort by')"><span aria-hidden="true">{{ sorts[sort] }}</span><select v-model="sort" :aria-label="t('排序方式', 'Sort by')">
-              <option v-for="(label, id) in sorts" :key="id" :value="id">{{ label }}</option>
-            </select></label>
-            <label class="fd-selector" :title="t('显示方式', 'View as')"><DemoIcon :name="view === 'list' ? 'actions' : view === 'icons' ? 'grid' : 'compact'" /><select v-model="view" :aria-label="t('显示方式', 'View as')">
-              <option value="list">{{ t('列表', 'List') }}</option><option value="icons">{{ t('图标', 'Icons') }}</option><option value="compact">{{ t('紧凑', 'Compact') }}</option>
-            </select></label>
+          <div class="fd-directory">
+            <span class="fd-folder" aria-hidden="true"></span><h3 :title="folder.title">{{ folder.title }}</h3>
+            <div class="fd-display-options fd-trailing">
+              <label class="fd-selector fd-sort" :title="t('排序方式', 'Sort by')"><span aria-hidden="true">{{ sorts[sort] }}</span><select v-model="sort" :aria-label="t('排序方式', 'Sort by')">
+                <option v-for="(label, id) in sorts" :key="id" :value="id">{{ label }}</option>
+              </select></label>
+              <button class="fd-icon-button fd-direction" type="button" :aria-label="ascending ? t('改为降序', 'Sort descending') : t('改为升序', 'Sort ascending')"
+                :title="ascending ? t('改为降序', 'Sort descending') : t('改为升序', 'Sort ascending')" @click="ascending = !ascending">
+                <DemoIcon name="parent" :style="{ transform: ascending ? '' : 'rotate(180deg)' }" />
+              </button>
+              <label class="fd-selector" :title="t('显示方式', 'View as')"><DemoIcon :name="view === 'list' ? 'actions' : view === 'icons' ? 'grid' : 'compact'" /><select v-model="view" :aria-label="t('显示方式', 'View as')">
+                <option value="list">{{ t('列表', 'List') }}</option><option value="icons">{{ t('图标', 'Icons') }}</option><option value="compact">{{ t('紧凑', 'Compact') }}</option>
+              </select></label>
+            </div>
+          </div>
+          <div class="fd-search fd-find">
+            <button type="button" class="fd-icon-button" :aria-label="t('搜索文件名', 'Find in folder')" @click="focusSearch"><DemoIcon name="search" /></button>
+            <input ref="search" v-model="query" type="search" autocomplete="off" aria-keyshortcuts="Meta+F Control+F"
+              :aria-label="t('搜索当前文件夹', 'Search this folder')" :placeholder="t('搜索当前文件夹', 'Search this folder')"
+              @compositionstart="composing = true" @compositionend="composing = false">
+            <button v-if="query" type="button" class="fd-icon-button fd-clear" :aria-label="t('清除搜索', 'Clear search')" :disabled="composing" @click="clearSearch"><DemoIcon name="close" /></button>
+            <kbd v-else aria-hidden="true">⌘F</kbd>
           </div>
           <ul ref="list" class="fd-files" :data-view="view" tabindex="-1" :aria-label="t('文件列表', 'Files')">
             <li v-for="(entry, i) in rows" :key="entry.id">
@@ -371,7 +414,11 @@ function onKey(event) {
                 <span class="fd-filename">{{ entry.name }}</span><small>{{ entry.folder ? t('文件夹', 'Folder') : entry.size }}</small><small class="fd-modified">{{ dateLabel(entry) }}</small>
               </button>
             </li>
-            <li v-if="!rows.length" class="fd-empty">{{ query ? t('没有匹配的项目', 'No matching items') : t('文件夹为空', 'This folder is empty') }}</li>
+            <li v-if="!rows.length" class="fd-empty">
+              <DemoIcon :name="query ? 'search' : 'folder'" />
+              <strong>{{ query ? t('没有匹配的项目', 'No matching items') : t('文件夹为空', 'This folder is empty') }}</strong>
+              {{ query ? t('试试减少关键词，或清除搜索。', 'Try fewer words or clear the search.') : t('点按「新建」添加文件或文件夹。', 'Use New to add a file or folder.') }}
+            </li>
           </ul>
           <aside v-if="autoPreview && selected && !selected.folder" class="fd-inline-preview" :aria-label="t('自动预览', 'Automatic preview')">
             <header><b>{{ selected.name }}</b><button type="button" :aria-label="t('关闭自动预览', 'Close automatic preview')" @click="autoPreview = false; nextTick(focusFiles)"><DemoIcon name="close" /></button></header>
@@ -384,8 +431,8 @@ function onKey(event) {
         <button type="button" class="fd-icon-button" :aria-label="t('关闭路径提示', 'Dismiss path')" @click="examplePath = ''; nextTick(focusFiles)"><DemoIcon name="close" /></button>
       </div>
       <footer class="fd-foot">
-        <span role="status">{{ selected ? t('已选 1 项', '1 selected') : itemCount(rows.length) }}</span>
-        <button type="button" class="fd-foot-button fd-trailing" :aria-expanded="overlay === 'actions'" aria-haspopup="dialog" @click="showOverlay('actions', $event.currentTarget)"><DemoIcon name="actions" />{{ t('操作', 'Actions') }}<kbd aria-hidden="true">⌘K</kbd></button>
+        <span role="status" :class="{ 'fd-selected-count': selected }">{{ resultCount }}</span>
+        <button type="button" class="fd-foot-button fd-trailing" :aria-expanded="overlay === 'actions'" aria-haspopup="dialog" @click="toggleActions($event.currentTarget)"><DemoIcon name="more" />{{ t('操作', 'Actions') }}<kbd aria-hidden="true">⌘K</kbd></button>
         <button type="button" class="fd-icon-button" :aria-label="t('快捷键用法', 'Keyboard shortcuts')" aria-haspopup="dialog" @click="showOverlay('keys', $event.currentTarget)"><DemoIcon name="keyboard" /></button>
         <label class="fd-switch"><input v-model="autoPreview" type="checkbox" role="switch"><i aria-hidden="true"></i><span>{{ t('自动预览', 'Auto preview') }}</span></label>
       </footer>
@@ -398,8 +445,8 @@ function onKey(event) {
           <span v-if="overlay === 'actions' && selected && !selected.folder" class="fd-paper" :data-ext="ext(selected)" aria-hidden="true"><b>{{ ext(selected) }}</b></span>
           <span v-else-if="overlay !== 'new'" class="fd-folder" aria-hidden="true"></span>
           <DemoIcon v-else name="plus" />
-          <div><small>{{ overlay === 'actions' ? t('操作', 'Actions') : folder.title }}</small>
-            <h3 id="fd-pop-title">{{ overlay === 'actions' ? (selected?.name || folder.title) : overlay === 'new' ? t('新建示例项目', 'New sample item') : overlay === 'save' ? t('添加已存文件夹', 'Add a saved folder') : overlay === 'keys' ? t('快捷键用法', 'Keyboard shortcuts') : t('选择示例文件夹', 'Choose a sample folder') }}</h3>
+          <div><small>{{ overlay === 'actions' ? scope : folder.title }}</small>
+            <h3 id="fd-pop-title">{{ overlay === 'actions' ? (selected?.name || folder.title) : overlay === 'new' ? t('新建示例项目', 'New sample item') : overlay === 'save' ? t('添加已存文件夹', 'Add a saved folder') : overlay === 'locations' ? t('前往位置', 'Go to location') : overlay === 'keys' ? t('快捷键用法', 'Keyboard shortcuts') : t('选择示例文件夹', 'Choose a sample folder') }}</h3>
           </div>
           <button class="fd-icon-button fd-trailing" type="button" :aria-label="t('关闭面板', 'Close panel')" @click="dismissOverlay"><DemoIcon name="close" /></button>
         </header>
@@ -422,7 +469,10 @@ function onKey(event) {
           <div><dt>{{ t('文件操作', 'File actions') }}</dt><dd><kbd>⌘K</kbd></dd></div>
         </dl>
         <div v-else class="fd-choice-list">
-          <button v-for="[id, place] in folderChoices" :key="id" type="button" class="fd-command" @click="pickPlace(id)"><DemoIcon name="folder" />{{ place.title }}</button>
+          <button v-for="[id, place] in folderChoices" :key="id" type="button" class="fd-command" @click="pickPlace(id)">
+            <DemoIcon name="folder" />{{ id === 'home' && overlay === 'locations' ? t('主文件夹', 'Home') : place.title }}
+            <DemoIcon v-if="id === currentPlace" name="check" class="fd-trailing" />
+          </button>
           <p v-if="!folderChoices.length" class="fd-empty">{{ t('示例文件夹均已添加', 'All sample folders are saved') }}</p>
         </div>
       </section>
@@ -431,7 +481,7 @@ function onKey(event) {
   <section v-if="ready && quickLook && selected && !selected.folder" id="fd-peek" ref="peek" class="fd-window fd-peek" aria-labelledby="fd-peek-title" @keydown="onKey">
     <header>
       <button ref="peekClose" type="button" class="fd-icon-button fd-peek-close" :aria-label="t('关闭快速查看', 'Close Quick Look')" @click="closePreview"><DemoIcon name="close" /></button>
-      <h2 id="fd-peek-title">{{ selected.name }}</h2><span>{{ files.indexOf(selected) + 1 }} / {{ files.length }}</span>
+      <h2 id="fd-peek-title">{{ selected.name }}</h2><span>{{ rows.indexOf(selected) + 1 }} / {{ rows.length }}</span>
     </header>
     <div class="fd-peek-content" :data-image="!!selected.image">
       <img v-if="selected.image" :src="coast" :alt="t('北岸步道与海岸线', 'North Shore trail and coastline')" width="720" height="450">

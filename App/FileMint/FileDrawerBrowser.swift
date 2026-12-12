@@ -144,12 +144,14 @@ final class FileDrawerSearchOutlineView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let focused = isSearchFocused
-        let width: CGFloat = focused ? 1.5 : 0.7
+        let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let width: CGFloat = focused ? (highContrast ? 2 : 1.5) : (highContrast ? 1 : 0.7)
         let inset = width / 2
         let outline = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset),
                                    xRadius: 6 - inset, yRadius: 6 - inset)
         outline.lineWidth = width
-        (focused ? accentColor : FileMintStyle.lineNS).setStroke()
+        let neutral = highContrast ? FileMintStyle.mutedNS : FileMintStyle.lineNS
+        (focused ? accentColor : neutral).setStroke()
         outline.stroke()
     }
 }
@@ -561,9 +563,10 @@ private final class DrawerCellBackground: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
+            let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
             layer?.backgroundColor = (highlighted ? selectionColor : hovering ? FileMintStyle.hoverNS : .clear).cgColor
-            layer?.borderWidth = highlighted ? 0.7 : 0
-            layer?.borderColor = accentColor.withAlphaComponent(0.30).cgColor
+            layer?.borderWidth = highlighted ? (highContrast ? 2 : 1) : 0
+            layer?.borderColor = accentColor.withAlphaComponent(highContrast ? 1 : 0.45).cgColor
         }
     }
     override func viewDidChangeEffectiveAppearance() {
@@ -595,8 +598,8 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
         }
         name.font = .systemFont(ofSize: 13, weight: .medium)
         name.textColor = FileMintStyle.inkNS
-        size.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular)
-        date.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular)
+        size.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        date.font = size.font
         size.textColor = FileMintStyle.mutedNS
         date.textColor = FileMintStyle.mutedNS
         symbol.imageScaling = .scaleProportionallyUpOrDown
@@ -736,6 +739,8 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
             size.alignment = .center
             date.isHidden = true
         } else {
+            // The overlay scroller sits on top of the trailing size or date.
+            let trailing: CGFloat = view.enclosingScrollView?.scrollerStyle == .overlay ? 16 : 6
             let showDate = dateFirst ? width >= 160 : mode == .list && width >= 420
             let dateWidth: CGFloat = showDate ? min(96, width * 0.36) : 0
             let sizeWidth: CGFloat = mode == .compact || width < (dateFirst ? 365 : 200) ? 0 : min(75, width / 4)
@@ -743,9 +748,10 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
             let iconSize: CGFloat = mode == .compact ? 18 : 27
             symbol.frame = NSRect(x: 7, y: (height - iconSize) / 2, width: iconSize, height: iconSize)
             let start = symbol.frame.maxX + 10
-            name.frame = NSRect(x: start, y: (height - 20) / 2, width: max(0, width - start - 12 - dateWidth - sizeWidth), height: 20)
-            size.frame = NSRect(x: width - 6 - dateWidth - sizeWidth, y: (height - 17) / 2, width: sizeWidth, height: 17)
-            date.frame = NSRect(x: width - 6 - dateWidth, y: (height - 17) / 2, width: dateWidth, height: 17)
+            let metadataStart = width - trailing - dateWidth - sizeWidth
+            name.frame = NSRect(x: start, y: (height - 20) / 2, width: max(0, metadataStart - start - 6), height: 20)
+            size.frame = NSRect(x: metadataStart, y: (height - 17) / 2, width: sizeWidth, height: 17)
+            date.frame = NSRect(x: width - trailing - dateWidth, y: (height - 17) / 2, width: dateWidth, height: 17)
             name.alignment = .left
             size.alignment = .right
             date.alignment = .right

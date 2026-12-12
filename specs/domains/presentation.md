@@ -17,8 +17,12 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   primary actions. Use the system font, 13-point reading text, smaller metadata
   and monospace for extensions, dimensions and digests. Use thin separators and
   8–24 point spacing to establish groups inside the native window.
-  The settings header presents the group, page title and available page action.
-  The sidebar keeps its split New File action and real Finder status visible.
+  The settings header shares its compact, accent-tinted SF Symbol and title
+  treatment with the tool windows. Keep the group, description and page action
+  visible. Use distinct section headings above the quieter labels and hints.
+  The fixed sidebar header offers Quick Search and shows its in-app shortcut.
+  The footer keeps its split New File action and real Finder status visible,
+  with a distinct symbol and text for each extension state.
   The prototype's sample content, wallpaper and preview navigation are review artifacts.
 - The template page uses one bordered workspace. A scrollable library shows
   the display name, extension, enabled state and applicable default indicator.
@@ -100,7 +104,10 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   hints readable, hover distinct from selection, and errors visible above the
   footer. Keep a fixed 12-point gap outside the results scroll view above the
   footer separator, including while the list is scrolled. Preserve native text
-  editing, IME, accessibility and both languages.
+  editing, IME, accessibility and both languages. Show each group's result
+  count. Keep actions and favorite paths on two lines. Use compact single-line
+  template and settings rows with a trailing suffix or settings group, keeping
+  full detail available through help and accessibility.
 
 - Native controls and adaptive system colors. Settings switches use the native
   small control size, preserving readable labels and keyboard/accessibility support. Settings use a persistent leading
@@ -139,8 +146,8 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   accessibility labels must remain available; icons supplement text, not replace it.
 - Sidebar navigation uses a continuous background and a subdued accent selection
   with a stronger label/icon, rather than the system List's bright selection fill.
-  The selected row has a lightly tinted surface in addition to its fine
-  outline, so the active page remains clear without becoming a solid highlight.
+  The selected row has a lightly tinted surface, a fine outline and a short
+  leading bar. Increase Contrast strengthens selection and focus outlines.
   Hover and keyboard focus remain distinct from the selected page; arrow keys
   move between page buttons and the current page is exposed to accessibility.
 - File & Folder Tools groups its module switch, root icon and Menu actions under
@@ -334,9 +341,13 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   processing facts, installation FAQ and a clear download action. Keep the mint
   identity, readable mobile layouts, keyboard controls and reduced-motion support.
   Use system typography, porcelain and graphite surfaces, and a segmented
-  workspace selector. Give the hero copy its own reading surface and frame the
-  complete real capture against the coastline next to it. Keep walkthrough and
-  runnable demo links distinct.
+  workspace selector. Show the featured workflow at full width with
+  high-contrast type, a complete real window, a visible download and an interactive
+  demo entry. Keep the six scenarios keyboard reachable. Distinguish the live
+  simulation, recorded walkthrough and screenshot enlargement. Follow with a
+  visual workflow tour, a clearly marked development preview of filename rules,
+  tool details and an installation decision including the Homebrew command.
+  Carry the same editorial hierarchy and palette into documentation and the demo.
   Guides and privacy pages describe capabilities without stale release banners;
   historical compatibility and updater exceptions retain their actual versions.
   The Quick Search scenario shows a real matching-language panel capture, names
@@ -370,6 +381,8 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   display's usable area. Use the native 56-point title bar, 39-point path bar,
   44-point footer and the same placement of directory heading, search, file
   glyphs and metadata. Keep standard and saved locations in one scrolling list.
+  Reflect the native title-row sort and view controls, full-width clearable
+  filter, legible sidebar and selection state. Identify development previews.
   Include the native order of standard locations and their shortcuts, with
   curated sample folders or empty listings. Show the live file selection in the
   lower trailing action palette and place Quick Look beside the drawer where it
@@ -454,7 +467,10 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
 - README leads with the pain solved, actual features, screenshots, download and
   a brief install guide. English is the default `README.md`; Simplified Chinese
   lives in `README.zh-CN.md`, with reciprocal language links at the top. Developer
-  instructions live in docs. Optional donations link the supplied ReceivePayment images.
+  instructions live in docs. Feature a matching-language cover, a short
+  demo-first introduction and scannable examples. Mark preview features as
+  unreleased separately from stable downloads and the future checklist.
+  Optional donations link the supplied ReceivePayment images.
 - Repository description, Topics and bilingual introductory copy describe the
   implemented macOS Finder extension and its actual file/image tasks. Use natural
   search phrases and at most 20 relevant Topics. Website pages provide distinct

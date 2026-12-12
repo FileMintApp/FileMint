@@ -3,6 +3,22 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## Filename rules and interface refresh — 2026-12-12
+
+In the primary checkout based on `a1a3eaa`, macOS 27.2.1 arm64 and Xcode 27.2,
+offline verification, unsigned compilation and the bilingual website build passed.
+The isolated template, creation and design runs verified the filename editor,
+private quick ticket, missing and unsafe project, manual override and restoration,
+final bytes and unchanged preferences. Office preview providers were unavailable.
+See the [task record](tasks/filename-rules-native-ui.md) for scope and evidence.
+
+Native runs `run.xxebkncj`, `run.h_3wfn7y` and `run.a8fehcik` stopped in different
+FileDraw scenarios (search, setup, directory path copy and focus). A focused
+240 pt layout, filter and keyboard run passed after the fixture waited for
+mounted controls. Local Quick Search interactions passed, but the suggested
+global hotkey was already registered (`eventHotKeyExistsErr`, -9878).
+Neither full suite is accepted. Installed Finder delivery remains untested.
+
 ## FileDraw download refresh — 2026-12-11
 
 On arm64 macOS 27.2.1 with Xcode 27.2, `make verify` and unsigned Release

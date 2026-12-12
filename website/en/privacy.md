@@ -1,11 +1,20 @@
 ---
 title: How FileMint handles your data
 description: See when FileMint reads files and the clipboard, which preferences stay on your Mac, and what GitHub receives during an update check.
+pageClass: privacy-page
 ---
+
+<!--@include: ./guide.md#doc-pages-->
 
 # How FileMint handles your data
 
 File creation, templates, image processing and text recognition run on your Mac. FileMint requires no account and includes no advertising or usage analytics. File names, paths and contents are never uploaded to FileMint.
+
+<nav class="doc-jumps" aria-label="Privacy topics">
+  <a href="#data-access-you-initiate">Reading files</a>
+  <a href="#what-it-does-not-collect">Storage and permissions</a>
+  <a href="#when-it-uses-the-network">Network requests</a>
+</nav>
 
 ## When an action reads your data {#data-access-you-initiate}
 
@@ -21,6 +30,8 @@ File creation, templates, image processing and text recognition run on your Mac.
 ## What stays on your Mac {#what-it-does-not-collect}
 
 **Templates and preferences.** When you import a Word or Excel template, FileMint copies the chosen document into its private directory. It uses that independent copy for new files. Later edits to the source do not sync. Enabled templates, preferences and the favorite files and folders you add are also stored locally. FileMint never crawls or badges files in the background.
+
+**Sharing templates.** When you export a template package, it contains the selected templates’ text or Office document contents. With [filename rules (development preview)](./guide#filename-rules), the package also contains each rule and its default project. One-time project entries in drafts stay out of the template. Check the contents and project names before sharing.
 
 **Folder access.** Your chosen folder locations and permission bookmarks are stored locally. Review or remove remembered folder grants in **File Access**. The drawer remembers the last location by default. A saved path alone grants no access.
 

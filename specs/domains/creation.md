@@ -255,3 +255,28 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - Implementation entry points: `FilenamePolicy.swift`, `TemplateRenderer.swift`, `CustomFileDraft.swift`, `FileCreationService.swift`, `BinaryFileWriter.swift`, `CreationRoute.swift`, `QuickCreationTicket.swift`, `ClipboardImageEncoder.swift`; `SharedUI/CustomFileSavePanelController.swift`, `App/FileMint/PlainTextEditor.swift` and creation handling in `PreferencesModel.swift`.
 - Verification: [Core checks](../verification/core.md), [Finder/native checks](../verification/finder.md) when UI or routing changes.
 - Expand context only when needed: Load [templates](templates.md) when format selection or saved types change; [Finder and permissions](finder-permissions.md) for target scope, tickets or authorization; [startup](startup.md) for settings-window ownership.
+
+## Filename resolution
+
+- Expand only enabled template default-name rules. Support exactly `{{date}}`
+  (yyyy-MM-dd UTC), `{{year}}` (Gregorian UTC) and `{{project}}`. Use the draft's
+  frozen instant throughout resolution, authorization and all collision retries.
+  Substitute once from the original pattern. Project strings, including braces,
+  are literal. Bound each rule input to 1,024 UTF-8 bytes and its generated
+  filename to 255 UTF-8 bytes. Trim surrounding spaces; reject missing required projects, invalid
+  tokens, separators and controls with actionable errors. Apply the common name
+  policy, preserve leading dots and compound suffixes and keep one component in
+  the captured destination. Render unedited body content from the actual published
+  candidate, retaining the existing independent body token set.
+- For a rule, show the resolved name before Create. Offer a labelled, keyboard
+  accessible project field only when the rule needs it. A single-use edit updates
+  the name and unedited content live without changing the template. A missing
+  project focuses the field and blocks submission until supplied or overridden
+  with a nonblank manual name. Clearing the override cannot create a fallback
+  name. Never submit while the field editor is composing marked text. Allow restoring the rule after a manual edit. Manual and
+  explicit external names take precedence and remain literal. External drafts
+  without names use the same rules. Clipboard images keep their fixed PNG flow.
+- A Finder quick request with a missing project opens the same draft with the
+  exact template, time, volume binding and destination, without writing. Preserve
+  an existing open draft. Only explicit Create may complete that draft. Valid
+  complete defaults retain normal quick creation and collision handling.

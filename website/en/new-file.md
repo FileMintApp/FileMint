@@ -10,19 +10,23 @@ import { withBase } from 'vitepress'
 import { LATEST_RELEASE_URL } from '../.vitepress/theme/release.mjs'
 </script>
 
+<!--@include: ./guide.md#doc-pages-->
+
 # Create a new file from Finder’s right-click menu
 
 Right-click the background of a Finder folder and pick TXT, Markdown, Word or Excel from the **New File** menu. FileMint creates the new file in that folder.
 
-<div class="new-file-actions">
+<div class="doc-actions">
   <a class="new-file-download" :href="LATEST_RELEASE_URL">Download for Mac</a>
   <a :href="withBase('/en/install.html')">Installation guide</a>
 </div>
 
-M-series Macs · macOS 13.0 or later · Free for personal and non-commercial use
+<p class="doc-meta">M-series Macs · macOS 13.0 or later · Free for personal and non-commercial use</p>
 
 <figure class="new-file-menu">
-  <img :src="withBase('/images/finder-create-menu-en.jpg')" width="920" height="365" fetchpriority="high" alt="The New File submenu in Finder’s context menu, showing Text and Markdown options.">
+  <a :href="withBase('/images/finder-create-menu-en.jpg')" target="_blank" rel="noopener noreferrer">
+    <img :src="withBase('/images/finder-create-menu-en.jpg')" width="920" height="365" fetchpriority="high" alt="View the full-size New File submenu in Finder’s context menu, showing Text and Markdown options.">
+  </a>
   <figcaption>This menu shows Text and Markdown. Choose which formats appear in Templates &amp; Types.</figcaption>
 </figure>
 
@@ -32,7 +36,9 @@ M-series Macs · macOS 13.0 or later · Free for personal and non-commercial use
 2. In Finder, right-click the **folder background** and choose **New File → Markdown (.md)** or another enabled format.
 3. If macOS asks for access, confirm the folder in the system picker. The file appears in the folder where you clicked.
 
-To set the name and write the first few lines, choose **New File…** and fill in the draft. [See the Finder setup steps](./guide#complete-the-first-time-setup)
+To set the name and write the first few lines, choose **New File…** and fill in the draft. Press <span class="doc-chord"><kbd>⌘</kbd> <kbd>↩</kbd></span> to create the file or <kbd>Esc</kbd> to discard the draft.
+
+[Set up Finder](./guide#complete-the-first-time-setup) · [Make a reusable template](./guide#save-reusable-templates)
 
 ## Start from a Word or Excel template
 

@@ -99,9 +99,14 @@ struct TypesPane: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(model.templateDisplayName(for: template)).font(.title2)
                 if model.preferences.templatePreviewEnabled {
+                    if template.filenameRule != nil {
+                        FilenameExample(template: template, chinese: chinese)
+                    }
                     TemplatePreviewView(template: template, assets: model.documentTemplates, language: language)
                 }
-                Text(model.workflowText(.exampleContext)).font(.caption).foregroundStyle(FileMintStyle.muted)
+                if template.filenameRule == nil {
+                    Text(model.workflowText(.exampleContext)).font(.caption).foregroundStyle(FileMintStyle.muted)
+                }
                 HStack {
                     Spacer()
                     Button(model.text(.cancel)) { preview = nil }.keyboardShortcut(.cancelAction)
@@ -240,10 +245,13 @@ struct TypesPane: View {
                 .accessibilityIdentifier("templates.inlinePreview")
                 .padding(.bottom, 10)
             }
-            inspectorRow(model.text(.defaultFileName)) {
+            inspectorRow(template.filenameRule == nil ? model.text(.defaultFileName) : (chinese ? "文件名规则" : "Filename Rule")) {
                 Text(verbatim: template.suggestedFileName)
                     .font(.system(size: 11, design: .monospaced))
                     .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+            }
+            if template.filenameRule != nil {
+                FilenameExample(template: template, chinese: chinese).padding(.bottom, 10)
             }
             Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
             inspectorRow(chinese ? "Finder 菜单" : "Finder Menu") {
@@ -319,8 +327,13 @@ struct TypesPane: View {
                     templateIcon(template)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(name).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        Text(verbatim: "." + template.fileExtension)
-                            .font(.system(size: 10, design: .monospaced)).foregroundStyle(FileMintStyle.muted)
+                        HStack(spacing: 6) {
+                            Text(verbatim: "." + template.fileExtension).font(.system(size: 10, design: .monospaced))
+                            if template.filenameRule != nil {
+                                Image(systemName: "curlybraces").font(.system(size: 11))
+                                    .help(chinese ? "使用文件名规则" : "Uses a filename rule")
+                            }
+                        }.foregroundStyle(FileMintStyle.muted)
                     }
                     Spacer(minLength: 4)
                     if isDefault {
@@ -338,6 +351,7 @@ struct TypesPane: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel([name, template.fileExtension, template.isEnabled ? enabled : disabled,
+                template.filenameRule != nil ? (chinese ? "文件名规则" : "Filename Rule") : nil,
                 isDefault ? model.text(.defaultTemplate) : nil].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(selection == template.id ? .isSelected : [])
             .accessibilityIdentifier("templates.\(template.id).select")
@@ -440,7 +454,7 @@ private struct TemplatePaperPreview: View {
     let template: FileTemplate
 
     var body: some View {
-        let sample = CreationContentResolver.text(template: template, fileName: template.suggestedFileName,
+        let sample = CreationContentResolver.text(template: template, fileName: template.exampleFileName,
             mode: .template, capturedAt: CreationContentResolver.exampleDate)
         let lines = String(sample.prefix(840)).split(separator: "\n", maxSplits: 5, omittingEmptySubsequences: false).prefix(5)
         ZStack {
@@ -487,6 +501,27 @@ private struct TemplatePaperPreview: View {
     }
 }
 
+private struct FilenameExample: View {
+    @Environment(\.fileMintPalette) private var palette
+    let template: FileTemplate
+    let chinese: Bool
+
+    var body: some View {
+        let example = template.filenameExample
+        let context = (chinese ? "示例" : "Example") + " · 2026-01-01 UTC"
+            + (example.sampleProject.map { (chinese ? " · 示例项目 " : " · Sample project ") + $0 } ?? "")
+        VStack(alignment: .leading, spacing: 4) {
+            Text(context).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+            Text(verbatim: example.name).font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(palette.strong).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("template.filenameExample")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(palette.selection.opacity(0.6), in: RoundedRectangle(cornerRadius: 7))
+    }
+}
+
 private struct TypeEditorDraft: Identifiable {
     let id = UUID()
     enum Mode { case new, edit(String), copy(String) }
@@ -501,6 +536,14 @@ private struct TypeEditorDraft: Identifiable {
     var suffix = ""
     var content = ""
     var suggestedFileName = ""
+    var expandVariables = true
+    var defaultProject = ""
+    var containsVariables: Bool { suggestedFileName.contains("{{") || suggestedFileName.contains("}}") }
+    var usesProject: Bool { expandVariables && suggestedFileName.contains("{{project}}") }
+    var filenameRule: FilenameRule? {
+        guard expandVariables && containsVariables else { return nil }
+        return FilenameRule(defaultProject: usesProject ? defaultProject : nil)
+    }
     var isDocument = false
     var customMenuIcon: MenuIconCustomization?
     var menuPlacement: CreationMenuPlacement = .submenu
@@ -513,10 +556,20 @@ private struct TypeEditorDraft: Identifiable {
         name = type.displayName
         suffix = type.fileExtension
         suggestedFileName = type.suggestedFileName
+        expandVariables = type.filenameRule != nil || !containsVariables
+        defaultProject = type.filenameRule?.defaultProject ?? ""
         content = type.content
         isDocument = type.document != nil
         customMenuIcon = type.customMenuIcon
         menuPlacement = placement
+    }
+
+    mutating func insertVariable(_ token: String) {
+        // Keep the complete typed suffix in place, including during a format change.
+        let stem = FilenameRule.stem(suggestedFileName, fileExtension: suffix, replacing: original?.fileExtension)
+        let separator = stem.last.map { $0.isLetter || $0.isNumber || $0 == "}" } == true ? "-" : ""
+        suggestedFileName.insert(contentsOf: separator + token, at: suggestedFileName.index(suggestedFileName.startIndex, offsetBy: stem.count))
+        expandVariables = true
     }
 }
 
@@ -527,35 +580,40 @@ private struct TypeEditor: View {
     @State private var error: String?
     @State private var isSaving = false
     @FocusState private var nameFocused: Bool
+    private var chinese: Bool { model.preferences.language.resolved() == .chinese }
+
+    private var heading: String {
+        switch draft.mode {
+        case .new: chinese ? "新建文本模板" : "New Text Template"
+        case .edit: chinese ? "编辑模板" : "Edit Template"
+        case .copy: chinese ? "复制模板" : "Copy Template"
+        }
+    }
 
     var body: some View {
+        let preview = editorPreview
         VStack(alignment: .leading, spacing: 14) {
-            Text(draft.copySourceID == nil ? model.text(draft.templateID == nil ? .addType : .editType) : model.workflowText(.copy))
-                .font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text(heading).font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text(model.text(.displayName)).font(.system(size: 11)).foregroundStyle(.secondary)
-                        TextField(model.text(.displayName), text: $draft.name).focused($nameFocused)
-                    }
                     HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 7) {
+                            Text(model.text(.displayName)).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+                            TextField(model.text(.displayName), text: $draft.name).focused($nameFocused)
+                        }
                         VStack(alignment: .leading, spacing: 7) {
                             Text(model.text(.extensionLabel)).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
                             TextField(model.text(.extensionLabel), text: $draft.suffix).disabled(draft.isDocument)
                         }.frame(width: 106)
-                        VStack(alignment: .leading, spacing: 7) {
-                            Text(model.text(.defaultFileName)).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
-                            TextField(model.text(.defaultFileName), text: $draft.suggestedFileName,
-                                prompt: Text("Untitled.\(draft.suffix.isEmpty ? "txt" : draft.suffix)"))
-                        }
                     }
+                    filenameFields(template: preview.template, message: preview.error)
+                    Divider()
                     PreferenceRow(title: model.text(.toolMenuPosition)) {
                         CreationPlacementPicker(selection: $draft.menuPlacement, language: model.preferences.language,
                             label: model.text(.toolMenuPosition)).accessibilityIdentifier("templateEditor.placement")
                     }
                     HStack {
-                        Text(model.preferences.language.resolved() == .chinese ? "菜单图标" : "Menu icon")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(chinese ? "菜单图标" : "Menu icon")
                         Spacer()
                         MenuIconControl(template: iconPreviewTemplate, customization: $draft.customMenuIcon,
                             language: model.preferences.language)
@@ -596,19 +654,21 @@ private struct TypeEditor: View {
                             PlainTextEditor(text: $draft.content, label: model.text(.initialContent))
                                 .frame(height: 145).clipShape(RoundedRectangle(cornerRadius: 7))
                                 .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
-                            if model.preferences.templatePreviewEnabled {
-                                TemplatePreviewView(template: previewTemplate, assets: model.documentTemplates, language: model.preferences.language)
+                            if model.preferences.templatePreviewEnabled, let template = preview.template {
+                                TemplatePreviewView(template: template, assets: model.documentTemplates, language: model.preferences.language)
                                     .frame(height: 145)
                             }
                         }
                         Text(model.text(.customTypeHint)).font(.caption).foregroundStyle(.secondary)
                     }
                     if model.preferences.templatePreviewEnabled {
-                        if draft.isDocument {
-                            TemplatePreviewView(template: previewTemplate, assets: model.documentTemplates, language: model.preferences.language)
+                        if draft.isDocument, let original = draft.original {
+                            TemplatePreviewView(template: original, assets: model.documentTemplates, language: model.preferences.language)
                                 .frame(height: 180)
                         }
-                        Text(model.workflowText(.exampleContext)).font(.caption).foregroundStyle(.secondary)
+                        if preview.template?.filenameRule == nil, preview.error == nil {
+                            Text(model.workflowText(.exampleContext)).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }.padding(1)
             }.frame(minHeight: 260, maxHeight: 440)
@@ -616,12 +676,58 @@ private struct TypeEditor: View {
             HStack {
                 Spacer()
                 Button(model.text(.cancel)) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(MintButtonStyle())
+                    .accessibilityIdentifier("templateEditor.cancel")
                 Button(model.text(.save)) { Task { await save() } }.keyboardShortcut(.defaultAction).buttonStyle(MintButtonStyle(primary: true))
-                    .disabled(!draft.action.isValid)
+                    .disabled(!draft.action.isValid || preview.error != nil)
             }
         }.disabled(isSaving).padding(26).frame(width: model.preferences.templatePreviewEnabled && !draft.isDocument ? 680 : 470).background(FileMintStyle.background)
              .textFieldStyle(.roundedBorder).onAppear { nameFocused = true; model.hasTemplateModalWork = true }
             .onDisappear { model.hasTemplateModalWork = false }
+    }
+
+    private func filenameFields(template: FileTemplate?, message: String?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(model.text(.defaultFileName)).font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+            TextField(model.text(.defaultFileName), text: $draft.suggestedFileName,
+                prompt: Text("Untitled.\(draft.suffix.isEmpty ? "txt" : draft.suffix)"))
+                .font(.system(size: 13, design: .monospaced))
+                .accessibilityIdentifier("templateEditor.filename")
+                .onChange(of: draft.containsVariables) { if !$0 { draft.expandVariables = true } }
+            HStack(spacing: 6) {
+                Text(chinese ? "插入" : "Insert").foregroundStyle(FileMintStyle.muted)
+                variableButton(chinese ? "日期" : "Date", token: "date")
+                variableButton(chinese ? "年份" : "Year", token: "year")
+                variableButton(chinese ? "项目" : "Project", token: "project")
+                Spacer(minLength: 4)
+                if draft.containsVariables {
+                    Toggle(chinese ? "展开变量" : "Use variables", isOn: $draft.expandVariables)
+                        .toggleStyle(.checkbox).accessibilityIdentifier("templateEditor.expandVariables")
+                }
+            }.font(.system(size: 12)).controlSize(.small)
+            if draft.usesProject {
+                let label = chinese ? "默认项目" : "Default project"
+                HStack {
+                    Text(label).font(.system(size: 12))
+                    TextField(label, text: $draft.defaultProject,
+                        prompt: Text(chinese ? "留空则在创建时填写" : "Leave blank to ask when creating"))
+                        .accessibilityIdentifier("templateEditor.defaultProject")
+                }
+            }
+            if let message {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("templateEditor.filenameError")
+            } else if let template, template.filenameRule != nil {
+                FilenameExample(template: template, chinese: chinese)
+            }
+        }
+    }
+
+    private func variableButton(_ title: String, token: String) -> some View {
+        let variable = "{{" + token + "}}"
+        return Button(title) { draft.insertVariable(variable) }
+            .help(variable).accessibilityLabel((chinese ? "插入" : "Insert ") + title)
+            .accessibilityIdentifier("templateEditor.insert." + token)
     }
 
     private var iconPreviewTemplate: FileTemplate {
@@ -636,24 +742,32 @@ private struct TypeEditor: View {
         }
     }
 
-    private var previewTemplate: FileTemplate {
-        var template = draft.original ?? iconPreviewTemplate
-        template.content = draft.content
-        template.suggestedFileName = FilenamePolicy.fileName(draft.suggestedFileName, applyingFileExtension: draft.suffix,
-            replacingFileExtension: draft.original?.fileExtension) ?? "Untitled.txt"
-        return template
+    private var editorPreview: (template: FileTemplate?, error: String?) {
+        do {
+            // Validate the filename independently while the display name is still empty.
+            let placeholder = draft.suffix.isEmpty && draft.suggestedFileName.isEmpty
+            let template = try TemplateCatalog.customTemplate(name: "Preview", fileExtension: placeholder ? "txt" : draft.suffix,
+                content: draft.content, id: "preview", in: [], suggestedFileName: draft.suggestedFileName,
+                replacingFileExtension: draft.original?.fileExtension, filenameRule: draft.filenameRule)
+            return (template, nil)
+        } catch let issue as FilenameRuleError {
+            return (nil, issue.message(model.preferences.language))
+        } catch {
+            return (nil, model.text(.invalidFileExtension))
+        }
     }
     private func save() async {
         isSaving = true
         defer { isSaving = false }
         do {
             try await model.saveType(name: draft.name, suffix: draft.suffix, content: draft.content, id: draft.templateID,
-                suggestedFileName: draft.suggestedFileName, customMenuIcon: draft.customMenuIcon,
+                suggestedFileName: draft.suggestedFileName, filenameRule: draft.filenameRule, customMenuIcon: draft.customMenuIcon,
                 copy: draft.copiedTemplate, sourceID: draft.copySourceID, action: draft.action, application: draft.application, menuPlacement: draft.menuPlacement)
             if let error = model.lastError { self.error = error } else { dismiss() }
         } catch TemplateValidationError.duplicateExtension { error = model.text(.duplicateType) }
         catch TemplateValidationError.emptyName { error = model.text(.emptyTypeName) }
         catch TemplateValidationError.invalidExtension { self.error = model.text(.invalidFileExtension) }
+        catch let issue as FilenameRuleError { self.error = issue.message(model.preferences.language) }
         catch is TemplateCreationActionError { self.error = model.workflowText(.applicationRequired) }
         catch { self.error = model.lastError ?? (error as? DocumentTemplateError).map { model.text($0.textKey) } ?? error.localizedDescription }
     }

@@ -19,10 +19,16 @@ struct FileDrawerPlacesSidebar: View {
         let activeFavorite = savedFolders.first { $0.url.path == currentRoot?.path }?.id
         VStack(alignment: .leading, spacing: 6) {
             Button(action: model.showPlacesMenu) {
-                Text(chinese ? "常用位置" : "Locations").font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(FileMintStyle.muted).padding(.horizontal, 7)
+                HStack(spacing: 4) {
+                    Text(chinese ? "常用位置" : "Locations")
+                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                    Spacer(minLength: 0)
+                    if showsHints { Text("⌘0").font(.system(size: 10, design: .monospaced)) }
+                }
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(FileMintStyle.muted)
+                .padding(.leading, 6).padding(.trailing, 9).frame(minHeight: 23).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MintSelectionRowStyle(selected: false))
             .accessibilityLabel(FileDrawerCommand.goToPlaceMenu.title(chinese))
             .accessibilityIdentifier("drawer.places.menu")
             .help(FileDrawerCommand.goToPlaceMenu.hint(for: FileDrawerCommand.goToPlaceMenu.title(chinese), shown: showsHints))
@@ -84,23 +90,22 @@ struct FileDrawerPlacesSidebar: View {
             activate()
             didChoose()
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 13)).frame(width: 16)
                     .foregroundStyle(selected ? palette.strong : FileMintStyle.muted)
                 Text(verbatim: title).font(.system(size: 12, weight: selected ? .medium : .regular))
                     .lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
                 if let shortcut {
-                    Text(shortcut).font(.system(size: 9, design: .monospaced))
+                    Text(shortcut).font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(FileMintStyle.muted).accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             .contentShape(Rectangle())
-            .background(selected ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 6))
         }
-        .buttonStyle(.plain).accessibilityLabel(title).help(help)
+        .buttonStyle(MintSelectionRowStyle(selected: selected)).accessibilityLabel(title).help(help)
         .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(id)
     }
 }

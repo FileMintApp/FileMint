@@ -82,39 +82,6 @@ enum QuickSearchChecks {
             return
         }
 
-        let key = GlobalShortcut(keyCode: 40, modifiers: GlobalShortcut.control | GlobalShortcut.option)
-        model.setGlobalShortcutEnabled(true)
-        try check(model.globalShortcuts.isRegistered && store.load().globalShortcut.combination == .suggested,
-                  "first enable did not fill and register the suggested combination (\(String(describing: model.globalShortcuts.failure)))")
-        model.setGlobalShortcutEnabled(false)
-        model.setGlobalShortcutCombination(nil)
-        model.setGlobalShortcutCombination(key)
-        try check(!model.globalShortcuts.isRegistered && !store.load().globalShortcut.isEnabled,
-                  "recording implicitly enabled global registration")
-        try check(store.load().globalShortcut.combination == key, "disabled key not persisted")
-        model.setGlobalShortcutEnabled(true)
-        try check(model.globalShortcuts.isRegistered && store.load().globalShortcut.isEnabled, "enable not registered/saved")
-        let saved = try Data(contentsOf: store.location!)
-        let corrupt = Data("preserve corrupt QA bytes".utf8)
-        try corrupt.write(to: store.location!, options: .atomic)
-        model.setGlobalShortcutEnabled(false)
-        try check(model.preferences.globalShortcut.isEnabled && model.globalShortcuts.isRegistered,
-                  "failed disable save released committed key")
-        try check(try Data(contentsOf: store.location!) == corrupt, "failed save overwrote damaged bytes")
-        try saved.write(to: store.location!, options: .atomic)
-        model.setGlobalShortcutEnabled(false)
-        try check(!model.globalShortcuts.isRegistered && store.load().globalShortcut.combination == key,
-                  "disable forgot combination or retained registration")
-        model.setGlobalShortcutCombination(nil)
-        try check(store.load().globalShortcut.combination == nil, "clear not persisted")
-        let custom = GlobalShortcut(keyCode: 40, modifiers: GlobalShortcut.control | GlobalShortcut.option | GlobalShortcut.shift)
-        model.setGlobalShortcutCombination(custom)
-        model.setGlobalShortcutEnabled(true)
-        try check(model.globalShortcuts.isRegistered && store.load().globalShortcut.combination == custom,
-                  "enable overwrote a custom combination")
-        model.setGlobalShortcutEnabled(false)
-        model.setGlobalShortcutCombination(nil)
-        try checkDrawerShortcut(model, store: store)
         try await checkSearchInput()
 
         let destinations = QuickSearchSettingsCatalog.entries(language: .chinese)
@@ -198,6 +165,43 @@ enum QuickSearchChecks {
         search.show(settings: model, favorites: favorites)
         try check(search.panel == nil, "search replaced modal sheet")
         window.endSheet(sheet); sheet.orderOut(nil)
+        // A system-wide binding may be occupied. Exercise the independent local
+        // interactions first and retain every native registration assertion.
+        print("PASS local Quick Search interaction, keyboard navigation, draft and modal priority")
+        fflush(nil)
+        let key = GlobalShortcut(keyCode: 40, modifiers: GlobalShortcut.control | GlobalShortcut.option)
+        model.setGlobalShortcutEnabled(true)
+        try check(model.globalShortcuts.isRegistered && store.load().globalShortcut.combination == .suggested,
+                  "first enable did not fill and register the suggested combination (\(String(describing: model.globalShortcuts.failure)))")
+        model.setGlobalShortcutEnabled(false)
+        model.setGlobalShortcutCombination(nil)
+        model.setGlobalShortcutCombination(key)
+        try check(!model.globalShortcuts.isRegistered && !store.load().globalShortcut.isEnabled,
+                  "recording implicitly enabled global registration")
+        try check(store.load().globalShortcut.combination == key, "disabled key not persisted")
+        model.setGlobalShortcutEnabled(true)
+        try check(model.globalShortcuts.isRegistered && store.load().globalShortcut.isEnabled, "enable not registered/saved")
+        let saved = try Data(contentsOf: store.location!)
+        let corrupt = Data("preserve corrupt QA bytes".utf8)
+        try corrupt.write(to: store.location!, options: .atomic)
+        model.setGlobalShortcutEnabled(false)
+        try check(model.preferences.globalShortcut.isEnabled && model.globalShortcuts.isRegistered,
+                  "failed disable save released committed key")
+        try check(try Data(contentsOf: store.location!) == corrupt, "failed save overwrote damaged bytes")
+        try saved.write(to: store.location!, options: .atomic)
+        model.setGlobalShortcutEnabled(false)
+        try check(!model.globalShortcuts.isRegistered && store.load().globalShortcut.combination == key,
+                  "disable forgot combination or retained registration")
+        model.setGlobalShortcutCombination(nil)
+        try check(store.load().globalShortcut.combination == nil, "clear not persisted")
+        let custom = GlobalShortcut(keyCode: 40, modifiers: GlobalShortcut.control | GlobalShortcut.option | GlobalShortcut.shift)
+        model.setGlobalShortcutCombination(custom)
+        model.setGlobalShortcutEnabled(true)
+        try check(model.globalShortcuts.isRegistered && store.load().globalShortcut.combination == custom,
+                  "enable overwrote a custom combination")
+        model.setGlobalShortcutEnabled(false)
+        model.setGlobalShortcutCombination(nil)
+        try checkDrawerShortcut(model, store: store)
         try await checkDrawerLaunch(root: root, model: model, favorites: favorites, search: search, drawer: drawer)
         try check(try Data(contentsOf: example) == Data("isolated fixture".utf8), "search modified fixture content")
         cleanup()

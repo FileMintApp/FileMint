@@ -244,16 +244,24 @@ struct MintButtonStyle: ButtonStyle {
     @Environment(\.fileMintPalette) private var palette
     @Environment(\.isEnabled) private var enabled
     @Environment(\.isFocused) private var focused
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var hovered = false
     func makeBody(configuration: Configuration) -> some View {
+        let border = contrast == .increased ? FileMintStyle.muted : FileMintStyle.line
         configuration.label.font(.system(size: 12, weight: .medium))
             .padding(.horizontal, 11).padding(.vertical, 5).frame(minHeight: 28)
             .foregroundStyle(configuration.role == .destructive ? Color.red : primary ? palette.onStrong : FileMintStyle.ink)
             .background(primary ? palette.strong : hovered && enabled ? FileMintStyle.soft : FileMintStyle.surface,
                         in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(
-                focused && enabled ? palette.accent : primary ? Color.clear : FileMintStyle.line,
-                lineWidth: focused && enabled ? 1.5 : 0.7))
+                primary ? (hovered && enabled ? palette.onStrong.opacity(0.4) : Color.clear) : border,
+                lineWidth: primary ? 1.5 : 0.7))
+            .overlay {
+                if focused && enabled {
+                    RoundedRectangle(cornerRadius: 9).stroke(palette.accent, lineWidth: contrast == .increased ? 2 : 1.5)
+                        .padding(-2).allowsHitTesting(false)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 7))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
             .onHover { hovered = $0 }
@@ -271,6 +279,24 @@ struct MintRowFocusEffect: ViewModifier {
     }
 }
 
+struct MintSelectionOutline: View {
+    @Environment(\.fileMintPalette) private var palette
+    @Environment(\.colorSchemeContrast) private var contrast
+    let selected: Bool
+    let focused: Bool
+    let radius: CGFloat
+
+    var body: some View {
+        if selected || focused {
+            let increased = contrast == .increased
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(palette.accent.opacity(focused || increased ? 1 : 0.28),
+                              lineWidth: (focused ? 1.5 : 0.7) + (increased ? 0.5 : 0))
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
 struct MintSelectionRowStyle: ButtonStyle {
     @Environment(\.fileMintPalette) private var palette
     let selected: Bool
@@ -281,9 +307,7 @@ struct MintSelectionRowStyle: ButtonStyle {
         configuration.label
             .background(selected ? palette.selection : hovered ? FileMintStyle.soft : Color.clear,
                         in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(
-                focused ? palette.accent : selected ? palette.accent.opacity(0.22) : Color.clear,
-                lineWidth: focused ? 1.5 : 0.7))
+            .overlay(MintSelectionOutline(selected: selected, focused: focused, radius: 8))
             .opacity(configuration.isPressed ? 0.75 : 1)
             .onHover { hovered = $0 }
     }
@@ -310,6 +334,7 @@ struct MintPanelHeading: View {
     let title: String
     var subtitle: String? = nil
     let symbol: String
+    var group: String? = nil
     @Environment(\.fileMintPalette) private var palette
 
     var body: some View {
@@ -319,6 +344,9 @@ struct MintPanelHeading: View {
                 .background(palette.selection, in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
+                if let group {
+                    Text(group).font(.system(size: 11, weight: .medium)).foregroundStyle(FileMintStyle.muted)
+                }
                 Text(title).font(.system(size: 25, weight: .semibold)).tracking(-0.5)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
@@ -333,7 +361,7 @@ struct MintPanelHeading: View {
 struct SettingsSectionTitle: View {
     let title: String
     var body: some View {
-        Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(FileMintStyle.muted)
+        Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(FileMintStyle.ink)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -359,9 +387,9 @@ struct SettingsSection<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 8) {
             SettingsSectionTitle(title: title)
-            VStack(alignment: .leading, spacing: 9) { content }.mintSurface(padding: 12)
+            VStack(alignment: .leading, spacing: 8) { content }.mintSurface(padding: 12)
         }
     }
 }
@@ -447,8 +475,8 @@ enum InterfaceText {
         case .chooseImages: ("Choose images to process", "选择要处理的图片")
         case .resourceSubtitle: ("Process images and choose which tools appear in Finder.", "在本机处理图像，并选择 Finder 中可用的操作。")
         case .generalSubtitle: ("Set the appearance, startup behavior and global shortcuts.", "设置外观、应用启动方式和全局快捷键。")
-        case .creationSubtitle: ("Choose creation actions, naming rules and what happens after creating.", "选择新建入口、命名规则和创建后的动作。")
-        case .typesSubtitle: ("Manage templates and their initial content for new files.", "管理新建文件时可用的模板与初始内容。")
+        case .creationSubtitle: ("Choose Finder actions, how to handle duplicates and what happens after creation.", "设置 Finder 新建入口、重名处理方式和创建后的动作。")
+        case .typesSubtitle: ("Set up templates, filename rules and initial content.", "管理模板、文件名规则和初始内容。")
         case .foldersSubtitle: ("Choose where FileMint appears in Finder.", "选择 FileMint 菜单在 Finder 中的显示位置。")
         case .filesSubtitle: ("Configure Finder actions for selected files and folders.", "配置所选文件和文件夹的 Finder 操作。")
         case .interface: ("Interface", "界面")

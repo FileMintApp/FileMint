@@ -15,6 +15,7 @@ public struct PortableTemplate: Codable, Equatable, Identifiable, Sendable {
     public var displayName: String
     public var fileExtension: String
     public var suggestedFileName: String
+    public var filenameRule: FilenameRule?
     public var group: String
     public var isEnabled: Bool
     public var customMenuIcon: MenuIconCustomization?
@@ -22,17 +23,19 @@ public struct PortableTemplate: Codable, Equatable, Identifiable, Sendable {
     public var afterCreation: TemplateCreationAction
     public init(template: FileTemplate, payloadID: String) {
         id = template.id; displayName = template.displayName; fileExtension = template.fileExtension.lowercased()
+        filenameRule = template.filenameRule
         suggestedFileName = template.suggestedFileName; group = template.group; isEnabled = template.isEnabled
         customMenuIcon = template.customMenuIcon; self.payloadID = payloadID
         afterCreation = (template.afterCreation ?? .basic(reveal: true)).portable
     }
     private enum CodingKeys: String, CodingKey {
-        case id, displayName, fileExtension, suggestedFileName, group, isEnabled, customMenuIcon, payloadID, afterCreation
+        case id, displayName, fileExtension, suggestedFileName, filenameRule, group, isEnabled, customMenuIcon, payloadID, afterCreation
     }
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(id, forKey: .id); try values.encode(displayName, forKey: .displayName)
         try values.encode(fileExtension, forKey: .fileExtension); try values.encode(suggestedFileName, forKey: .suggestedFileName)
+        try values.encodeIfPresent(filenameRule, forKey: .filenameRule)
         try values.encode(group, forKey: .group); try values.encode(isEnabled, forKey: .isEnabled)
         try values.encode(customMenuIcon, forKey: .customMenuIcon)
         try values.encode(payloadID, forKey: .payloadID); try values.encode(afterCreation, forKey: .afterCreation)
@@ -154,6 +157,13 @@ public enum TemplatePackageCodec {
                       template.suggestedFileName == FilenamePolicy.fileName(template.suggestedFileName, applyingFileExtension: template.fileExtension),
                       let descriptor = descriptors[template.payloadID],
                       descriptor.kind.officeKind == nil || descriptor.kind.rawValue == template.fileExtension else { throw TemplatePackageError.invalid }
+                if let rule = template.filenameRule {
+                    if let project = rule.defaultProject {
+                        guard !project.isEmpty, project == (try FilenameRule.checkedInput(project)),
+                              template.suggestedFileName.contains("{{project}}") else { throw TemplatePackageError.invalid }
+                    }
+                    _ = try rule.example(template.suggestedFileName, fileExtension: template.fileExtension)
+                }
                 if template.afterCreation.kind == .openWithApplication {
                     guard let app = template.afterCreation.application, app.isValid else { throw TemplatePackageError.invalid }
                 }
@@ -181,8 +191,14 @@ public enum TemplatePackageCodec {
         guard let records = root["templates"] as? [Any], let descriptors = root["payloads"] as? [Any], records.count <= 100, descriptors.count <= 100 else { throw TemplatePackageError.tooLarge }
         for value in records {
             // Optional icon is represented explicitly as null in the portable DTO.
-            guard let record = value as? [String: Any], Set(record.keys).isSubset(of: ["id","displayName","fileExtension","suggestedFileName","group","isEnabled","customMenuIcon","payloadID","afterCreation"]),
-                  Set(record.keys).isSuperset(of: ["id","displayName","fileExtension","suggestedFileName","group","isEnabled","customMenuIcon","payloadID","afterCreation"]) else { throw TemplatePackageError.invalid }
+            let fields: Set<String> = ["id","displayName","fileExtension","suggestedFileName","group","isEnabled","customMenuIcon","payloadID","afterCreation"]
+            guard let record = value as? [String: Any], Set(record.keys).subtracting(["filenameRule"]) == fields else {
+                throw TemplatePackageError.invalid
+            }
+            if let raw = record["filenameRule"] {
+                guard let rule = raw as? [String: Any], rule.isEmpty || (rule.count == 1 && rule["defaultProject"] is String)
+                else { throw TemplatePackageError.invalid }
+            }
             if let icon = record["customMenuIcon"], !(icon is NSNull) { _ = try object(icon, keys: ["symbolName","primaryHex","secondaryHex"]) }
             guard let action = record["afterCreation"] as? [String: Any], let kind = action["kind"] as? String,
                   TemplateCreationAction.Kind(rawValue: kind) != nil else { throw TemplatePackageError.invalid }

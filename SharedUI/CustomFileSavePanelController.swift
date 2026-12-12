@@ -19,6 +19,13 @@ final class CustomFileSavePanelController: NSObject {
     private var contentStack: NSStackView?
     private var directoryPicker: NSOpenPanel?
     private var fileNameField: NSTextField?
+    private var ruleRow: NSStackView?
+    private var projectField: NSTextField?
+    private var projectLabel: NSTextField?
+    private var ruleHint: NSTextField?
+    private var restoreRuleButton: NSButton?
+    private var projectOverrides: [String: String] = [:]
+    private var filenameError: FilenameRuleError?
     private var destinationPopUpButton: NSPopUpButton?
     private var formatComboBox: NSComboBox?
     private var contentTextView: NSTextView?
@@ -108,7 +115,7 @@ final class CustomFileSavePanelController: NSObject {
             parts.append(external.source.title(language) + " · " + LauncherText.draftPending.text(language))
             if external.directory.isChecking { parts.append(LauncherText.checkingLocation.text(language)) }
             else if let error = external.directory.error { parts.append(error.message(language)) }
-            createButton?.isEnabled = !isCreating && !external.directory.isChecking
+            updateCreateAvailability()
         }
         if let rejectedRequestMessage { parts.append(rejectedRequestMessage) }
         requestNotice?.stringValue = parts.joined(separator: "\n")
@@ -356,7 +363,7 @@ final class CustomFileSavePanelController: NSObject {
         creationPanel.delegate = self
         creationPanel.contentView = makeContentView(for: creationPanel)
         fitContent(in: creationPanel)
-        creationPanel.initialFirstResponder = fileNameField
+        creationPanel.initialFirstResponder = filenameError == .missingProject ? projectField : fileNameField
         creationPanel.standardWindowButton(.miniaturizeButton)?.isHidden = true
         creationPanel.standardWindowButton(.zoomButton)?.isHidden = true
         creationPanel.center()
@@ -401,6 +408,7 @@ final class CustomFileSavePanelController: NSObject {
         if let external = externalPresentation { nameField.stringValue = external.seed.fileName }
         if imageData != nil { nameField.stringValue = FileMintStrings.text(.imageFileName, language: language) }
         nameField.placeholderString = "Untitled.txt"
+        nameField.setAccessibilityIdentifier("creation.filename")
         nameField.controlSize = .regular
         nameField.setAccessibilityLabel(FileMintStrings.text(.fileName, language: language))
         nameField.font = .systemFont(ofSize: 15)
@@ -438,7 +446,8 @@ final class CustomFileSavePanelController: NSObject {
         firstRow.orientation = .horizontal
         firstRow.alignment = .top
         firstRow.spacing = 12
-        nameColumn.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        nameColumn.widthAnchor.constraint(equalTo: firstRow.widthAnchor, constant: -118).isActive = true
+        nameField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let actionPicker = CreationPopUpButton(frame: .zero, pullsDown: false)
         actionPicker.addItem(withTitle: actionText(.followTemplate))
         for kind in TemplateCreationAction.Kind.allCases { actionPicker.addItem(withTitle: actionText(kind.textKey)) }
@@ -458,19 +467,48 @@ final class CustomFileSavePanelController: NSObject {
         let actions = NSStackView(views: [actionPicker, chooseApp])
         actions.orientation = .horizontal; actions.spacing = 8; actions.detachesHiddenViews = true
         actions.isHidden = !openingEnabled; actionRow = actions
-        let form = NSStackView(views: [firstRow, fieldColumn(.saveLocation, control: destinationButton), actions])
+        let project = NSTextField(string: "")
+        project.bezelStyle = .roundedBezel
+        project.delegate = self
+        project.font = .systemFont(ofSize: 13)
+        project.setAccessibilityLabel(actionText(.projectName))
+        project.setAccessibilityIdentifier("creation.project")
+        project.widthAnchor.constraint(equalToConstant: 168).isActive = true
+        projectField = project
+        let projectTitle = NSTextField(labelWithString: actionText(.projectName))
+        projectTitle.font = .systemFont(ofSize: 12, weight: .medium)
+        projectTitle.textColor = FileMintStyle.inkNS
+        projectLabel = projectTitle
+        let hint = NSTextField(labelWithString: "")
+        hint.font = .systemFont(ofSize: 12)
+        hint.lineBreakMode = .byTruncatingMiddle
+        hint.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        hint.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        ruleHint = hint
+        let restore = CreationButton(title: actionText(.useFilenameRule), target: self, action: #selector(restoreFilenameRule))
+        restore.controlSize = .small
+        restore.bezelStyle = .rounded
+        restore.setAccessibilityIdentifier("creation.restoreFilenameRule")
+        restoreRuleButton = restore
+        let rule = NSStackView(views: [projectTitle, project, hint, restore])
+        rule.orientation = .horizontal
+        rule.alignment = .centerY
+        rule.detachesHiddenViews = true
+        rule.spacing = 8
+        rule.isHidden = true
+        ruleRow = rule
+
+        let formatHint = wrappingLabel(FileMintStrings.text(.formatHint, language: language), maximumNumberOfLines: 2)
+        formatHintView = formatHint
+        comboBox.toolTip = formatHint.stringValue
+        let form = NSStackView(views: [firstRow, formatHint, rule, fieldColumn(.saveLocation, control: destinationButton), actions])
         form.orientation = .vertical
         form.alignment = .leading
-        form.spacing = 15
+        form.spacing = 14
+        form.setCustomSpacing(7, after: firstRow)
         form.detachesHiddenViews = true
         for row in form.arrangedSubviews { row.widthAnchor.constraint(equalTo: form.widthAnchor).isActive = true }
         form.translatesAutoresizingMaskIntoConstraints = false
-
-        let formatHint = indentedLabel(
-            FileMintStrings.text(.formatHint, language: language),
-            leadingIndent: 0
-        )
-        formatHintView = formatHint
 
         let contentHeader = NSView()
         contentHeader.translatesAutoresizingMaskIntoConstraints = false
@@ -620,7 +658,7 @@ final class CustomFileSavePanelController: NSObject {
         dismissNotice.controlSize = .small
         dismissNotice.isHidden = true
         dismissRequestNotice = dismissNotice
-        for view in [identity, notice, dismissNotice, form, formatHint, contentHeader, contentArea, placeholderHint, separator, footer] {
+        for view in [identity, notice, dismissNotice, form, contentHeader, contentArea, placeholderHint, separator, footer] {
             stack.addArrangedSubview(view)
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
@@ -651,7 +689,7 @@ final class CustomFileSavePanelController: NSObject {
         ])
 
         creationPanel.defaultButtonCell = createButton.cell as? NSButtonCell
-        creationPanel.focusOrder = [nameField, comboBox, destinationButton, dismissNotice, actionPicker, chooseApp, textView, editButton, encodingLabel, cancelButton, createButton]
+        creationPanel.focusOrder = [nameField, comboBox, project, restore, destinationButton, dismissNotice, actionPicker, chooseApp, textView, editButton, encodingLabel, cancelButton, createButton]
         updateActionControls()
         if imageData == nil { updateContentField() }
         return container
@@ -673,21 +711,6 @@ final class CustomFileSavePanelController: NSObject {
         stack.translatesAutoresizingMaskIntoConstraints = false
         control.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         return stack
-    }
-
-    private func indentedLabel(_ text: String, leadingIndent: CGFloat) -> NSView {
-        let container = NSView()
-        container.translatesAutoresizingMaskIntoConstraints = false
-        let label = wrappingLabel(text, maximumNumberOfLines: 2)
-        label.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: leadingIndent),
-            label.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            label.topAnchor.constraint(equalTo: container.topAnchor),
-            label.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-        ])
-        return container
     }
 
     private func wrappingLabel(
@@ -721,6 +744,10 @@ final class CustomFileSavePanelController: NSObject {
         windowToFocus.orderFrontRegardless()
 
         if selectFileName, panel.attachedSheet == nil {
+            if filenameError == .missingProject {
+                panel.makeFirstResponder(projectField)
+                return
+            }
             panel.makeFirstResponder(fileNameField)
             fileNameField?.selectText(nil)
             if !appliedExtension.isEmpty, let field = fileNameField,
@@ -821,6 +848,11 @@ final class CustomFileSavePanelController: NSObject {
 
     @objc private func createRequestedFile(_ sender: Any?) {
         guard !isCreating, panel?.attachedSheet == nil, directoryPicker == nil else { return }
+        guard (panel?.firstResponder as? NSTextView)?.hasMarkedText() != true else { return }
+        guard filenameError == nil else {
+            panel?.makeFirstResponder(!hasEditedFileName && selectedTemplate?.usesProject == true ? projectField : fileNameField)
+            return
+        }
         if let external = externalPresentation {
             guard !external.directory.isChecking else { return }
             guard external.validateTemplate(draft.selectedTemplateID) else {
@@ -844,6 +876,7 @@ final class CustomFileSavePanelController: NSObject {
     }
 
     private func resolvedFileName() -> String? {
+        guard filenameError == nil else { return nil }
         if imageData != nil, let value = fileNameField?.stringValue {
             return FilenamePolicy.fileName(value, applyingFileExtension: "png")
         }
@@ -901,7 +934,7 @@ final class CustomFileSavePanelController: NSObject {
             }.value
             isCreating = false
             setDraftInputsEnabled(true)
-            createButton?.isEnabled = true
+            updateCreateAvailability()
             cancelButton?.isEnabled = true
             panel?.standardWindowButton(.closeButton)?.isEnabled = true
             switch outcome {
@@ -960,6 +993,8 @@ final class CustomFileSavePanelController: NSObject {
 
     private func setDraftInputsEnabled(_ enabled: Bool) {
         fileNameField?.isEnabled = enabled
+        projectField?.isEnabled = enabled
+        restoreRuleButton?.isEnabled = enabled
         formatComboBox?.isEnabled = enabled && imageData == nil
         destinationPopUpButton?.isEnabled = enabled
         contentTextView?.isEditable = enabled && imageData == nil && selectedTemplate?.document == nil && (!previewEnabled || editingContent)
@@ -1034,7 +1069,56 @@ final class CustomFileSavePanelController: NSObject {
         formatComboBox?.reloadData()
     }
 
+    private func updateCreateAvailability() {
+        createButton?.isEnabled = !isCreating && filenameError == nil && externalPresentation?.directory.isChecking != true
+    }
+
+    @objc private func restoreFilenameRule() {
+        guard !isCreating, selectedTemplate?.filenameRule != nil else { return }
+        hasEditedFileName = false
+        updateContentField()
+        panel?.makeFirstResponder(filenameError == .missingProject ? projectField : fileNameField)
+    }
+
+    private func updateFilenameRule() {
+        filenameError = nil
+        defer { updateCreateAvailability() }
+        guard let template = selectedTemplate, let rule = template.filenameRule else {
+            ruleRow?.isHidden = true
+            fileNameField?.placeholderString = "Untitled." + draft.extensionInput
+            return
+        }
+        ruleRow?.isHidden = false
+        let manual = hasEditedFileName
+        let showProject = template.usesProject && !manual
+        projectField?.isHidden = !showProject
+        projectLabel?.isHidden = !showProject
+        restoreRuleButton?.isHidden = !manual
+        fileNameField?.placeholderString = actionText(.generatedFilename)
+        let project = projectOverrides[template.id] ?? rule.defaultProject ?? ""
+        if projectField?.stringValue != project { projectField?.stringValue = project }
+        if manual {
+            let name = fileNameField?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if name.isEmpty || name == "." || name == ".." { filenameError = .missingName }
+        } else {
+            do {
+                let name = try template.resolvedFileName(capturedAt: draft.capturedAt, project: project)
+                if fileNameField?.stringValue != name { fileNameField?.stringValue = name }
+            } catch {
+                filenameError = (error as? FilenameRuleError) ?? .invalidToken
+                fileNameField?.stringValue = ""
+            }
+        }
+        let pattern = template.suggestedFileName
+        let usesDate = pattern.contains("{{date}}") || pattern.contains("{{year}}")
+        let summary = manual ? actionText(.manualFilename) : (usesDate ? "UTC · " : "") + pattern
+        ruleHint?.stringValue = filenameError?.message(language) ?? summary
+        ruleHint?.toolTip = ruleHint?.stringValue
+        ruleHint?.textColor = filenameError == nil || filenameError == .missingProject ? FileMintStyle.mutedNS : .systemRed
+    }
+
     private func updateContentField() {
+        updateFilenameRule()
         selectedTemplateLabel?.stringValue = templateLabelText
         formatGlyph?.image = FileMintStyle.documentGlyph(draft.extensionInput)
         let document = selectedTemplate?.document != nil
@@ -1042,7 +1126,7 @@ final class CustomFileSavePanelController: NSObject {
         pasteButton?.isHidden = document
         contentHint?.stringValue = FileMintStrings.text(document ? .documentTemplateHint : .contentHint, language: language)
         contentHint?.isHidden = document
-        formatHintView?.isHidden = document
+        formatHintView?.isHidden = document || selectedTemplate?.filenameRule != nil
         formatComboBox?.isEditable = !document
         contentTextView?.isEditable = !document
         contentTextView?.font = document ? .systemFont(ofSize: 13) : .monospacedSystemFont(ofSize: 12.5, weight: .regular)
@@ -1072,9 +1156,13 @@ final class CustomFileSavePanelController: NSObject {
         } else { clearDocumentPreview(); textScrollView?.isHidden = false }
         var displayTemplate = selectedTemplate ?? FileTemplate(id: "draft", displayName: "", suggestedFileName: "", group: "", content: "", rank: 0)
         displayTemplate.content = draft.content
-        let value = document ? FileMintStrings.text(.documentTemplateHint, language: language) :
-            CreationContentResolver.text(template: displayTemplate, fileName: resolvedFileName() ?? displayTemplate.suggestedFileName,
+        let value: String
+        if document { value = FileMintStrings.text(.documentTemplateHint, language: language) }
+        else if filenameError != nil { value = draft.content }
+        else {
+            value = CreationContentResolver.text(template: displayTemplate, fileName: resolvedFileName() ?? displayTemplate.suggestedFileName,
                 mode: draft.hasEditedContent ? .verbatim : .template, capturedAt: draft.capturedAt)
+        }
         updateActionControls()
         guard let contentTextView, contentTextView.string != value else {
             return
@@ -1087,7 +1175,7 @@ final class CustomFileSavePanelController: NSObject {
 
     private func updateFileNameExtension() {
         if !hasEditedFileName, let template = selectedTemplate {
-            fileNameField?.stringValue = template.suggestedFileName
+            if template.filenameRule == nil { fileNameField?.stringValue = template.suggestedFileName }
             appliedExtension = template.fileExtension
             return
         }
@@ -1223,10 +1311,16 @@ extension CustomFileSavePanelController: NSComboBoxDataSource, NSComboBoxDelegat
 
     func controlTextDidChange(_ notification: Notification) {
         guard imageData == nil else { return }
+        if let field = notification.object as? NSTextField, field === projectField,
+           let template = selectedTemplate, template.usesProject, !hasEditedFileName {
+            projectOverrides[template.id] = field.stringValue
+            updateContentField()
+            return
+        }
         if let field = notification.object as? NSTextField, field === fileNameField {
             pendingFollowUp = nil
             hasEditedFileName = true
-            if selectedTemplate?.document != nil { return }
+            if selectedTemplate?.document != nil { updateContentField(); return }
             if let suffix = FilenamePolicy.inferredFileExtension(from: field.stringValue,
                 knownExtensions: allOptions.map(\.fileExtension) + [appliedExtension]) {
                 guard draft.updateExtensionInput(suffix, templates: templates) else {
@@ -1239,7 +1333,6 @@ extension CustomFileSavePanelController: NSComboBoxDataSource, NSComboBoxDelegat
                 formatComboBox?.stringValue = suffix
                 isUpdatingFormatField = false
                 updateSuggestions(for: "")
-                updateContentField()
             }
             updateContentField()
             return
@@ -1298,6 +1391,13 @@ extension CustomFileSavePanelController: NSWindowDelegate {
         panel = nil
         contentStack = nil
         fileNameField = nil
+        projectOverrides.removeAll()
+        filenameError = nil
+        ruleRow = nil
+        projectField = nil
+        projectLabel = nil
+        ruleHint = nil
+        restoreRuleButton = nil
         destinationPopUpButton = nil
         formatComboBox = nil
         contentTextView = nil
@@ -1357,7 +1457,11 @@ private final class CreationPanel: NSPanel {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if modifiers == .command, event.keyCode == 36 { onCreate?(); return true }
+        if modifiers == .command, event.keyCode == 36 {
+            if (firstResponder as? NSTextView)?.hasMarkedText() == true { return false }
+            onCreate?()
+            return true
+        }
         if modifiers.contains(.command), let editor = firstResponder as? NSTextView {
             switch event.charactersIgnoringModifiers?.lowercased() {
             case "v": editor.pasteAsPlainText(nil)

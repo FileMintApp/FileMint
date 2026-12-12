@@ -90,6 +90,7 @@ struct TemplateImportReviewView: View {
             suggestedFileName: row.incoming.suggestedFileName, group: row.incoming.group,
             content: descriptor.kind == .utf8Text ? String(decoding: bytes, as: UTF8.self) : "", rank: 0,
             fileExtension: row.incoming.fileExtension)
+        template.filenameRule = row.incoming.filenameRule
         if let kind = OfficeDocumentKind(rawValue: descriptor.kind.rawValue) {
             template.document = .init(id: UUID(uuidString: "00000000-0000-0000-0000-000000000000")!, kind: kind,
                 byteCount: descriptor.byteCount, sha256: descriptor.sha256)

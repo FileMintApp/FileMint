@@ -149,12 +149,15 @@ The optional [File Drawer](file-drawer.md) owns its settings, main-app menu comm
   has keyboard focus dismisses it. Existing app-owned modal windows
   or sheets take priority. The panel neither creates a Dock icon nor opens settings
   until an explicit settings result is chosen. No Finder selection is inferred.
-- Quick Search is also available in the menu bar and app File menu (Command-Shift-K)
-  independently of the global switch. Command-K opens Favorite Locations outside the file drawer. The key drawer uses Command-K for its selection actions.
+- Quick Search is also available in the menu bar, the app File menu (Command-Shift-K)
+  and the fixed settings sidebar, independently of the global switch. The sidebar
+  opens or focuses the same search panel without changing the current page or
+  registering another shortcut. Command-K opens Favorite Locations outside the file drawer. The key drawer uses Command-K for its selection actions.
   Results cover the three app creation actions, Open File Drawer when the drawer is enabled,
   enabled templates, saved favorites
   and settings destinations. Match bilingual action/settings aliases, template
-  names/suffixes/aliases and saved favorite names/groups/path text. Group results by
+  names/suffixes/aliases and saved favorite names/groups/path text. Filename rule
+  queries in either language lead to Templates & Types. Group results by
   kind, preserve existing within-kind match ordering and stable IDs. Empty search
   shows available commands and bounded pinned/recent favorites.
 - The panel starts in All and offers Actions, Templates, Favorites and Settings

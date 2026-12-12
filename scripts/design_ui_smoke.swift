@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import ImageIO
+import ScreenCaptureKit
 import CoreGraphics
 import CoreText
 import Darwin
@@ -38,15 +39,17 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         guard let path = Bundle.main.object(forInfoDictionaryKey: "FixturePath") as? String else { throw ResourceError.failed }
         let base = URL(fileURLWithPath: path, isDirectory: true)
         let drawerCadence = CommandLine.arguments.contains("--verify-file-drawer-cadence")
-        let verifyDrawer = CommandLine.arguments.contains("--verify-file-drawer")
-        let automatic = drawerCadence || verifyDrawer || ["--verify-automation", "--verify-updates"].contains {
+        let layoutOnly = CommandLine.arguments.contains("--verify-drawer-layout")
+        let verifyDrawer = layoutOnly || CommandLine.arguments.contains("--verify-file-drawer")
+        let automatic = drawerCadence || verifyDrawer || ["--verify-automation", "--verify-updates", "--capture-website"].contains {
             CommandLine.arguments.contains($0)
         }
         let root: URL
         if automatic {
             // Keep the normal-layout fixture's displayed destination short.
             // Adding isolation must not turn it into the separate long-path case.
-            var pattern = Array("/private/tmp/FileMintDesignQA.XXXXXX".utf8CString)
+            let prefix = CommandLine.arguments.contains("--capture-website") ? "Studio" : "FileMintDesignQA"
+            var pattern = Array("/private/tmp/\(prefix).XXXXXX".utf8CString)
             guard let directory = mkdtemp(&pattern) else { throw ResourceError.failed }
             root = URL(fileURLWithPath: String(cString: directory), isDirectory: true)
             guard let icon = Bundle.main.url(forResource: "QAAppIcon", withExtension: "png") else { throw ResourceError.failed }
@@ -168,6 +171,23 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = bar
         NSApp.activate(ignoringOtherApps: true)
         print("READY isolated FileMint UI: \(root.path)")
+        if CommandLine.arguments.contains("--capture-website") {
+            Task { @MainActor in
+                do {
+                    guard #available(macOS 14.4, *) else { throw ResourceError.failed }
+                    try await waitForSettingsReady()
+                    try await captureWebsite(root: root, favorites: favoriteModel, search: quickSearch)
+                    print("PASS website window captures")
+                    fflush(nil)
+                    NSApp.terminate(nil)
+                } catch {
+                    print("FAIL website captures: \(error)")
+                    fflush(nil)
+                    exit(1)
+                }
+            }
+            return
+        }
         if verifyDrawer || drawerCadence {
             Task { @MainActor in
                 do {
@@ -175,6 +195,9 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                     if drawerCadence {
                         try await checkFileDrawerCadence(settings: model, favorites: favoriteModel, root: root)
                         print("PASS file drawer cadence: visible Genie endpoints and presentation samples")
+                    } else if layoutOnly {
+                        try await checkFileDrawer(settings: model, favorites: favoriteModel, root: root, layoutOnly: true)
+                        print("PASS isolated drawer layout")
                     } else {
                         try await checkFileDrawer(settings: model, favorites: favoriteModel, root: root)
                         print("PASS file drawer: shortcut toggling, absolute path menus, verified row navigation, scoped creation and Quick Look")
@@ -309,6 +332,100 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
            let template = model.preferences.templates.first(where: { $0.document != nil }) {
             CustomFileSavePanelController.shared.present(in: root, preferences: model.preferences,
                 templateID: template.id, documentTemplates: model.documentTemplates)
+        }
+    }
+
+    /// Capture only this isolated fixture's own windows and synthetic projects.
+    @available(macOS 14.4, *)
+    private func captureWebsite(root: URL, favorites: FavoriteLocationsModel, search: QuickSearchPanelController) async throws {
+        let output = root.appendingPathComponent("website", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
+        func capture(_ owner: NSWindow?, _ name: String) async throws {
+            try await Task.sleep(for: .milliseconds(400))
+            guard let owner, owner.isVisible, let source = try await SCShareableContent.currentProcess.windows
+                .first(where: { $0.windowID == CGWindowID(owner.windowNumber) }) else { throw ResourceError.failed }
+            let config = SCStreamConfiguration()
+            config.width = Int(owner.frame.width * 2)
+            config.height = Int(owner.frame.height * 2)
+            config.ignoreShadowsSingleWindow = true
+            config.showsCursor = false
+            config.shouldBeOpaque = false
+            let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: source),
+                                                                   configuration: config)
+            guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { throw ResourceError.failed }
+            try png.write(to: output.appendingPathComponent(name + ".png"))
+        }
+        for (lang, suffix) in [(AppLanguage.chinese, "zh"), (.english, "en")] {
+            let zh = lang == .chinese
+            let directory = root.appendingPathComponent(zh ? "海岸手记" : "Coastal Journal", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            for name in zh ? ["照片", "印刷版式", "参考资料"] : ["Photographs", "Print Layouts", "References"] {
+                try FileManager.default.createDirectory(at: directory.appendingPathComponent(name), withIntermediateDirectories: false)
+            }
+            let project = zh ? "项目简报" : "Project Brief"
+            let other = zh ? ["项目清单.md", "采风笔记.txt", "行程.csv"] : ["Project Checklist.md", "Field Notes.txt", "Schedule.csv"]
+            let text = zh ? "# 海岸手记\n\n## 采风计划\n- 确认日落时间\n- 选取三张封面照片" : "# Coastal Journal\n\n## Field trip\n- Check sunset times\n- Choose three cover photos"
+            for name in [project + ".md"] + other { try Data(text.utf8).write(to: directory.appendingPathComponent(name)) }
+            try FileManager.default.copyItem(at: root.appendingPathComponent("Lake.png"),
+                to: directory.appendingPathComponent(zh ? "海岸风景.png" : "Pacific Coast.png"))
+            try model.rememberedFileAccess.rememberWriteDirectory(directory, expected: directory)
+            var sample = try TemplateCatalog.customTemplate(name: project, fileExtension: "md", content: text,
+                id: "sample", in: [], suggestedFileName: project + ".md")
+            sample.rank = 1
+            model.preferences.templates = [sample] + TemplateCatalog.builtInTemplates
+            model.preferences.language = lang
+            model.preferences.appearance = .light
+            model.preferences.templatePreviewEnabled = true
+            var options = FileDrawerPreferences()
+            options.enabled = true
+            options.shortcut.isEnabled = false
+            options.defaultDirectoryPath = directory.path
+            options.glass = false
+            options.remembersLastLocation = false
+            options.foldersFirst = true
+            options.fitsDisplayWidth = false
+            options.fitsDisplayHeight = false
+            options.maximumWidth = 720
+            options.width = 656
+            options.height = 568
+            guard model.setFileDrawer(options) else { throw ResourceError.failed }
+            model.selectedPane = .fileTypes
+            window.makeKeyAndOrderFront(nil)
+            try await capture(window, "templates-" + suffix)
+            let panel = CustomFileSavePanelController.shared
+            panel.present(in: directory, preferences: model.committedPreferences, templateID: sample.id)
+            try await capture(panel.panel, "create-" + suffix)
+            panel.panel?.close()
+            _ = try await favorites.add([directory.appendingPathComponent(project + ".md"), directory.appendingPathComponent(other[0])])
+            search.show(settings: model, favorites: favorites)
+            try await Task.sleep(for: .milliseconds(200))
+            guard let editor = search.panel?.firstResponder as? NSTextView else { throw ResourceError.failed }
+            editor.insertText(zh ? "项目" : "Project", replacementRange: editor.selectedRange())
+            try await capture(search.panel, "search-" + suffix)
+            search.close()
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            let drawer = FileDrawerController(settings: model, favorites: favorites, placeHome: root,
+                lastLocationKey: UUID().uuidString, pasteboard: board, reduceMotion: { true })
+            drawer.show()
+            for _ in 0..<100 where drawer.model.entries.count != 8 { try await Task.sleep(for: .milliseconds(30)) }
+            guard let selected = drawer.model.entries.first(where: { $0.name == project + ".md" }) else { throw ResourceError.failed }
+            drawer.model.selection = [selected.url]
+            try await capture(drawer.panel, "drawer-" + suffix)
+            func children(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(children) }
+            guard let host = drawer.panel?.contentView, let field = children(host).first(where: {
+                $0.accessibilityIdentifier() == "drawer.filter"
+            }) as? NSTextField else { throw ResourceError.failed }
+            field.selectText(nil)
+            guard let filter = field.currentEditor() as? NSTextView else { throw ResourceError.failed }
+            filter.insertText(zh ? "项目" : "Project", replacementRange: filter.selectedRange())
+            for _ in 0..<100 where drawer.model.visibleEntries.count != 2 { try await Task.sleep(for: .milliseconds(30)) }
+            guard drawer.model.visibleEntries.count == 2 else { throw ResourceError.failed }
+            try await capture(drawer.panel, "drawer-search-" + suffix)
+            drawer.model.toggleActionPalette()
+            try await capture(drawer.panel, "drawer-actions-" + suffix)
+            drawer.model.closeActionPalette()
+            drawer.model.close()
         }
     }
 
@@ -455,6 +572,7 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                 guard let field = descendants(content).compactMap({ $0 as? NSTextField }).first(where: {
                     $0.isEditable && !($0 is NSComboBox)
                 }), let editor = field.currentEditor() as? NSTextView else { throw ResourceError.failed }
+                try require(field.bounds.width >= 395, "Filename does not fill the space beside the format selector")
                 let filename = field.stringValue as NSString
                 let suffix = kind == "document" ? document?.fileExtension ?? "" : kind == "image" ? "png" : "txt"
                 if filename.lowercased.hasSuffix("." + suffix) {
@@ -598,17 +716,20 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
             throw NSError(domain: "SettingsNavigation", code: 3,
                           userInfo: [NSLocalizedDescriptionKey: "Sidebar scroll view is missing: \(frames)"])
         }
-        guard let firstFrame = (attribute(first, "accessibilityFrame") as? NSValue)?.rectValue else {
-            throw NSError(domain: "SettingsNavigation", code: 4,
-                          userInfo: [NSLocalizedDescriptionKey: "First settings row has no accessibility frame"])
+        func click(_ button: NSObject) throws {
+            guard let frame = (attribute(button, "accessibilityFrame") as? NSValue)?.rectValue else {
+                throw NSError(domain: "SettingsNavigation", code: 4,
+                              userInfo: [NSLocalizedDescriptionKey: "Sidebar button has no accessibility frame"])
+            }
+            let point = window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
+            for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                guard let event = NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { throw ResourceError.failed }
+                NSApp.sendEvent(event)
+            }
         }
-        let point = window.convertPoint(fromScreen: NSPoint(x: firstFrame.midX, y: firstFrame.midY))
-        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            guard let event = NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { throw ResourceError.failed }
-            NSApp.sendEvent(event)
-        }
+        try click(first)
         try await Task.sleep(for: .milliseconds(50))
         let origin = sidebar.contentView.bounds.origin
         // Queue each whole burst before yielding: focus-based navigation used to
@@ -644,6 +765,16 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         try await Task.sleep(for: .milliseconds(150))
         try require(model.selectedPane == .about && sidebar.contentView.bounds.origin.y > 0,
                     "Offscreen settings row was not revealed at reduced height")
+        guard let searchButton = accessible(content).first(where: {
+            attribute($0, "accessibilityIdentifier") as? String == "settings.quickSearch"
+        }), let quickSearch else { throw ResourceError.failed }
+        try click(searchButton)
+        defer { quickSearch.close() }
+        for _ in 0..<50 where quickSearch.panel?.isVisible != true {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try require(quickSearch.panel?.isVisible == true && model.selectedPane == .about,
+                    "The fixed sidebar search button did not open Quick Search over the current page")
     }
 
     private func checkWindowSize() async throws {
@@ -890,11 +1021,12 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
             if !value { throw NSError(domain: "SettingsReview", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
         }
         try await waitForSettingsReady()
-        for (language, query) in [(AppLanguage.english, "folder access"), (.chinese, "目录授权")] {
+        for (language, query, pane) in [(AppLanguage.english, "folder access", PreferencesModel.Pane.fileAccess),
+                                        (.chinese, "目录授权", .fileAccess),
+                                        (.english, "filename rules", .fileTypes), (.chinese, "文件名规则", .fileTypes)] {
             let results = QuickSearchCatalog.search(query, preferences: model.preferences, favorites: FavoriteLocationsCatalog(),
                 settings: QuickSearchSettingsCatalog.entries(language: language), scope: .settings)
-            try require(results.contains { $0.id == .settings(PreferencesModel.Pane.fileAccess.rawValue) },
-                        "File Access is missing from settings search")
+            try require(results.contains { $0.id == .settings(pane.rawValue) }, "\(query) is missing from settings search")
         }
         let original = model.preferences
         let templates = [model.preferences.templates.first { $0.document == nil }!,
@@ -978,10 +1110,82 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                 guard let png = bitmap.representation(using: .png, properties: [:]) else { throw ResourceError.failed }
                 try png.write(to: output.appendingPathComponent("\(language.rawValue)-\(pane.rawValue).png"))
                 try require(abs(view.bounds.width - width) < 1 && abs(view.bounds.height - height) < 1, "Window grew beyond requested size")
+                if pane == .fileTypes {
+                    let saved = store.load()
+                    try await checkFilenameRuleEditor(templateID: sample.id, language: language, output: output)
+                    try require(store.load() == saved, "Cancelling the filename editor changed saved preferences")
+                }
             }
         }
         model.selectedPane = .fileTypes
         print("SETTINGS_REVIEW_CAPTURES \(output.path)")
+    }
+
+    private func checkFilenameRuleEditor(templateID: String, language: AppLanguage, output: URL) async throws {
+        func failure(_ message: String) -> NSError {
+            NSError(domain: "FilenameEditor", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+        }
+        func attribute(_ node: NSObject, _ key: String) -> Any? {
+            node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil
+        }
+        func nodes(_ node: NSObject, depth: Int = 0) -> [NSObject] {
+            guard depth < 30 else { return [] }
+            let children = attribute(node, "accessibilityChildren") as? [NSObject] ?? []
+            return [node] + children.flatMap { nodes($0, depth: depth + 1) }
+        }
+        func find(_ id: String, in view: NSView) -> NSObject? {
+            nodes(view).first { attribute($0, "accessibilityIdentifier") as? String == id }
+        }
+        func press(_ id: String, in view: NSView) async throws {
+            let action = NSSelectorFromString("accessibilityPerformPress")
+            for _ in 0..<50 {
+                if let control = find(id, in: view), control.responds(to: action) {
+                    _ = control.perform(action)
+                    try await Task.sleep(for: .milliseconds(50))
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            throw failure("Missing template control " + id)
+        }
+        // Exercise both widths without altering the page fixtures or persisting a gate change.
+        let originalPreview = model.preferences.templatePreviewEnabled
+        defer { model.preferences.templatePreviewEnabled = originalPreview }
+        model.preferences.templatePreviewEnabled = language == .english
+        guard let content = window.contentView else { throw ResourceError.failed }
+        try await press("templates.\(templateID).edit", in: content)
+        for _ in 0..<50 where window.attachedSheet?.isVisible != true { try await Task.sleep(for: .milliseconds(20)) }
+        guard let sheet = window.attachedSheet, let editor = sheet.contentView else { throw failure("Editor did not open") }
+        for token in ["project", "date"] {
+            try await press("templateEditor.insert." + token, in: editor)
+        }
+        try await Task.sleep(for: .milliseconds(180))
+        let expected = (language == .chinese ? "项目简报" : "Project Brief") + "-FileMint-2026-01-01.md"
+        guard find("templateEditor.defaultProject", in: editor) != nil,
+              let example = find("template.filenameExample", in: editor),
+              nodes(example).contains(where: { node in
+                  ["accessibilityValue", "accessibilityLabel", "accessibilityTitle"].contains {
+                      attribute(node, $0) as? String == expected
+                  }
+              }) else { throw failure("Missing project field or incorrect UTC filename example for " + language.rawValue) }
+
+        editor.layoutSubtreeIfNeeded()
+        sheet.display()
+        guard let bitmap = editor.bitmapImageRepForCachingDisplay(in: editor.bounds) else { throw ResourceError.failed }
+        editor.cacheDisplay(in: editor.bounds, to: bitmap)
+        guard let png = bitmap.representation(using: .png, properties: [:]) else { throw ResourceError.failed }
+        try png.write(to: output.appendingPathComponent("\(language.rawValue)-filename-rule.png"))
+        try await press("templateEditor.insert.year", in: editor)
+        guard let withYear = find("template.filenameExample", in: editor),
+              nodes(withYear).contains(where: { node in
+                  ["accessibilityValue", "accessibilityLabel", "accessibilityTitle"].contains {
+                      attribute(node, $0) as? String == String(expected.dropLast(3)) + "-2026.md"
+                  }
+              }) else { throw failure("Year did not precede the suffix") }
+        try await press("templateEditor.cancel", in: editor)
+        for _ in 0..<50 where window.attachedSheet != nil { try await Task.sleep(for: .milliseconds(20)) }
+        guard window.attachedSheet == nil else { throw failure("Editor did not dismiss") }
+        print("PASS filename editor insertion, UTC example and cancellation in \(language.rawValue)")
     }
 
     private func checkTemplateInspector(store: FileMintPreferencesStore) async throws {

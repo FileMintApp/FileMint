@@ -1,8 +1,8 @@
 ---
 layout: page
 pageClass: filedraw-page
-title: 在线体验 FileDraw 文件抽屉
-description: 在模拟的 16 英寸 MacBook Pro 桌面上试用 FileDraw，切换八个抽屉位置、查找示例文件并快速预览。
+title: FileDraw 文件抽屉交互预览
+description: 在模拟的 MacBook Pro 桌面上体验开发版 FileDraw。调整抽屉位置，搜索示例文件，按空格预览照片。演示不会读取本机文件或剪贴板。
 ---
 
 <script setup>

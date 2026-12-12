@@ -198,7 +198,7 @@ private func checkFileDrawerRootAccess(settings: PreferencesModel, folder: URL) 
 }
 
 @MainActor
-func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsModel, root: URL) async throws {
+func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsModel, root: URL, layoutOnly: Bool = false) async throws {
     func failure(_ detail: String) -> NSError {
         NSError(domain: "FileDrawerQA", code: 1, userInfo: [NSLocalizedDescriptionKey: detail])
     }
@@ -268,8 +268,15 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     let model = controller.model
     controller.toggleFromShortcut()
     try require(!model.presented, "Disabled drawer was shown")
-    try await checkDrawerSettingsControls()
+    if !layoutOnly { try await checkDrawerSettingsControls() }
     var prefs = settings.committedPreferences.fileDrawer
+    if layoutOnly {
+        try settings.rememberedFileAccess.rememberWriteDirectory(folder, expected: folder)
+        prefs.enabled = true
+        prefs.shortcut.isEnabled = false
+        prefs.defaultDirectoryPath = folder.path
+        model.placesVisible = false
+    }
     prefs.animation = .slide
     prefs.width = 1_000
     prefs.fitsDisplayWidth = false
@@ -304,6 +311,27 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         try data.write(to: root.appendingPathComponent("drawer-" + mode + ".png"))
     }
     model.pinned = true
+    if layoutOnly {
+        defer { controller.panel?.close() }
+        try await wait("Could not mount the isolated file list and search field") {
+            guard let host = window.contentView, window.isKeyWindow, model.visibleEntries.count == 3, !model.busy,
+                  let list = views(of: NSCollectionView.self, in: host).first, list.numberOfItems(inSection: 0) == 3,
+                  window.firstResponder === list, !views(of: FileDrawerSearchOutlineView.self, in: host).isEmpty else { return false }
+            return views(of: NSTextField.self, in: host).contains { $0.accessibilityIdentifier() == "drawer.filter" }
+        }
+        guard let host = window.contentView,
+              let list = views(of: NSCollectionView.self, in: host).first,
+              let field = views(of: NSTextField.self, in: host).first(where: { $0.accessibilityIdentifier() == "drawer.filter" }),
+              let outline = views(of: FileDrawerSearchOutlineView.self, in: host).first,
+              let movie = model.entries.first(where: { $0.name == "Large.txt" }) else { throw failure("Missing layout controls") }
+        model.selection = [movie.url]
+        field.selectText(nil)
+        guard let editor = field.currentEditor() as? NSTextView else { throw failure("No filter editor") }
+        editor.insertText("Large", replacementRange: editor.selectedRange())
+        try await wait("Typing did not narrow the listing") { model.visibleEntries.map(\.url) == [movie.url] }
+        try await checkMinimumWidthAndFilter(field, outline, list, movie)
+        return
+    }
     try require(model.directory == nil && window.attachedSheet == nil &&
                 settings.committedPreferences.fileDrawer.defaultDirectoryPath == nil,
                 "Enabling an unconfigured drawer opened a directory or requested broad access")
@@ -1097,8 +1125,13 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     }
     guard let searchEditor = searchField.currentEditor() as? NSTextView else { throw failure("Missing folder search editor") }
     searchEditor.insertText("Large", replacementRange: searchEditor.selectedRange())
-    try await wait("Typing in folder search did not filter the listing") {
-        model.query == "Large" && !model.isSearching && model.visibleEntries.map(\.url) == [movie.url]
+    do {
+        try await wait("Typing in folder search did not filter the listing") {
+            model.query == "Large" && !model.isSearching && model.visibleEntries.map(\.url) == [movie.url]
+        }
+    } catch {
+        print("SEARCH field=\(searchField.stringValue == "Large") editor=\(searchEditor.string == "Large") query=\(model.query == "Large") marked=\(searchEditor.hasMarkedText()) focused=\(searchOutline.isSearchFocused) busy=\(model.busy) searching=\(model.isSearching) rows=\(model.visibleEntries.count)")
+        throw error
     }
     window.sendEvent(try drawerKeyEvent("\u{1b}", 53, []))
     try await wait("Escape after focusing the field directly closed the drawer or cleared the search") {
@@ -1112,7 +1145,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         window.firstResponder === list && model.query == "Large" && model.selection == [movie.url]
     }
     print("PASS drawer keyboard: Command-F and direct search focus, Escape, Return and preview priority")
-    model.query = ""
+    try await checkMinimumWidthAndFilter(searchField, searchOutline, list, movie)
     model.foldersFirst = true
     model.sort = .size
     try await wait("Size sort did not show folders first and the largest file next") {
@@ -1432,6 +1465,58 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     try await checkDimensionEditors()
     try await checkAnimationEffects()
 
+    func checkMinimumWidthAndFilter(_ searchField: NSTextField, _ searchOutline: FileDrawerSearchOutlineView,
+                                    _ list: NSCollectionView, _ movie: FileDrawerEntry) async throws {
+        let original = settings.committedPreferences.fileDrawer
+        let appearance = window.appearance
+        let directory = model.directory
+        let sort = model.sort
+        let direction = model.sortAscending
+        var minimum = original
+        minimum.minimumWidth = 240
+        minimum.width = 240
+        minimum.fitsDisplayWidth = false
+        try require(settings.setFileDrawer(minimum), "Could not set minimum drawer width")
+        try await wait("Minimum drawer width squeezed the search field") {
+            abs(window.frame.width - 240) < 1 && searchField.bounds.width >= 110 && searchField.bounds.width < 200
+        }
+        for id in ["drawer.new", "drawer.pin", "drawer.close", "drawer.path.copy", "drawer.sort", "drawer.view",
+                   "drawer.clearSearch", "drawer.count", "drawer.actions", "drawer.shortcuts", "drawer.autoPreview"] {
+            guard let control = axElement(id), control.responds(to: NSSelectorFromString("accessibilityFrame")),
+                  let frame = (control.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue,
+                  frame.width > 0, frame.minX >= window.frame.minX - 1, frame.maxX <= window.frame.maxX + 1 else {
+                throw failure("Drawer control outside the 240 pt window: " + id)
+            }
+        }
+        window.appearance = NSAppearance(named: .aqua)
+        try captureDrawer("minimum-filter")
+        try await press("drawer.clearSearch")
+        try await wait("Clearing the filter did not preserve the selected result and restore editing") {
+            model.query.isEmpty && !model.isSearching && model.visibleEntries.count == 3
+                && model.selection == [movie.url] && model.directory == directory && model.sort == sort
+                && model.sortAscending == direction && searchField.stringValue.isEmpty && searchOutline.isSearchFocused
+                && axElement("drawer.clearSearch") == nil
+        }
+        guard let editor = searchField.currentEditor() as? NSTextView else { throw failure("Missing cleared field editor") }
+        editor.insertText("no-such-entry", replacementRange: editor.selectedRange())
+        try await wait("Missing empty search state") {
+            !model.isSearching && model.visibleEntries.isEmpty && axElement("drawer.noMatches") != nil
+        }
+        window.appearance = NSAppearance(named: .darkAqua)
+        try captureDrawer("minimum-no-matches-dark")
+        try await press("drawer.clearSearch")
+        try await wait("Clearing a no-match query did not restore the listing") {
+            model.query.isEmpty && !model.isSearching && searchOutline.isSearchFocused
+                && (searchField.currentEditor() as? NSTextView)?.string == "" && model.visibleEntries.count == 3
+        }
+        window.appearance = appearance
+        try require(settings.setFileDrawer(original), "Could not restore drawer width")
+        model.selection = [movie.url]
+        window.sendEvent(try drawerKeyEvent("\u{1b}", 53, []))
+        try await wait("Escape after clearing the filter did not return to files") { window.firstResponder === list }
+        print("PASS drawer minimum width, active and empty search clearing, selection, order and field focus")
+    }
+
     func checkContinuousPreview() async throws {
         let previousSelection = model.selection
         let pinned = model.pinned
@@ -1446,11 +1531,16 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             model.previewURL == targetFile.url && controller.previewPanel?.isVisible == true && window.firstResponder === list
         }
         guard let preview = controller.previewPanel else { throw failure("Missing continuous preview pane") }
+        let count = model.visibleEntries.count
+        try require(preview.title.contains(targetFile.name) && preview.title.hasSuffix("\(index + 1) / \(count)"),
+                    "Preview did not name the file and its position in the result list")
         list.keyDown(with: try drawerKeyEvent("\u{f701}", 125, []))
         try await wait("Down closed the manual preview or showed the wrong item") {
             model.selection == [next.url] && model.previewURL == next.url && controller.previewPanel === preview
                 && window.firstResponder === list
         }
+        try require(preview.title.contains(next.name) && preview.title.hasSuffix("\((index + 1) % count + 1) / \(count)"),
+                    "Preview title did not follow the visible selection")
         model.pinned = false
         window.sendEvent(try drawerKeyEvent("\t", 48, []))
         try await wait("Tab did not focus the manual preview while the drawer was unpinned") {
@@ -1487,6 +1577,9 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             checkDiskRootAccess: checkFixtureGrant).environmentObject(settings))
         host.sizingOptions = []
         owner.contentView = host
+        // Activation at fixture startup is asynchronous. Establish the settings
+        // host before inspecting controls, without interfering with drawer focus.
+        NSApp.activate(ignoringOtherApps: true)
         owner.makeKeyAndOrderFront(nil)
         defer {
             controller.panel?.close()
@@ -1494,6 +1587,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             owner.close()
         }
 
+        try await wait("The isolated settings host did not become key") { owner.isKeyWindow }
         try await wait("Open File Drawer was not disabled while the module was off") {
             guard let button = axElement("drawer.open", in: host),
                   button.responds(to: NSSelectorFromString("isAccessibilityEnabled")) else { return false }

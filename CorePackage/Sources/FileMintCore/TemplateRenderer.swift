@@ -18,6 +18,18 @@ public enum TemplateRenderer {
         let source = template.content as NSString
         let matches = tokenPattern.matches(in: template.content, range: NSRange(location: 0, length: source.length))
         guard !matches.isEmpty else { return template.content }
+        return substitute(in: source, matches: matches) { token in
+            switch token {
+            case "fileName": context.fileName
+            case "date": formattedDate(context.createdAt)
+            case "isoDate": isoDate(context.createdAt)
+            default: year(context.createdAt)
+            }
+        }
+    }
+
+    static func substitute(in source: NSString, matches: [NSTextCheckingResult],
+                           resolve: (String) throws -> String) rethrows -> String {
         let output = NSMutableString(capacity: source.length)
         var consumedLength = 0
         var replacements: [String: String] = [:]
@@ -30,12 +42,7 @@ public enum TemplateRenderer {
             let replacement: String
             if let cached = replacements[token] { replacement = cached }
             else {
-                switch token {
-                case "fileName": replacement = context.fileName
-                case "date": replacement = formattedDate(context.createdAt)
-                case "isoDate": replacement = isoDate(context.createdAt)
-                default: replacement = year(context.createdAt)
-                }
+                replacement = try resolve(token)
                 replacements[token] = replacement
             }
             output.append(replacement)
@@ -45,7 +52,7 @@ public enum TemplateRenderer {
         return output as String
     }
 
-    private static func formattedDate(_ date: Date) -> String {
+    static func formattedDate(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
@@ -59,7 +66,7 @@ public enum TemplateRenderer {
         return formatter.string(from: date)
     }
 
-    private static func year(_ date: Date) -> String {
+    static func year(_ date: Date) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         return String(calendar.component(.year, from: date))

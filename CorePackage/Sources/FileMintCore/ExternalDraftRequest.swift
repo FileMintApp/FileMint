@@ -106,11 +106,18 @@ public struct ExternalDraftRequest: Equatable, Sendable {
             }
             draft.updateContent(text)
         }
-        let suggestedName = templates.first { $0.id == draft.selectedTemplateID }?.suggestedFileName
-            ?? "Untitled.\(draft.extensionInput)"
-        guard let fileName = FilenamePolicy.fileName(name ?? suggestedName, applyingFileExtension: draft.extensionInput) else {
-            throw ExternalInvocationError.invalidFilename
-        }
+        let selected = templates.first { $0.id == draft.selectedTemplateID }
+        let fileName: String
+        do {
+            let proposed = try name ?? selected?.resolvedFileName(capturedAt: capturedAt) ?? "Untitled.\(draft.extensionInput)"
+            guard let normalized = FilenamePolicy.fileName(proposed, applyingFileExtension: draft.extensionInput) else {
+                throw ExternalInvocationError.invalidFilename
+            }
+            fileName = normalized
+        } catch FilenameRuleError.missingProject {
+            // The panel collects this input without ever offering a placeholder for saving.
+            fileName = ""
+        } catch { throw ExternalInvocationError.invalidFilename }
         return ExternalDraftSeed(fileName: fileName, draft: draft, hasExplicitName: name != nil)
     }
 }

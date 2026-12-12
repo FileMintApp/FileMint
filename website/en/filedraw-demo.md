@@ -1,8 +1,8 @@
 ---
 layout: page
 pageClass: filedraw-page
-title: Try the FileDraw File Drawer Online
-description: Try FileDraw on a simulated 16-inch MacBook Pro desktop. Switch between eight drawer positions, find sample files, and preview them.
+title: FileDraw interactive preview
+description: Try a development preview of FileDraw on a simulated MacBook Pro. Move the drawer, search sample files and press Space to preview photos. Your files and clipboard stay private.
 ---
 
 <script setup>

@@ -4,6 +4,7 @@ public enum TemplateWorkflowText: Hashable, Sendable {
     case copy, copySuffix, preview, previewEnabled, previewHint, openingEnabled, openingHint
     case none, reveal, defaultApp, selectedApp, followTemplate, chooseApp, unresolvedApp
     case createAndOpen, editContent, resultPreview, exampleContext, loading, unavailablePreview
+    case projectName, useFilenameRule, manualFilename, generatedFilename
     case savedOpenFailed, savedUnavailable, retryOpen
     case openingApplicationUnavailable, applicationOpenFailed, defaultApplicationOpenFailed
     case importMenu, importPackage, exportPackage, exportSelection, selected, enabled, all, custom
@@ -34,6 +35,10 @@ public enum TemplateWorkflowText: Hashable, Sendable {
         case .exampleContext: pair = ("Example · 2026-01-01 00:00:00 UTC · requested filename", "示例 · 2026-01-01 00:00:00 UTC · 请求文件名")
         case .loading: pair = ("Loading preview…", "正在加载预览…")
         case .unavailablePreview: pair = ("Preview unavailable", "预览不可用")
+        case .projectName: pair = ("Project", "项目名称")
+        case .useFilenameRule: pair = ("Use Rule", "恢复规则")
+        case .manualFilename: pair = ("Manual filename", "已手动命名")
+        case .generatedFilename: pair = ("Generated filename", "按规则生成文件名")
         case .savedOpenFailed: pair = ("File saved, but could not open", "文件已保存，但未能打开")
         case .savedUnavailable: pair = ("The saved file is missing or changed.", "已保存的文件不存在或已发生变化。")
         case .openingApplicationUnavailable: pair = ("The application is unavailable or has changed. Choose the application again.", "应用不可用或已发生变化，请重新选择应用。")

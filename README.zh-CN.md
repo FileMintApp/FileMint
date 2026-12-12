@@ -1,34 +1,39 @@
-<p align="center"><img src="Resources/IconSource/FileMint-AppIcon-1024.png" width="80" height="80" alt=""></p>
+<p align="center">
+  <a href="README.md" lang="en">English</a> &nbsp; · &nbsp; <strong>简体中文</strong>
+</p>
+
+<p align="center"><img src="Resources/IconSource/FileMint-AppIcon-1024.png" width="88" height="88" alt=""></p>
 <h1 align="center">FileMint</h1>
-<p align="center"><strong>用 FileDraw，把常用文件夹放在 Mac 屏幕边缘。</strong><br>写项目简报时，从抽屉里找出参考照片，按空格预览，再拷贝路径。<br>回到 Finder，在项目文件夹里右键选个模板，就能开始写下一份。</p>
-<p align="center"><a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>下载 DMG</strong></a> · <a href="https://filemintapp.github.io/FileMint/filedraw-demo.html">在线体验 FileDraw</a> · <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo">观看 21 秒演示</a> · <a href="https://filemintapp.github.io/FileMint/">官网</a> · <a href="README.md" lang="en">English</a></p>
-<p align="center"><sub>M 系列 Mac · macOS 13.0 及以上 · 个人及非商业使用免费</sub></p>
+<p align="center">
+  <strong>项目文件夹，就在 Mac 屏幕边缘。</strong><br>
+  写到一半想查资料，拉开 FileDraw 就能看。<br>
+  要写下一份简报，在 Finder 里选个模板就能开始。
+</p>
+<p align="center">
+  <a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>下载 Mac 版</strong></a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/filedraw-demo.html"><strong>在线体验 FileDraw</strong></a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo">观看 21 秒实机演示</a>
+</p>
+<p align="center">
+  <sub>M 系列 Mac &nbsp; · &nbsp; macOS 13.0 及以上 &nbsp; · &nbsp; 非商业使用免费</sub>
+</p>
 
-<p align="center"><a href="https://filemintapp.github.io/FileMint/#file-drawer-demo"><img src="website/public/images/current/workspaces-zh.jpg" width="960" alt="播放 FileDraw 演示。海岸桌面上并排显示项目简报的创建草稿和浏览「海岸手记」文件夹的抽屉。"></a><br><sub>点图观看 FileDraw 演示 ↗ · 本页截图取自当前源码构建的原生应用。</sub></p>
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/"><img src="website/public/images/current/workspaces-zh.jpg" width="960" alt="Mac 桌面上，项目简报的创建草稿和打开「海岸手记」文件夹的 FileDraw 并排显示"></a><br>
+  <sub>截图来自开发版的原生 Mac 窗口，使用示例文件与设置。</sub>
+</p>
 
-## FileDraw
-
-网页演示使用示例文件。可以试试从不同位置打开、收起抽屉，在文件夹内按名称筛选，再按空格快速查看文件。
-
-在 FileMint 的「扩展功能 → 文件抽屉」中开启抽屉。保持 FileMint 运行，按 **Control + Option + D（⌃⌥D）** 唤出抽屉，从侧栏进入需要的文件夹，首次访问时按提示授权。想一边写文档一边对照资料，可以固定抽屉，切换 App 时它会留在原处。
-
-这段 21 秒的英文界面录屏从打开抽屉开始。进入文件夹，按 **⌘F** 用文件名筛选，按**空格**快速查看，再用 **⌘K** 打开选中项的操作。最后是抽屉收起，再从屏幕边缘展开。
-
-[观看新版界面演示](https://filemintapp.github.io/FileMint/#file-drawer-demo) · [下载 MP4](website/public/videos/filedraw-walkthrough-en.mp4) · [抽屉设置与快捷键](https://filemintapp.github.io/FileMint/guide.html#file-drawer)
-
-<details>
-<summary>在 GitHub 内播放旧版界面演示</summary>
-
-https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
-
-[旧版录屏 MP4](website/public/videos/file-drawer-en.mp4)
-
-</details>
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/">官网</a> &nbsp; · &nbsp;
+  <a href="#安装-filemint">安装</a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/guide.html">使用指南</a> &nbsp; · &nbsp;
+  <a href="#文件名规则">开发预览</a> &nbsp; · &nbsp;
+  <a href="https://github.com/FileMintApp/FileMint/issues">反馈</a>
+</p>
 
 ## 安装 FileMint
 
-1. [下载最新正式版 DMG](https://github.com/FileMintApp/FileMint/releases/latest)，将 FileMint 拖入「应用程序」后打开。当前安装包已使用 Developer ID 签名，通过 Apple 公证，并附有公证票据。
-2. 打开 FileMint 后，点「新建文件…」即可试写一份草稿。要使用右键菜单，请在系统设置中启用 FileMint 的 Finder 扩展，再到「Finder 与文件夹」选择菜单显示范围。文件抽屉可单独开启，默认关闭。
+[下载最新正式版 DMG](https://github.com/FileMintApp/FileMint/releases/latest)，把 **FileMint** 拖进「应用程序」后打开。安装包已使用 Developer ID 签名，通过 Apple 公证并附有公证票据。
 
 首次安装也可以使用 [FileMint 官方 Homebrew tap](https://github.com/FileMintApp/homebrew-tap)。
 
@@ -36,53 +41,112 @@ https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
 brew install --cask filemintapp/tap/filemint
 ```
 
-[Finder 首次设置](https://filemintapp.github.io/FileMint/guide.html#先完成首次设置) · [Intel Mac、旧版安装包及下载校验](docs/INSTALL.md)
+[安装指南](https://filemintapp.github.io/FileMint/install.html) &nbsp; · &nbsp; [Intel Mac、旧版兼容性与下载校验](docs/INSTALL.md)
 
-## 在项目文件夹里写下第一行
+## FileDraw
 
-在已配置的 Finder 文件夹空白处右键，选择「新建文件 → Markdown (.md)」，新文件就会出现在这里。要先命名、更换保存位置或写上几行内容，可以从同一菜单选择「新建文件…」。
+**边写边看，资料就在文档旁边。** 固定抽屉，打开项目文件夹，按空格快速查看照片。用方向键翻到想要的那张，再把路径拷贝回文档。
 
-<p align="center"><img src="website/public/images/current/templates-zh.webp" width="860" alt="模板与类型页面选中了「项目简报」，右侧预览显示 Markdown 格式的采风计划和清单"></p>
+<p align="center">
+  <a href="website/public/images/current/drawer-zh.webp"><img src="website/public/images/current/drawer-zh.webp" width="30%" alt="文件抽屉左侧是常用位置，右侧是「海岸手记」的文件列表"></a>
+  &nbsp;
+  <a href="website/public/images/current/drawer-search-zh.webp"><img src="website/public/images/current/drawer-search-zh.webp" width="30%" alt="输入「项目」后，当前文件夹里只显示项目简报和项目清单"></a>
+  &nbsp;
+  <a href="website/public/images/current/drawer-actions-zh.webp"><img src="website/public/images/current/drawer-actions-zh.webp" width="30%" alt="选中「项目简报.md」后可预览、重命名或拷贝路径"></a>
+</p>
+<p align="center"><kbd>⌘</kbd> <kbd>F</kbd> 筛选当前文件夹 &nbsp; · &nbsp; <kbd>空格</kbd> 快速查看 &nbsp; · &nbsp; <kbd>⌘</kbd> <kbd>K</kbd> 操作所选文件</p>
 
-**把每次都要写的部分存成模板。** 在「模板与类型」里把项目简报的小标题、待办清单存成 Markdown 模板。要沿用周报的排版或预算表的格式，也可以导入现成的 Word 文档或 Excel 工作簿。下次新建时会得到独立副本。每种格式都能设默认模板，可以用 `.filemint-templates` 分享，也能指定创建后用哪个 App 打开。
+**在 Mac 上开启。** 文件抽屉默认关闭。在 **扩展功能 → 文件抽屉** 开启后，保持 FileMint 运行，按 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>D</kbd>（Control + Option + D）唤出抽屉。选一个文件夹，按系统提示授权。屏幕的四条边、四个角都能放置抽屉。
+
+**在浏览器里体验。** [打开交互演示](https://filemintapp.github.io/FileMint/filedraw-demo.html)，换个位置拉开抽屉，试试筛选和预览。网页只使用示例文件，不访问你 Mac 上的文件和剪贴板。
+
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo"><img src="website/public/images/current/walkthrough-poster.webp" width="540" alt="播放 FileDraw 实机演示，画面正在快速查看发布清单"></a><br>
+  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo"><strong>观看 FileDraw 实机演示</strong></a> &nbsp; · &nbsp;
+  <a href="website/public/videos/filedraw-walkthrough-en.mp4">下载 MP4</a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/guide.html#file-drawer">设置与快捷键</a>
+</p>
+
+这段 21 秒的无声录屏使用英文界面，画面会标出每一步的按键。从进入文件夹、筛选文件，到快速查看、选择操作，最后收起抽屉，再从屏幕边缘唤出。
 
 <details>
-<summary>查看「新建文件」面板</summary>
+<summary>在 GitHub 内播放旧版 FileDraw 界面演示</summary>
 
-<p align="center"><img src="website/public/images/current/create-zh.webp" width="500" alt="「新建文件」面板已填好「项目简报.md」和目标文件夹，下方显示采风计划的 Markdown 内容"></p>
+https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
 
-按 **⌘↩** 创建，按 **Esc** 取消。拷贝过一段文字时，选择「从剪贴板新建…」即可继续编辑；拷贝的是截图时，选择「图片粘贴为文件…」可先预览，再保存为 PNG。
+[旧版录屏 MP4](website/public/videos/file-drawer-en.mp4)
 
 </details>
 
-## 处理手头的文件
+## 快捷搜索
 
-| 想做什么 | 在 FileMint 中怎么做 |
+**输入「项目」，新稿和旧资料都找得到。** 选「项目简报」模板，打开一份新草稿。选收藏过的文件，直接在 Finder 中定位。
+
+<p align="center">
+  <a href="website/public/images/current/search-zh.webp"><img src="website/public/images/current/search-zh.webp" width="580" alt="快捷搜索中输入「项目」，结果包含一个模板和两份收藏的文件"></a>
+</p>
+
+在 FileMint 中按 <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd>，可以找新建操作、已启用的模板、常用文件与文件夹，以及设置页。想在其他 App 里随时搜索，可到 **通用 → 快捷搜索** 开启全局快捷键。它默认关闭，建议组合为 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>K</kbd>，也可以自行录制，在 FileMint 运行时生效。
+
+[快捷搜索指南](https://filemintapp.github.io/FileMint/guide.html#用快捷搜索找到操作、模板和设置) &nbsp; · &nbsp; [在 macOS 13.3 及以上使用快捷指令或 Raycast](docs/SHORTCUTS_AND_LAUNCHERS.zh-CN.md)
+
+## 在 Finder 当前目录新建文档
+
+[启用 Finder 扩展](https://filemintapp.github.io/FileMint/guide.html#先完成首次设置)，在「Finder 与文件夹」中选好工作目录。在文件夹空白处点右键，选择 **新建文件 → Markdown (.md)**，文件就建在这里。遇到同名文件，默认自动编号。
+
+<p align="center">
+  <a href="website/public/images/current/templates-zh.webp"><img src="website/public/images/current/templates-zh.webp" width="55%" alt="「模板与类型」中选中「项目简报」，右侧显示 Markdown 小标题和清单"></a>
+  &nbsp;
+  <a href="website/public/images/current/create-zh.webp"><img src="website/public/images/current/create-zh.webp" width="39%" alt="「新建文件」面板中可以核对文件名、保存位置与正文"></a>
+</p>
+
+- **沿用熟悉的格式。** 在「模板与类型」保存常用小标题，或者导入 Word 文档、Excel 工作簿。每次新建都得到独立副本。可以为每种格式指定默认模板，也可以用 `.filemint-templates` 模板包分享。
+- **先写几行再保存。** 在 Finder 或 FileMint 中选择「新建文件…」，填写名称、保存位置和正文。按 <kbd>⌘</kbd> <kbd>↩</kbd> 创建，按 <kbd>Esc</kbd> 取消。还可以指定创建后用哪个 App 打开。
+- **把剪贴板内容存成文件。** 拷贝文字后，选「从剪贴板新建…」继续编辑。拷贝截图后，选「图片粘贴为文件…」预览，再保存为 PNG。
+
+[Finder 右键新建文件](https://filemintapp.github.io/FileMint/new-file.html) &nbsp; · &nbsp; [复用 Word 与 Excel 模板](https://filemintapp.github.io/FileMint/guide.html#create-word-excel-in-finder)
+
+## 文件名规则
+
+> **开发预览** · 该功能尚未包含在正式版中。
+
+给文本或 Office 模板设好命名规则。比如项目叫「海岸手记」，在 UTC 时间 2026 年 1 月 1 日使用 `{{project}}-{{date}}.md`，预览的文件名就是 **海岸手记-2026-01-01.md**。
+
+<p align="center">
+  <a href="website/public/images/current/filename-rule-zh.webp"><img src="website/public/images/current/filename-rule-zh.webp" width="560" alt="模板编辑器中可以插入日期、年份和项目，填写默认项目并实时查看文件名示例"></a>
+</p>
+
+日期 `{{date}}` 和年份 `{{year}}` 都按 UTC 计算。项目名 `{{project}}` 可以预设，也能只为这份草稿改一次。项目名留空时，从 Finder 快速创建也会先打开草稿，等你补全并确认。手填完整文件名会覆盖本次规则。[了解文件名规则](https://filemintapp.github.io/FileMint/guide.html#filename-rules)
+
+## 整理和校验文件
+
+**给一组照片统一编号。** [批量重命名](https://filemintapp.github.io/FileMint/guide.html#批量重命名)并排预览新旧名称，保护扩展名，遇到冲突会阻止提交。最近一次成功的批量改名可以撤销。支持本地可写 APFS 卷上同一文件夹中的 2–1,000 个文件或文件夹。
+
+**核对刚下载的文件。** [文件信息](https://filemintapp.github.io/FileMint/guide.html#文件信息与校验值)先显示文件大小、位置和日期。点击「计算」后，可以拷贝 SHA-256 校验值，或粘贴发布方提供的值进行比对。
+
+<p align="center">
+  <a href="website/public/images/current/rename-zh.webp"><img src="website/public/images/current/rename-zh.webp" width="54%" alt="批量重命名窗口中，七张海岸照片的新旧文件名并排显示"></a>
+  &nbsp;
+  <a href="website/public/images/current/info-zh.webp"><img src="website/public/images/current/info-zh.webp" width="39%" alt="文件信息窗口显示 SHA-256 校验结果，可以拷贝或比对"></a>
+</p>
+
+| 想做什么 | 从这里开始 |
 | --- | --- |
-| 找到模板或常用项目 | 在应用内按 **⌘⇧K** 呼出「快捷搜索」，可以找新建操作、已启用模板、收藏的文件与文件夹，以及设置页。在「通用」开启全局快捷键后，其他 App 中也能唤出。 |
-| 用编辑器或终端打开目录 | 在「使用 App 打开」里添加应用，以后就能从 Finder 菜单把选中的项目或当前文件夹交给它。 |
-| 给一批照片统一编号 | 用「批量重命名」逐行对照原名与新名，处理冲突后再执行，也可撤销最近一次成功操作。支持本地可写 APFS 上同一文件夹里的 2–1,000 个项目。 |
-| 校验下载，或拷贝文本内容 | 在「文件信息」中计算 SHA-256，再与发布方提供的值比对。遇到代码或纯文本，可用「拷贝文件内容」读取全文。源文件和解码后的文本各限 8 MiB。 |
-| 把图片处理好再分享 | 转换格式、压缩、缩放、拼接、生成图标、用 OCR 提取文字，或移除隐私元数据。图片在本机处理，保留原图。 |
+| 拷贝整份文本 | [拷贝文件内容](https://filemintapp.github.io/FileMint/guide.html#拷贝文件内容)一次读取一个本地文本文件，源文件和解码后的文本各限 8 MiB。 |
+| 在终端打开目录 | 在[使用 App 打开](https://filemintapp.github.io/FileMint/guide.html#用自己的-app-打开项目或当前文件夹)中添加终端或编辑器。在 Finder 文件夹空白处或选中项目上点右键，就能交给它打开。 |
+| 处理要分享的图片 | [资源工具](https://filemintapp.github.io/FileMint/guide.html#处理图片与提取文字)支持转换格式、压缩、缩放、拼接、生成图标、OCR 提取文字和移除隐私元数据。原图会保留。 |
 
-[文件与图片操作指南](https://filemintapp.github.io/FileMint/guide.html) · [macOS 13.3 及以上使用快捷指令和 Raycast 打开草稿](docs/SHORTCUTS_AND_LAUNCHERS.zh-CN.md)
+「批量重命名」「文件信息」和「拷贝文件内容」默认关闭，在 **扩展功能 → 文件（夹）工具** 中按需开启。图片工具可以在 FileMint 里直接使用，也可以单独开启 Finder 菜单。
 
 ## 隐私
 
-FileMint 无需账户，不收集使用统计。文件创建、文档模板存储、校验值计算和图片处理都在 Mac 上完成。抽屉只浏览你打开的文件夹，选择粘贴或从剪贴板新建时才会读取其中的内容。已保存的目录授权可在「文件访问」中管理。
+FileMint 无需账户，不收集使用统计。文件创建、导入的 Office 模板、校验值计算和图片处理都留在 Mac 上。抽屉按需读取你打开的文件夹。只有在你选择粘贴或剪贴板操作时才会读取剪贴板。已保存的目录授权可以在「文件访问」中管理。
 
-Finder 扩展离线运行。主应用运行期间，自动检查最多每七天向 GitHub 查询一次更新。你可以在「通用」关闭自动检查，并自行决定何时下载。[隐私政策](PRIVACY.md)
+Finder 扩展离线运行。主应用运行期间，默认每七天最多向 GitHub 自动查询一次更新信息。你可以在「通用」关闭自动检查，并自行决定何时下载。[隐私政策](PRIVACY.md)
 
 ## 接下来的计划
 
 <!-- #region roadmap -->
-<div class="roadmap-group">
-
-### 模板与命名
-
-- [ ] **文件名规则** — 用日期、项目名称等生成模板的默认文件名，创建前预览最终名称。
-
-</div>
 <div class="roadmap-group">
 
 ### 项目目录

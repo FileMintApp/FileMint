@@ -1,13 +1,22 @@
 ---
 title: 安装 FileMint
 description: 在 M 系列 Mac 上用 DMG 或 Homebrew 安装 FileMint，设置 Finder 菜单与文件夹授权，并了解后续更新方式。
+pageClass: install-page
 ---
+
+<!--@include: ./guide.md#doc-pages-->
 
 # 安装 FileMint
 
-当前正式版适用于 **M 系列 Mac，macOS 13.0 或更新版本**。快捷指令和启动器集成单独要求 macOS 13.3 或更新版本。[查看快捷指令与启动器说明](https://github.com/FileMintApp/FileMint/blob/main/docs/SHORTCUTS_AND_LAUNCHERS.zh-CN.md)
+正式版适用于 **M 系列 Mac，macOS 13.0 或更新版本**。首次安装可以下载安装包，也可以用 Homebrew。
 
-<LatestRelease lang="zh" />
+<div class="doc-actions">
+  <LatestRelease lang="zh" />
+  <a href="#使用-homebrew-安装">用 Homebrew 安装</a>
+  <a href="#后续更新">升级已有版本</a>
+</div>
+
+[快捷指令与启动器](https://github.com/FileMintApp/FileMint/blob/main/docs/SHORTCUTS_AND_LAUNCHERS.zh-CN.md)需 macOS 13.3 或更新版本。Intel Mac 请查看[旧版兼容说明](#后续更新)。
 
 ## 首次安装
 
@@ -27,9 +36,14 @@ brew install --cask filemintapp/tap/filemint
 
 ### 在 Finder 里开始使用
 
-打开 FileMint 的 **Finder 与文件夹** 启用扩展，并选择哪些目录显示菜单。然后在 Finder 中打开一个工作文件夹，在空白处右键选择 **新建文件**。首次写入需要授权时，在 macOS 选择器中确认工作目录。Homebrew 安装同样需要这些步骤。[查看首次设置指南](./guide#先完成首次设置)
+两种安装方式都需要手动启用 Finder 扩展。
 
-文档模板和剪贴板操作都可直接试用。导入 Word 或 Excel 文档时会在本机保存独立副本；拷贝一张截图后，只有选择 **图片粘贴为文件…** 才会读取图片，核对预览后点击 **创建** 即保存为 PNG。[查看创建与模板用法](./guide#在当前位置创建文件)
+1. 打开 FileMint 的 **Finder 与文件夹**，按提示启用扩展并选择哪些目录显示菜单。
+2. 在 Finder 打开工作文件夹，在空白处右键选择 **新建文件**。首次写入需要授权时，在 macOS 选择器中确认工作目录。
+
+[查看首次设置指南](./guide#先完成首次设置) · [查看右键菜单示例](./new-file)
+
+文档模板和剪贴板操作也可以直接在主应用里试用。导入 Word 或 Excel 文档时，FileMint 会在本机保存独立副本。拷贝截图后，只有选择 **图片粘贴为文件…** 才会读取图片。核对预览后点击 **创建**，即可保存为 PNG。[查看创建与模板用法](./guide#在当前位置创建文件)
 
 ## 后续更新
 

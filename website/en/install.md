@@ -1,13 +1,22 @@
 ---
 title: Install FileMint
 description: Install FileMint on an M-series Mac using a DMG or Homebrew, set up the Finder menu and folder access, and manage future updates.
+pageClass: install-page
 ---
+
+<!--@include: ./guide.md#doc-pages-->
 
 # Install FileMint
 
-The current stable release runs on **M-series Macs with macOS 13.0 or later**. Shortcuts and launcher integrations require macOS 13.3 or later. [See Shortcuts and launchers](https://github.com/FileMintApp/FileMint/blob/main/docs/SHORTCUTS_AND_LAUNCHERS.md).
+The stable release runs on **M-series Macs with macOS 13.0 or later**. For your first install, download the DMG or use Homebrew.
 
-<LatestRelease lang="en" />
+<div class="doc-actions">
+  <LatestRelease lang="en" />
+  <a href="#install-with-homebrew">Use Homebrew</a>
+  <a href="#later-updates">Update an existing install</a>
+</div>
+
+[Shortcuts and launcher integrations](https://github.com/FileMintApp/FileMint/blob/main/docs/SHORTCUTS_AND_LAUNCHERS.md) require macOS 13.3 or later. On an Intel Mac, see [older release requirements](#later-updates).
 
 ## First install
 
@@ -27,7 +36,12 @@ brew install --cask filemintapp/tap/filemint
 
 ### Start using Finder
 
-In FileMint, open **Finder & Folders** to enable the extension and choose where its menu appears. Open a working folder in Finder, right-click its background and choose **New File**. If the first write needs permission, confirm the requested folder in the macOS picker. The same setup applies to Homebrew installs. [Follow the Finder setup steps](./guide#complete-the-first-time-setup).
+Both installation methods require you to enable the Finder extension.
+
+1. In FileMint, open **Finder & Folders** to enable the extension and choose where its menu appears.
+2. Open a working folder in Finder, right-click its background and choose **New File**. If the first write needs permission, confirm the requested folder in the macOS picker.
+
+[Follow the setup steps](./guide#complete-the-first-time-setup) · [See the Finder menu](./new-file)
 
 You can try document templates and clipboard actions directly in the app. Importing a Word or Excel document stores an independent copy on your Mac. After copying a screenshot, choose **Paste Image as File…** to read it, review the preview and click **Create** to save a PNG. [See files and templates](./guide#create-a-file-where-you-are).
 

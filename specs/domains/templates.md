@@ -185,3 +185,24 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - Implementation entry points: `CorePackage/Sources/FileMintCore/FileTemplate.swift`, `DocumentTemplateStore.swift`, `OfficeDocumentValidator.swift`, `TemplateRenderer.swift`, `CustomFileDraft.swift`; type editing in `App/FileMint/TypesPane.swift` and `PreferencesModel.swift`.
 - Verification: [Core checks](../verification/core.md); native type editing in [Finder QA](../../docs/FINDER_QA.md#types-and-preferences).
 - Expand context only when needed: Load [creation](creation.md) for filename, suffix, token or content semantics; [startup](startup.md) if unrelated saved preferences or migration defaults are affected.
+
+## Filename rules
+
+- Text and Office templates can use a filename rule in their default name. Provide
+  insertion controls, an editable pattern, a live filename example with UTC date
+  information and inline validation in the template editor. When the pattern uses
+  `{{project}}`, offer an optional default project. Without one, label the example
+  as a sample using FileMint (or X if space is limited) and request the project when creating. Never store
+  a sample as a user's default.
+- Keep the suffix separate and literal, append it once, and replace a previous
+  complete suffix on format changes. Reject unsupported, unmatched or nested
+  double-brace tokens and unsafe rule inputs before saving. Keep the draft intact.
+  Use [creation](creation.md#filename-resolution) for expansion and validation.
+- A missing rule means a literal filename, including in older settings, old
+  packages and imported document names. A rule can be enabled for those names.
+  Copy, save, reload and template exchange preserve the rule and default project
+  alongside the pattern. The V1 template record may include a strict optional
+  `filenameRule` object with only an optional string `defaultProject`; omit it
+  for literal names. Treat changed naming metadata as a template conflict.
+- Filename examples are independent of the content preview switch. Gated content
+  previews use that same example filename and the existing fixed UTC instant.

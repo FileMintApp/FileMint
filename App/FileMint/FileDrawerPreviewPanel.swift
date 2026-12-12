@@ -90,7 +90,7 @@ final class FileDrawerPreviewPanel: NSPanel {
     }
 
     func display(_ value: FileDrawerManualPreview, grant: FileDrawerGrant?, model: FileDrawerModel) {
-        title = "(value.entry.name)   (value.index + 1) / (value.count)"
+        title = "\(value.entry.name)   \(value.index + 1) / \(value.count)"
         previous.setAccessibilityLabel(model.text("Previous File", "上一项"))
         next.setAccessibilityLabel(model.text("Next File", "下一项"))
         previous.isEnabled = value.count > 1

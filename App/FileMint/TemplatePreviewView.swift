@@ -95,7 +95,7 @@ final class TemplatePreviewSurface: NSView {
         key = template; contextDate = capturedAt; self.language = language
         if template.document == nil {
             state = "available"
-            text.string = CreationContentResolver.text(template: template, fileName: template.suggestedFileName, mode: .template, capturedAt: capturedAt)
+            text.string = CreationContentResolver.text(template: template, fileName: template.exampleFileName, mode: .template, capturedAt: capturedAt)
             return
         }
         state = "loading"; text.string = TemplateWorkflowText.loading.text(language)

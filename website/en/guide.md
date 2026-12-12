@@ -4,17 +4,46 @@ description: Browse files in FileDraw, create documents in the current Finder fo
 pageClass: guide-page
 ---
 
+<script setup>
+import { withBase } from 'vitepress'
+</script>
+
+<!-- #region doc-pages -->
+<nav class="doc-pages" aria-label="FileMint documentation">
+  <a href="./install.html" :aria-current="$frontmatter.pageClass === 'install-page' ? 'page' : undefined">Install</a>
+  <a href="./new-file.html" :aria-current="$frontmatter.pageClass === 'new-file-page' ? 'page' : undefined">New File</a>
+  <a href="./guide.html" :aria-current="$frontmatter.pageClass === 'guide-page' ? 'page' : undefined">Guide</a>
+  <a href="./privacy.html" :aria-current="$frontmatter.pageClass === 'privacy-page' ? 'page' : undefined">Privacy</a>
+</nav>
+<!-- #endregion doc-pages -->
+
 # FileMint User Guide
 
-Looking for a file? Start with [FileDraw](#file-drawer). To start writing in the folder you already have open, [enable the Finder menu](#complete-the-first-time-setup), then [create a file](#create-a-file-where-you-are). New to FileMint? [Install the app](./install).
+Open a folder from the edge of your screen, start a document in Finder or find a template from the keyboard. Pick a task to get started.
+
+<small class="doc-build-note">Some screenshots show the development build with example files and settings. Your installed version may look different.</small>
+
+<nav class="doc-jumps" aria-label="Common tasks">
+  <a href="#file-drawer">Browse files</a>
+  <a href="#complete-the-first-time-setup">Set up Finder</a>
+  <a href="#save-reusable-templates">Save templates</a>
+  <a href="#batch-rename">Rename in bulk</a>
+  <a href="#process-images-and-extract-text">Edit images</a>
+  <a href="#if-something-is-not-working">Troubleshoot</a>
+</nav>
 
 ## Open FileDraw from the screen edge {#file-drawer}
 
-Try the eight drawer positions, folder search and Quick Look with sample files. [Try FileDraw online](./filedraw-demo)
+[Try FileDraw online](./filedraw-demo) to explore the eight drawer positions, folder search and Quick Look. The demo uses sample files and has no access to files on your Mac.
 
-Open **Extensions → File Drawer** and enable the drawer. It starts off. Click **Open File Drawer** or press **Control + Option + D (⌃⌥D)** while FileMint is running. You can also type **FileDraw** in Quick Search and press Return. Choose a folder in the locations sidebar. If macOS requests access, confirm that folder in the picker.
+1. Open **Extensions → File Drawer** and enable the drawer. It starts off.
+2. Click **Open File Drawer** or press <span class="doc-chord"><kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>D</kbd></span> (Control + Option + D) while FileMint is running. You can also type **FileDraw** in Quick Search and press Return.
+3. Choose a folder in the locations sidebar. If macOS requests access, confirm that folder in the picker.
 
-![Coastal Journal open in File Drawer, with locations on the left and its files and folders on the right](/images/current/drawer-en.webp)
+<a class="doc-shot" :href="withBase('/images/current/drawer-en.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/drawer-en.webp')" width="1312" height="1136" fetchpriority="high" alt="Coastal Journal open in File Drawer, with locations on the left and its files and folders on the right">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
 
 | To do this | In the drawer |
 | --- | --- |
@@ -32,9 +61,9 @@ Choose an edge or a corner under **File Drawer → Appearance → Screen positio
 2. Return to **Finder & Folders** and check that your working folder is in the menu scope. In Finder, right-click the folder **background** to see **New File**.
 3. When an operation needs access, confirm the requested folder in the macOS picker. To grant access in advance, go to **File Access → Authorize Other Folder…**. Finder menu locations and saved read/write permissions have separate settings.
 
-**Disk Root Access** in the redesigned app is optional. For one working folder, grant access to that folder. If you choose to authorize the root, select the filesystem root `/` in the picker. macOS access restrictions still apply.
+**Disk Root Access** is optional. For one working folder, grant access to that folder. If you choose to authorize the root, select the filesystem root `/` in the picker. macOS access restrictions still apply.
 
-You can also use **New File…** from the app sidebar, or choose images directly in **Resource Tools → Use Tools**.
+You can also use **New File…** from the app sidebar, or choose images directly in **Resource Tools → Use Tools**. [See the Finder menu](./new-file).
 
 ## Create a file where you are
 
@@ -46,10 +75,13 @@ Right-click the desktop or a Finder folder background and choose an enabled form
 
 Choose **New File → New File…** and enter the full name, such as `Project Brief.md`. Check the format and destination, type your first lines, then click **Create**. The app, menu bar and Quick Search also open a draft directly. You can change its destination in the panel.
 
-![Markdown draft with an editable filename, destination and starter content](/images/current/create-en.webp)
+<a class="doc-shot doc-portrait" :href="withBase('/images/current/create-en.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/create-en.webp')" width="1160" height="1108" loading="lazy" alt="Markdown draft with an editable filename, destination and starter content">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
 
 - **Filename.** Typing a full filename sets the suffix. Choosing a different format updates the name. Text is saved as entered. For a Word or Excel file, choose its document template.
-- **Keyboard.** Tab and Shift-Tab move between controls. Return adds a line in the text editor, ⌘↩ creates the file and Esc discards the draft.
+- **Keyboard.** Tab and Shift-Tab move between controls. Return adds a line in the text editor. Press <span class="doc-chord"><kbd>⌘</kbd> <kbd>↩</kbd></span> to create the file or <kbd>Esc</kbd> to discard the draft.
 
 ### Create a text file from the clipboard
 
@@ -63,9 +95,31 @@ Copy a screenshot or bitmap image, then choose **Paste Image as File…** from t
 
 In **File Creation → Templates & Types**, select a template in the library. Its inspector shows the default filename, editing controls and Finder menu placement. If several templates share a suffix, use **Manage** below the library to choose the default. The filter at the top changes only the list on screen.
 
-![Project Brief selected in the template library, with a content preview, default filename and Finder menu position in the inspector](/images/current/templates-en.webp)
+<a class="doc-shot" :href="withBase('/images/current/templates-en.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/templates-en.webp')" width="2080" height="1440" loading="lazy" alt="Project Brief selected in the template library, with a content preview, default filename and Finder menu position in the inspector">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
 
 To make your own project brief template, click **New Template**, enter `md` as the extension and enter a default filename and the headings you reuse. Save and enable the template. Choosing it from Finder creates the file immediately. Choosing it from Quick Search opens a draft for review. To share or back up templates, use **Manage** to export them. Imports open for review first.
+
+### Name files by project and date {#filename-rules}
+
+<p class="doc-preview">Development preview · Filename rules are not yet in the stable release</p>
+
+1. In **Templates & Types**, select a text or Office template and click **Edit Template**. Under **Default File Name**, click **Date**, **Year** or **Project**. You can also type <code v-pre>{{date}}</code>, <code v-pre>{{year}}</code> or <code v-pre>{{project}}</code>. Dates and years use UTC.
+2. Try <code v-pre>Brief-{{project}}-{{date}}.md</code> with **Default project** set to “Coast”. For the example date of January 1, 2026, the editor shows **Brief-Coast-2026-01-01.md**.
+3. To enter a project each time, leave **Default project** blank. “FileMint” in the preview is just an example. Save the template and choose it in Finder to open a draft. Enter a project, check the name and click **Create**.
+
+<a class="doc-shot" :href="withBase('/images/current/filename-rule-en.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/filename-rule-en.webp')" width="1360" height="1138" loading="lazy" alt="Template editor showing variable insertion buttons, the optional default project field and a UTC filename example">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
+
+Braces in older template filenames stay literal until you select **Use variables** in the editor.
+
+Changing the project in a draft leaves the template intact. You can type a full filename instead. Braces in that name stay literal. Click **Use Rule** to switch back. In unedited template content, <code v-pre>{{fileName}}</code> uses the saved filename, including any number added to resolve a conflict.
+
+**Check the default project before sharing.** Exported template packages include the rule and its default project. To share just the rule, copy the template, clear the default project on the copy and export that copy.
 
 ### Create a Word or Excel file from Finder’s right-click menu {#create-word-excel-in-finder}
 
@@ -75,9 +129,12 @@ To make your own project brief template, click **New Template**, enter `md` as t
 
 ## Find actions, templates and settings with Quick Search
 
-In FileMint, press **⌘⇧K** or choose **File → Quick Search…**. Type a template name, select it with ↑ or ↓ and press Return to open its creation draft. You can also find creation actions, saved files and folders, and settings pages.
+In FileMint, press <span class="doc-chord"><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>K</kbd></span> or choose **File → Quick Search…**. Type a template name, select it with ↑ or ↓ and press Return to open its creation draft. You can also find creation actions, saved files and folders, and settings pages.
 
-![Searching for Project finds the Project Brief template and two saved files](/images/current/search-en.webp)
+<a class="doc-shot" :href="withBase('/images/current/search-en.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/search-en.webp')" width="1360" height="1000" loading="lazy" alt="Searching for Project finds the Project Brief template and two saved files">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
 
 ⌘1 through ⌘5 switch between All and the four categories. Esc dismisses the panel and keeps the query for this session. Running an action clears it. Results come from items already available in FileMint.
 
@@ -106,7 +163,10 @@ Go to **Extensions → File & Folder Tools**. Enable the master switch, then cho
 3. Review original and new names side by side, including each row’s status. Conflicts and invalid names block the batch. Click **Rename N Items** or press ⌘↩ to commit. Return alone edits the focused field.
 4. To undo the last successful batch, choose **Undo Last Batch Rename…** from the result window or File menu, review the reverse preview and confirm it. If interrupted, follow the recovery prompt. Some items may already have been renamed. When a conflict blocks recovery, the window keeps the record and offers to export the evidence.
 
-![Batch Rename previews seven camera filenames numbered Coast-001.jpg through Coast-007.jpg](/images/current/rename-en.webp)
+<a class="doc-shot" :href="withBase('/images/current/rename-en.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/rename-en.webp')" width="1800" height="1279" loading="lazy" alt="Batch Rename previews seven camera filenames numbered Coast-001.jpg through Coast-007.jpg">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
 
 ### File Info and checksums
 
@@ -114,7 +174,10 @@ Enable **File Info**, right-click **one ordinary local file** in Finder and choo
 
 You can calculate SHA-256, SHA-512, SHA-1 and MD5 in a single pass and copy all results. Choose one algorithm for comparison. Download known cloud placeholders in Finder first. Folders, packages, links, aliases and multiple selections have no File Info command. Recalculate after a file changes. A cancelled or failed read discards the results.
 
-![File Info shows Pacific Coast.jpg and its calculated SHA-256, with controls to copy or compare the result](/images/current/info-en.webp)
+<a class="doc-shot doc-portrait" :href="withBase('/images/current/info-en.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/info-en.webp')" width="1200" height="1184" loading="lazy" alt="File Info shows Pacific Coast.jpg and its calculated SHA-256, with controls to copy or compare the result">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
 
 ### Copy File Contents
 
@@ -135,7 +198,10 @@ After enabling **Toggle Hidden Files**, choose it on a Finder folder background 
 
 Open **Extensions → Resource Tools → Use Tools**. Choose an action and pick local images. To start from a Finder selection instead, enable the Finder menu on the same page and choose the actions you want. This integration starts off.
 
-![Resize Image previews a coastal photo beside the PNG output format, 1920-pixel longest edge and destination](/images/current/resource-en.webp)
+<a class="doc-shot" :href="withBase('/images/current/resource-en.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/resource-en.webp')" width="1800" height="1315" loading="lazy" alt="Resize Image previews a coastal photo beside the PNG output format, 1920-pixel longest edge and destination">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
 
 To convert, compress or resize, review the image, parameters and output location before saving the new file. You can also generate icons or stitch two or more images. After extracting text with OCR, edit the result in the window, then copy it or save it as TXT. The original images are kept.
 
@@ -149,10 +215,25 @@ In **General → Appearance**, choose a light or dark appearance, accent color, 
 
 ## If something is not working
 
-| Symptom | Where to look |
-| --- | --- |
-| No New File menu in Finder | In **Finder & Folders**, check the extension status and menu scope, then right-click the folder background. Relaunch Finder if it has not refreshed after a change. |
-| The menu appears, but saving asks for access | Confirm the requested working folder in the system picker. **File Access** lets you review or remove remembered folder grants. |
-| A tool is missing | Check the module switch, action switch and menu placement. Copy File Contents needs one text file. Image tools require a supported image selection. |
+<details>
+<summary>New File is missing from Finder</summary>
+
+In **Finder & Folders**, check the extension status and menu scope, then right-click the folder background. Relaunch Finder if it has not refreshed after a change. [Review the setup steps](#complete-the-first-time-setup).
+
+</details>
+
+<details>
+<summary>The menu appears, but saving asks for access</summary>
+
+Menu visibility and read/write access have separate settings. Confirm the requested working folder in the system picker. **File Access** lets you review or remove remembered folder grants.
+
+</details>
+
+<details>
+<summary>A tool is missing from the menu</summary>
+
+Check the module switch, action switch and menu placement. Copy File Contents needs one text file. Image tools require a supported image selection.
+
+</details>
 
 When reporting a problem, include your macOS and FileMint versions, the action you chose and the message you saw. Leave out private file contents and full paths. [Open a GitHub issue](https://github.com/FileMintApp/FileMint/issues)

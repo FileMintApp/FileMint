@@ -3,7 +3,6 @@ import SwiftUI
 
 @MainActor
 struct FileDrawerApplicationPicker: View {
-    @Environment(\.fileMintPalette) private var palette
     let model: FileDrawerModel
     let page: FileDrawerApplicationList
     let availableHeight: CGFloat
@@ -31,6 +30,13 @@ struct FileDrawerApplicationPicker: View {
         let apps = matches
         let current = selection(in: apps)
         VStack(alignment: .leading, spacing: 5) {
+            QuickSearchInputField(text: Binding(get: { query }, set: { query = $0; highlighted = nil }),
+                placeholder: model.text("Search applications", "搜索应用"), move: move, submit: submit,
+                cancel: model.backFromApplications, onCreate: {
+                    $0.setAccessibilityIdentifier("drawer.openWithSearch")
+                    $0.setAccessibilityLabel(model.text("Search applications", "搜索应用"))
+                }, onAttach: focus)
+                .frame(height: 28).accessibilityIdentifier("drawer.openWithSearch")
             if let error = page.error {
                 Text(verbatim: error).font(.callout).accessibilityIdentifier("drawer.openWithError")
             }
@@ -54,7 +60,7 @@ struct FileDrawerApplicationPicker: View {
                                         } else { Image(systemName: "app") }
                                     }
                                 }
-                                .buttonStyle(.plain).id(row).help(app.url.path)
+                                .buttonStyle(MintSelectionRowStyle(selected: current == row)).id(row).help(app.url.path)
                                 .accessibilityAddTraits(current == row ? .isSelected : [])
                                 .accessibilityIdentifier("drawer.openWithCandidate")
                             }
@@ -64,20 +70,15 @@ struct FileDrawerApplicationPicker: View {
                 }
                 .frame(height: min(CGFloat(apps.count) * 33 - 2, 228, max(36, availableHeight - 128)))
             }
+            Divider()
             Button { model.chooseOtherApplication(page: page.id) } label: {
                 rowLabel(model.text("Other Application…", "其他应用…"), selected: current == .other) {
                     Image(systemName: "folder")
                 }
             }
-            .buttonStyle(.plain).disabled(page.opening).accessibilityIdentifier("drawer.openWithOther")
-            Divider()
-            QuickSearchInputField(text: Binding(get: { query }, set: { query = $0; highlighted = nil }),
-                placeholder: model.text("Search applications", "搜索应用"), move: move, submit: submit,
-                cancel: model.backFromApplications, onCreate: {
-                    $0.setAccessibilityIdentifier("drawer.openWithSearch")
-                    $0.setAccessibilityLabel(model.text("Search applications", "搜索应用"))
-                }, onAttach: focus)
-                .frame(height: 28).accessibilityIdentifier("drawer.openWithSearch")
+            .buttonStyle(MintSelectionRowStyle(selected: current == .other)).disabled(page.opening)
+            .accessibilityAddTraits(current == .other ? .isSelected : [])
+            .accessibilityIdentifier("drawer.openWithOther")
         }
     }
 
@@ -89,7 +90,6 @@ struct FileDrawerApplicationPicker: View {
             if showsHints && selected { Text("↩").font(.system(size: 12)).foregroundStyle(.secondary) }
         }
         .padding(.horizontal, 7).frame(minHeight: 31).contentShape(Rectangle())
-        .background(selected ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 5))
     }
 
     private func move(_ delta: Int) {

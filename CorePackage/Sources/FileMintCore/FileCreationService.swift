@@ -107,7 +107,8 @@ public final class FileCreationService {
             throw FileMintError.destinationIsNotDirectory(request.destinationDirectory)
         }
         let directory = request.destinationDirectory
-        let name = request.requestedFileName ?? request.template.suggestedFileName
+        let capturedAt = request.capturedAt ?? now
+        let name = try request.requestedFileName ?? request.template.resolvedFileName(capturedAt: capturedAt)
         let ext = request.template.fileExtension
         let expected = request.expectedDirectoryIdentity
         if let reference = request.template.document {
@@ -128,7 +129,7 @@ public final class FileCreationService {
             contentDependsOnName: request.contentMode == .template && request.template.content.contains("{{fileName}}"),
             finderRoots: request.finderRoots, finderVolumes: request.finderVolumes, replacement: request.replacement) { candidate in
                 Data(CreationContentResolver.text(template: request.template, fileName: candidate,
-                    mode: request.contentMode, capturedAt: request.capturedAt ?? now).utf8)
+                    mode: request.contentMode, capturedAt: capturedAt).utf8)
             }
     }
 }

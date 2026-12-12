@@ -76,6 +76,9 @@ struct TemplatePackageTests {
             (#""isEnabled":true"#, #""isEnabled":false"#),
             (#""byteCount":0"#, #""byteCount":-1"#),
             (#""customMenuIcon":null,"#, ""),
+            (#""suggestedFileName":"Notes.txt""#, #""suggestedFileName":"{{year}}.txt","filenameRule":{"unknown":1}"#),
+            (#""suggestedFileName":"Notes.txt""#, #""suggestedFileName":"{{bad}}.txt","filenameRule":{}"#),
+            (#""suggestedFileName":"Notes.txt""#, #""suggestedFileName":"{{project}}.txt","filenameRule":{"defaultProject":"../x"}"#),
             (#""suggestedFileName":"Notes.txt""#, #""suggestedFileName":"../Notes.txt""#)
         ] {
             let altered = Data(String(decoding: sample,as: UTF8.self).replacingOccurrences(of: from,with: to).utf8)

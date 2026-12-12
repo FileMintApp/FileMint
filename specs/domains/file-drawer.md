@@ -55,6 +55,7 @@ Every nonempty selection offers Open With in its action palette, including folde
 ## Search within the open folder
 
 - Search the captured names of visible direct children, including their extensions. All space-separated terms must occur, in any order. Match case, accents and character width insensitively and keep the chosen sort order. An empty search restores the listing.
+- Keep folder search on its own full-width line below the directory heading, with sort and view controls beside the heading. A nonempty filter offers Clear Search in place of the shortcut hint. Clear restores the unfiltered listing and focuses the search field without changing the directory, sort or still-visible selection. Leave marked text to the input method. Escape retains its existing focus behavior.
 - Prepare search names and sort the directory snapshot off the main thread. Reuse that snapshot between keystrokes without filesystem access or a persistent index. Cancel obsolete searches and discard completions after edits, navigation or dismissal. Selection and file actions must refer to visible, current results. Return in the search field selects the first result for that query.
 
 ## Sort order and views
@@ -82,3 +83,5 @@ Show shortcut hints by default, including on migration. A saved switch in drawer
 ## Sidebar and readability
 
 Keep standard places and user-added folders accessible in a scrolling leading sidebar, including on first open. Show named rows whenever it is expanded. At narrow widths the expanded location list uses the content width. Choosing a location returns to the files. Collapsing Locations gives the file browser the full content width. The Add Folder picker writes to the existing Favorite Locations catalog. Display its saved folders across sessions and keep favorite files in their existing surfaces. Resolve a location only when activated. Use regular-size native controls, legible navigation, filename and feedback text, and larger icon targets.
+
+Make the Locations menu discoverable with a disclosure glyph. Allow room for the full names of standard locations and their shortcut hints. Use matching hover and selection treatments in the sidebar and action pickers. Keep application search above application choices like action search. Visually separate a genuinely empty folder from no matching results and offer the existing folder picker when no location is open. At 240 pt keep the current path, copy, search, actions, shortcut guide and automatic preview accessible, shortening labels and retaining accessible names. Give list metadata clearance from the overlay scroller. Show the match count in context while filtering without a selection.

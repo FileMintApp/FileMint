@@ -56,22 +56,18 @@ export function filterExampleEntries(entries, query) {
   })
 }
 
-export function sortExampleEntries(entries, order, lang) {
+export function sortExampleEntries(entries, order, lang, ascending = order === 'name' || order === 'kind') {
   const names = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' })
+  const direction = ascending ? 1 : -1
+  const extension = ({ name, folder }) => folder || !name.includes('.') ? '' : name.split('.').at(-1)
   return [...entries].sort((a, b) => {
-    if (order === 'size') {
-      const difference = (b.bytes ?? 0) - (a.bytes ?? 0)
-      if (difference) return difference
-    }
-    if (order === 'kind') {
-      const extension = ({ name, folder }) => folder || !name.includes('.') ? '' : name.split('.').at(-1)
-      const difference = names.compare(extension(a), extension(b))
-      if (difference) return difference
-    }
-    if (order === 'modified' && a.id.startsWith('sample-') !== b.id.startsWith('sample-')) {
-      return a.id.startsWith('sample-') ? -1 : 1
-    }
-    return names.compare(a.name, b.name)
+    let difference = 0
+    if (order === 'name') difference = names.compare(a.name, b.name)
+    if (order === 'size') difference = (a.bytes ?? -1) - (b.bytes ?? -1)
+    if (order === 'kind') difference = names.compare(extension(a), extension(b))
+    if (order === 'modified') difference = Number(a.id.startsWith('sample-')) - Number(b.id.startsWith('sample-'))
+    // As in FileDrawerSearchIndex, equal metadata always falls back to ascending name.
+    return difference ? direction * difference : names.compare(a.name, b.name)
   })
 }
 

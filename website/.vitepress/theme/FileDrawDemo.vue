@@ -21,6 +21,8 @@ const pinned = ref(false)
 const screen = ref(null)
 const scale = ref(0)
 const panel = ref(null)
+const ready = computed(() => open.value && visual.value === 'live')
+const canInteract = computed(() => ready.value && !panel.value?.overlay)
 const toggle = ref(null)
 const canvas = ref(null)
 const genieLayer = ref(null)
@@ -45,6 +47,7 @@ const desktopStyle = computed(() => ({
   '--display-height': demoDisplay.height + 'px',
   '--display-menu': demoDisplay.menu + 'px',
   '--display-scale': scale.value,
+  '--fd-coast': 'url("' + withBase('/images/coast-1500.webp') + '")',
   ...pixelBox('drawer', frame.value),
   ...pixelBox('peek', previewFrame(frame.value))
 }))
@@ -195,10 +198,10 @@ function activateDesktop(event) {
   <main class="filedraw-demo" @keydown="onShortcut">
     <header class="fd-intro">
       <div class="fd-identity">
-        <img :src="appIcon" alt="" width="54" height="54">
+        <img :src="appIcon" alt="" width="50" height="50">
         <div>
-          <h1>FileDraw</h1>
-          <p>{{ t('网页模拟 · 仅使用示例文件', 'Browser simulation · Sample files only') }}</p>
+          <h1>FileDraw <span>{{ t('交互预览', 'Interactive preview') }}</span></h1>
+          <p>{{ t('开发版网页模拟，仅使用示例文件。', 'Browser simulation of a development build with sample files only.') }}</p>
         </div>
       </div>
       <nav class="fd-reference-links" :aria-label="t('FileDraw 相关链接', 'More about FileDraw')">
@@ -206,35 +209,6 @@ function activateDesktop(event) {
         <a :href="withBase(prefix + '/guide.html#file-drawer')"><DemoIcon name="book" />{{ t('使用指南', 'User guide') }}</a>
       </nav>
     </header>
-
-    <aside class="fd-controls" :aria-label="t('体验设置', 'Demo controls')">
-      <div class="fd-inspector">
-        <fieldset class="fd-position">
-          <legend>{{ t('抽屉位置', 'Drawer position') }}</legend>
-          <div class="fd-map">
-            <label v-for="point in drawerPositions" :key="point.id" :title="point[lang]"
-              :style="{ gridColumn: point.x * 2 + 1, gridRow: point.y * 2 + 1, '--fd-angle': Math.atan2(point.y - .5, point.x - .5) + 'rad' }">
-              <input v-model="position" type="radio" name="filedraw-position" :value="point.id" :aria-label="point[lang]">
-              <DemoIcon name="arrow" />
-            </label>
-            <DemoIcon name="desktop" class="fd-map-center" />
-          </div>
-          <p class="fd-position-name">{{ anchor[lang] }}</p>
-        </fieldset>
-        <button ref="toggle" type="button" class="fd-toggle" :aria-expanded="open" aria-controls="fd-drawer"
-          aria-keyshortcuts="D Control+Alt+D" @click="toggleDrawer($event.currentTarget)">
-          <DemoIcon name="drawer" /><span>{{ open ? t('收起抽屉', 'Hide drawer') : t('打开抽屉', 'Open drawer') }}</span><kbd aria-hidden="true">⌃⌥D</kbd>
-        </button>
-      </div>
-      <div class="fd-shortcuts">
-        <h2>{{ t('快捷键', 'Keyboard shortcuts') }}</h2>
-        <dl>
-          <div><dt>{{ t('搜索文件夹', 'Search folder') }}</dt><dd><kbd>⌘F</kbd></dd></div>
-          <div><dt>{{ t('快速查看', 'Quick Look') }}</dt><dd><kbd>{{ t('空格', 'Space') }}</kbd></dd></div>
-          <div><dt>{{ t('文件操作', 'File actions') }}</dt><dd><kbd>⌘K</kbd></dd></div>
-        </dl>
-      </div>
-    </aside>
 
     <section class="fd-stage" :aria-label="t('FileDraw 桌面模拟', 'FileDraw desktop simulation')">
       <div class="fd-device">
@@ -266,7 +240,7 @@ function activateDesktop(event) {
 
               <div class="fd-workarea" @focusin="active = true" @pointerdown="active = true">
                 <FileDrawPanel :key="lang" ref="panel" v-model:pinned="pinned" :lang="lang" :open="open"
-                  :ready="visual === 'live' && open" @close="toggleDrawer()" />
+                  :ready="ready" @close="toggleDrawer()" />
                 <div ref="genieLayer" class="fd-genie" aria-hidden="true">
                   <div ref="genieBackdrop" class="fd-genie-backdrop"></div><canvas ref="canvas" @webglcontextlost="finishTransition(true)"></canvas>
                 </div>
@@ -276,11 +250,49 @@ function activateDesktop(event) {
         </div>
         <div class="fd-base" aria-hidden="true"></div>
       </div>
-      <p class="fd-stage-note">{{ t('16.2 英寸桌面模拟', '16.2-inch desktop simulation') }}</p>
+      <p class="fd-stage-note">
+        <span>{{ t('16.2 英寸 MacBook Pro 模拟桌面', 'Simulated 16.2-inch MacBook Pro') }}</span>
+        <span>{{ t('不会访问本机文件或剪贴板。', 'The demo never accesses your files or clipboard.') }}</span>
+      </p>
     </section>
 
+    <aside class="fd-controls" :aria-label="t('体验设置', 'Demo controls')">
+      <div class="fd-inspector">
+        <fieldset class="fd-position">
+          <legend>{{ t('抽屉位置', 'Drawer position') }}<span class="fd-position-name">{{ anchor[lang] }}</span></legend>
+          <div class="fd-map">
+            <label v-for="point in drawerPositions" :key="point.id" :title="point[lang]"
+              :style="{ gridColumn: point.x * 2 + 1, gridRow: point.y * 2 + 1, '--fd-angle': Math.atan2(point.y - .5, point.x - .5) + 'rad' }">
+              <input v-model="position" type="radio" name="filedraw-position" :value="point.id" :aria-label="point[lang]">
+              <DemoIcon name="arrow" />
+            </label>
+            <DemoIcon name="desktop" class="fd-map-center" />
+          </div>
+        </fieldset>
+        <button ref="toggle" type="button" class="fd-toggle" :aria-expanded="open" aria-controls="fd-drawer"
+          aria-keyshortcuts="D Control+Alt+D" @click="toggleDrawer($event.currentTarget)">
+          <DemoIcon name="drawer" /><span>{{ open ? t('收起抽屉', 'Hide drawer') : t('打开抽屉', 'Open drawer') }}</span><kbd aria-hidden="true">⌃⌥D</kbd>
+        </button>
+      </div>
+      <div class="fd-shortcuts">
+        <h2>{{ t('试试这些操作', 'Try it yourself') }}</h2>
+        <button type="button" :disabled="!canInteract || !panel?.canPreview" :aria-expanded="!!panel?.quickLook"
+          :title="panel?.canPreview ? undefined : t('请先选中一个示例文件', 'Select a sample file first')"
+          @click="panel.togglePreview()">
+          <DemoIcon name="eye" />{{ t('快速查看', 'Quick Look') }}<kbd>{{ t('空格', 'Space') }}</kbd>
+        </button>
+        <button type="button" :disabled="!canInteract" @click="panel.focusSearch()">
+          <DemoIcon name="search" />{{ t('搜索当前文件夹', 'Search folder') }}<kbd>⌘F</kbd>
+        </button>
+        <button type="button" :disabled="!ready || (!canInteract && panel?.overlay !== 'actions')"
+          :aria-expanded="panel?.overlay === 'actions'" aria-haspopup="dialog" @click="panel.toggleActions($event.currentTarget)">
+          <DemoIcon name="more" />{{ t('文件操作', 'File actions') }}<kbd>⌘K</kbd>
+        </button>
+      </div>
+    </aside>
+
     <footer class="fd-page-links">
-      <a :href="withBase(prefix + '/')">{{ t('返回 FileMint', 'Back to FileMint') }}</a>
+      <a :href="withBase(prefix + '/')"><DemoIcon name="back" />{{ t('返回 FileMint', 'Back to FileMint') }}</a>
       <a :href="LATEST_RELEASE_URL"><DemoIcon name="download" />{{ t('下载 macOS 版', 'Download for Mac') }}</a>
     </footer>
   </main>

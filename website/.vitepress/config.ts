@@ -99,13 +99,15 @@ export default defineConfig({
           { text: 'FileDraw', link: '/#file-drawer' },
           { text: '快捷搜索', link: '/#quick-search' },
           { text: '工具箱', link: '/#features' },
-          { text: '隐私', link: '/#privacy' },
-          { text: '使用指南', link: '/guide' },
-          { text: '更新记录', link: `${repository}/releases` },
+          { text: '在线体验', link: '/filedraw-demo' },
+          { text: '帮助', items: [
+            { text: '使用指南', link: '/guide' }, { text: '安装指南', link: '/install' },
+            { text: '隐私说明', link: '/privacy' }, { text: '更新记录', link: `${repository}/releases` }
+          ] },
           { text: '下载', link: '/#download' }
         ],
         footer: {
-          message: '个人及非商业使用免费；商业使用须获得授权或单独购买商业许可。',
+          message: '非商业使用免费。商业使用须取得书面授权或另购商业许可。',
           copyright: 'Copyright © XiaoDaiGua-Ray'
         }
       }
@@ -121,9 +123,11 @@ export default defineConfig({
           { text: 'FileDraw', link: '/en/#file-drawer' },
           { text: 'Quick Search', link: '/en/#quick-search' },
           { text: 'Toolkit', link: '/en/#features' },
-          { text: 'Privacy', link: '/en/#privacy' },
-          { text: 'User Guide', link: '/en/guide' },
-          { text: 'Releases', link: `${repository}/releases` },
+          { text: 'Live demo', link: '/en/filedraw-demo' },
+          { text: 'Help', items: [
+            { text: 'User guide', link: '/en/guide' }, { text: 'Installation', link: '/en/install' },
+            { text: 'Privacy', link: '/en/privacy' }, { text: 'Releases', link: `${repository}/releases` }
+          ] },
           { text: 'Download', link: '/en/#download' }
         ],
         footer: {

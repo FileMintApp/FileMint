@@ -4,6 +4,7 @@ public struct FileTemplate: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var displayName: String
     public var suggestedFileName: String
+    public var filenameRule: FilenameRule?
     public var fileExtension: String
     public var document: DocumentTemplateReference? = nil
     public var group: String
@@ -34,7 +35,7 @@ public struct FileTemplate: Codable, Equatable, Identifiable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, displayName, suggestedFileName, fileExtension, document, group, content, isEnabled, rank, customMenuIcon, afterCreation
+        case id, displayName, suggestedFileName, filenameRule, fileExtension, document, group, content, isEnabled, rank, customMenuIcon, afterCreation
     }
 
     public init(from decoder: Decoder) throws {
@@ -42,6 +43,7 @@ public struct FileTemplate: Codable, Equatable, Identifiable, Sendable {
         id = try values.decode(String.self, forKey: .id)
         displayName = try values.decode(String.self, forKey: .displayName)
         suggestedFileName = try values.decode(String.self, forKey: .suggestedFileName)
+        filenameRule = try values.decodeIfPresent(FilenameRule.self, forKey: .filenameRule)
         fileExtension = try values.decodeIfPresent(String.self, forKey: .fileExtension) ?? Self.legacyExtension(suggestedFileName)
         if values.contains(.document), try !values.decodeNil(forKey: .document) {
             // A malformed asset reference must remain unavailable, never become
@@ -206,20 +208,34 @@ extension TemplateCatalog {
     public static func customTemplate(name: String, fileExtension: String, content: String,
                                       id: String? = nil, in templates: [FileTemplate],
                                       suggestedFileName: String? = nil,
-                                      replacingFileExtension: String? = nil) throws -> FileTemplate {
+                                      replacingFileExtension: String? = nil,
+                                      filenameRule: FilenameRule? = nil) throws -> FileTemplate {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw TemplateValidationError.emptyName }
         guard let suffix = FilenamePolicy.normalizedFileExtension(fileExtension)?.lowercased() else {
             throw TemplateValidationError.invalidExtension
         }
         let existing = templates.first { $0.id == id }
-        let requestedName = (suggestedFileName ?? existing?.suggestedFileName)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let filename = FilenamePolicy.fileName(requestedName?.isEmpty == false ? requestedName! : "Untitled.\(suffix)",
-            applyingFileExtension: suffix, replacingFileExtension: existing?.fileExtension ?? replacingFileExtension)!
+        let requestedName = suggestedFileName ?? existing?.suggestedFileName ?? ""
+        let previous = existing?.fileExtension ?? replacingFileExtension
+        var rule = filenameRule ?? (suggestedFileName == nil ? existing?.filenameRule : nil)
+        let filename: String
+        if rule != nil {
+            let pattern = try FilenameRule.checkedInput(requestedName)
+            filename = FilenameRule.stem(pattern, fileExtension: suffix, replacing: previous) + "." + suffix
+            let project = try FilenameRule.checkedInput(rule?.defaultProject ?? "")
+            rule = FilenameRule(defaultProject: !project.isEmpty && filename.contains("{{project}}") ? project : nil)
+        } else {
+            let trimmed = requestedName.trimmingCharacters(in: .whitespacesAndNewlines)
+            filename = FilenamePolicy.fileName(trimmed.isEmpty ? "Untitled.\(suffix)" : trimmed,
+                applyingFileExtension: suffix, replacingFileExtension: previous)!
+        }
         var template = FileTemplate(id: id ?? "custom-\(UUID().uuidString)", displayName: name,
                             suggestedFileName: filename, group: existing?.group ?? "Custom", content: content,
                             isEnabled: existing?.isEnabled ?? true,
                             rank: try existing?.rank ?? nextRank(in: templates), fileExtension: suffix)
+        template.filenameRule = rule
+        _ = try rule?.example(filename, fileExtension: suffix)
         template.customMenuIcon = existing?.customMenuIcon
         template.afterCreation = existing?.afterCreation ?? .basic(reveal: true)
         template.document = existing?.document

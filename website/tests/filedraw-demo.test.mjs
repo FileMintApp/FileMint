@@ -113,6 +113,27 @@ test('sorts the visible files numerically by size and naturally by name without 
   assert.deepEqual(names(entries), ['Shot 10.jpg', 'Folder', 'Shot 2.jpg'])
 })
 
+test('reversing a filtered sort preserves ascending tie breaks and clearing restores the full sorted sample', () => {
+  for (const lang of ['zh', 'en']) {
+    const folder = exampleFolders(lang).project
+    const empty = addExampleEntry({ project: folder }, 'project', 'sample-1', 'file', 'Day 2.md')
+    const entries = folder.entries
+    const sorted = (order, ascending, query = '') => sortExampleEntries(filterExampleEntries(entries, query), order, lang, ascending)
+    const matches = sorted('size', true, '.md')
+    assert.deepEqual(matches.map(entry => entry.id), ['sample-1', 'note', 'brief'])
+    const restored = sorted('size', true)
+    assert.equal(restored.length, entries.length)
+    assert.equal(restored.filter(entry => !entry.folder)[0], empty)
+    assert.equal(restored.at(-1).id, 'coast')
+    assert.equal(sorted('modified', false)[0], empty)
+    assert.equal(sorted('modified', true).at(-1), empty)
+    assert.deepEqual(sorted('name', false), sorted('name', true).reverse())
+    const markdown = sorted('name', true, '.md')
+    assert.deepEqual(sorted('kind', false, '.md'), markdown)
+    assert.deepEqual(sorted('kind', true, '.md'), markdown)
+  }
+})
+
 test('sample creation supports browsing and preview and is confined to one in-memory session', () => {
   const tree = exampleFolders('en')
   const original = exampleFolders('en')

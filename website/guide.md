@@ -4,17 +4,46 @@ description: 从 FileDraw 浏览文件，在 Finder 当前目录创建文档，�
 pageClass: guide-page
 ---
 
+<script setup>
+import { withBase } from 'vitepress'
+</script>
+
+<!-- #region doc-pages -->
+<nav class="doc-pages" aria-label="FileMint 文档">
+  <a href="./install.html" :aria-current="$frontmatter.pageClass === 'install-page' ? 'page' : undefined">安装与更新</a>
+  <a href="./new-file.html" :aria-current="$frontmatter.pageClass === 'new-file-page' ? 'page' : undefined">新建文件</a>
+  <a href="./guide.html" :aria-current="$frontmatter.pageClass === 'guide-page' ? 'page' : undefined">使用指南</a>
+  <a href="./privacy.html" :aria-current="$frontmatter.pageClass === 'privacy-page' ? 'page' : undefined">隐私</a>
+</nav>
+<!-- #endregion doc-pages -->
+
 # FileMint 使用指南
 
-想找一份文件，从[文件抽屉](#file-drawer)开始。想在手头的文件夹里写点东西，先[启用 Finder 菜单](#先完成首次设置)，再[新建文件](#在当前位置创建文件)。还没安装？[查看安装步骤](./install)。
+从屏幕边缘打开文件夹，在 Finder 里新建文档，或用键盘找到一份模板。选择你手头的任务，从对应步骤开始。
+
+<small class="doc-build-note">本页部分截图来自开发版，使用示例文件和设置。请以已安装版本的界面为准。</small>
+
+<nav class="doc-jumps" aria-label="常用任务">
+  <a href="#file-drawer">浏览文件</a>
+  <a href="#先完成首次设置">启用 Finder 菜单</a>
+  <a href="#保存常用模板">设置模板</a>
+  <a href="#批量重命名">批量改名</a>
+  <a href="#处理图片与提取文字">处理图片</a>
+  <a href="#遇到问题时">排查问题</a>
+</nav>
 
 ## 从屏幕边缘打开 FileDraw {#file-drawer}
 
-可以先用示例文件试试八个抽屉位置、名称筛选和快速查看。[在线体验 FileDraw](./filedraw-demo)
+还没安装？[在线体验 FileDraw](./filedraw-demo)，用示例文件试试八个抽屉位置、名称筛选和快速查看。演示不会读取 Mac 上的文件。
 
-在 **扩展功能 → 文件抽屉** 开启抽屉。它默认关闭。点击 **打开文件抽屉**，或在 FileMint 运行时按 **Control + Option + D（⌃⌥D）**。也可以在快捷搜索中输入 **FileDraw** 后按回车打开。在位置列表选择文件夹，如果系统请求授权，确认要访问的目录即可。
+1. 在 **扩展功能 → 文件抽屉** 开启抽屉。它默认关闭。
+2. 点击 **打开文件抽屉**，或在 FileMint 运行时按 <span class="doc-chord"><kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>D</kbd></span>（Control + Option + D）。也可以在快捷搜索中输入 **FileDraw** 后按回车。
+3. 在左侧选择文件夹。如果 macOS 请求授权，在选择器中确认要访问的目录。
 
-![文件抽屉打开「海岸手记」文件夹，位置列表在左，文件和子文件夹在右](/images/current/drawer-zh.webp)
+<a class="doc-shot" :href="withBase('/images/current/drawer-zh.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/drawer-zh.webp')" width="1312" height="1136" fetchpriority="high" alt="文件抽屉打开「海岸手记」文件夹，位置列表在左，文件和子文件夹在右">
+  <span>查看原图 <span aria-hidden="true">↗</span></span>
+</a>
 
 | 想做什么 | 在抽屉中这样做 |
 | --- | --- |
@@ -32,9 +61,9 @@ pageClass: guide-page
 2. 回到 **Finder 与文件夹**，确认工作目录在菜单显示范围内。切到 Finder，在该文件夹的**空白处**右键，应能看到 **新建文件**。
 3. 创建或处理文件时，若 macOS 要求授权，在选择器中确认提示的文件夹。也可以在 **文件访问 → 授权其他文件夹…** 提前选好工作目录。菜单显示位置与实际读写授权分别管理。
 
-新版的 **磁盘根目录授权** 是可选项。只处理一个工作目录时，授权该目录即可。若主动选择根目录授权，系统选择器要求选择磁盘根目录 `/`；macOS 自身的访问限制仍然适用。
+**磁盘根目录授权** 是可选项。只处理一个工作目录时，授权该目录即可。如果选择根目录授权，请在系统选择器中选择磁盘根目录 `/`。macOS 自身的访问限制仍然适用。
 
-只用主应用时，可以从侧栏打开 **新建文件…**，也可以在 **资源工具 → 使用工具** 中选图。
+只用主应用时，可以从侧栏打开 **新建文件…**，也可以在 **资源工具 → 使用工具** 中选图。[查看 Finder 右键菜单示例](./new-file)
 
 ## 在当前位置创建文件
 
@@ -46,14 +75,17 @@ pageClass: guide-page
 
 选择 **新建文件 → 新建文件…**，输入完整名称，例如 `项目简报.md`。核对格式和保存位置，写下正文，再点击 **创建**。从主应用、菜单栏或快捷搜索进入时也会直接打开草稿，可以在面板内改目的地。
 
-![Markdown 草稿中的默认文件名、保存位置及可编辑正文](/images/current/create-zh.webp)
+<a class="doc-shot doc-portrait" :href="withBase('/images/current/create-zh.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/create-zh.webp')" width="1160" height="1108" loading="lazy" alt="Markdown 草稿中的默认文件名、保存位置及可编辑正文">
+  <span>查看原图 <span aria-hidden="true">↗</span></span>
+</a>
 
-- **文件名。** 输入完整名称会同步后缀，改选格式会更新文件名。文本会按原文保存；需要 Word 或 Excel 时请选用对应的文档模板。
-- **键盘。** Tab 和 Shift-Tab 切换控件，正文里的 Return 插入换行；⌘↩ 创建，Esc 放弃草稿。
+- **文件名。** 输入完整名称会同步后缀，改选格式会更新文件名。文本会按原文保存。需要 Word 或 Excel 时请选用对应的文档模板。
+- **键盘。** Tab 和 Shift-Tab 切换控件，正文里的 Return 插入换行。按 <span class="doc-chord"><kbd>⌘</kbd> <kbd>↩</kbd></span> 创建，按 <kbd>Esc</kbd> 放弃草稿。
 
 ### 从剪贴板新建文本文件
 
-拷贝一段纯文本，在 Finder、菜单栏或主应用选择 **从剪贴板新建…**。FileMint 读取一次并填入草稿。检查文件名和正文后点击 **创建**。这个入口接受一项非空纯文本；拷贝的文件引用请用 Finder 自身的粘贴操作。
+拷贝一段纯文本，在 Finder、菜单栏或主应用选择 **从剪贴板新建…**。FileMint 读取一次并填入草稿。检查文件名和正文后点击 **创建**。这个入口接受一项非空纯文本。粘贴拷贝的文件时，请用 Finder 自身的粘贴操作。
 
 ### 把剪贴板图片变成 PNG
 
@@ -63,9 +95,31 @@ pageClass: guide-page
 
 在 **文件创建 → 模板与类型** 中选择一个模板，在右侧查看默认文件名、编辑内容和 Finder 菜单位置。有多个同后缀模板时，可在左侧 **管理** 中指定默认项。顶部筛选器只改变眼前显示的列表。
 
-![在模板库中选中「项目简报」，右侧显示正文预览、默认文件名和 Finder 菜单位置](/images/current/templates-zh.webp)
+<a class="doc-shot" :href="withBase('/images/current/templates-zh.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/templates-zh.webp')" width="2080" height="1440" loading="lazy" alt="在模板库中选中「项目简报」，右侧显示正文预览、默认文件名和 Finder 菜单位置">
+  <span>查看原图 <span aria-hidden="true">↗</span></span>
+</a>
 
-要做一份自己的项目简报模板，点击 **新建模板**，把扩展名填为 `md`，填写默认文件名与正文，保存并启用。在 Finder 菜单中选它会直接创建；在快捷搜索中选它则先打开草稿。要分享或备份模板，可在 **管理** 中选择导出，导入时先核对预览。
+要做一份自己的项目简报模板，点击 **新建模板**，把后缀填为 `md`，填写默认文件名与正文，保存并启用。在 Finder 菜单中选它会直接创建，在快捷搜索中选它则先打开草稿。要分享或备份模板，可在 **管理** 中选择导出，导入时先核对预览。
+
+### 用日期和项目名生成文件名 {#filename-rules}
+
+<p class="doc-preview">开发预览 · 正式版暂未提供文件名规则</p>
+
+1. 在 **模板与类型** 选中文本或 Office 模板，点击 **编辑模板**。在 **默认文件名** 下点击 **日期**、**年份** 或 **项目**，也可以直接输入 <code v-pre>{{date}}</code>、<code v-pre>{{year}}</code> 或 <code v-pre>{{project}}</code>。日期与年份按 UTC 计算。
+2. 例如，把规则设为 <code v-pre>简报-{{project}}-{{date}}.md</code>，默认项目填「海岸」。在示例日期 2026 年 1 月 1 日，文件名会显示为 **简报-海岸-2026-01-01.md**。
+3. 希望每次都填项目名，就把 **默认项目** 留空。此时预览里的 FileMint 只是示例。保存模板后，在 Finder 选中它会先打开草稿。填入项目，核对名称，再点击 **创建**。
+
+<a class="doc-shot doc-portrait" :href="withBase('/images/current/filename-rule-zh.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/filename-rule-zh.webp')" width="940" height="1138" loading="lazy" alt="模板编辑器在默认文件名下方显示插入变量的按钮、默认项目和按 UTC 生成的文件名示例">
+  <span>查看原图 <span aria-hidden="true">↗</span></span>
+</a>
+
+旧模板中的花括号会原样保留。要启用规则，请在编辑器中勾选 **展开变量**。
+
+在草稿中临时改项目不会修改模板。也可以直接输入完整文件名，手填的花括号会原样保留。需要重新生成时，点击 **恢复规则**。未编辑的正文中，<code v-pre>{{fileName}}</code> 会使用最终写入的名称，包括同名时自动加上的编号。
+
+**分享前检查默认项目。** 导出的模板包会包含文件名规则及其默认项目。只想分享规则时，可先复制模板，清空副本的默认项目，再导出副本。
 
 ### 在 Mac Finder 右键新建 Word 或 Excel 文件 {#create-word-excel-in-finder}
 
@@ -75,9 +129,12 @@ pageClass: guide-page
 
 ## 用快捷搜索找到操作、模板和设置
 
-在 FileMint 按 **⌘⇧K**，或从 **文件 → 快捷搜索…** 打开搜索。输入模板名称，按 ↑ ↓ 选中并按 Return，会直接进入该模板的创建草稿。还可以找新建操作、收藏的文件与文件夹、设置页面。
+在 FileMint 按 <span class="doc-chord"><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>K</kbd></span>，或从 **文件 → 快捷搜索…** 打开搜索。输入模板名称，按 ↑ ↓ 选中并按 Return，会直接进入该模板的创建草稿。还可以找新建操作、收藏的文件与文件夹、设置页面。
 
-![快捷搜索输入「项目」，匹配到项目简报模板和两个已收藏的文件](/images/current/search-zh.webp)
+<a class="doc-shot" :href="withBase('/images/current/search-zh.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/search-zh.webp')" width="1360" height="1000" loading="lazy" alt="快捷搜索输入「项目」，匹配到项目简报模板和两个已收藏的文件">
+  <span>查看原图 <span aria-hidden="true">↗</span></span>
+</a>
 
 ⌘1 至 ⌘5 切换「全部」及四个分类。Esc 收起面板并保留这次查询，成功执行操作后清空。搜索只匹配 FileMint 已有的项目。
 
@@ -106,7 +163,10 @@ pageClass: guide-page
 3. 逐行核对原名、新名和状态。重名或无效名称会阻止提交。确认后点击 **重命名 N 个项目** 或按 ⌘↩；单按 Return 用于编辑。
 4. 要恢复最近一次成功批次，从结果窗口或 **文件 → 撤销上次批量重命名…** 查看反向预览并确认。中断时按窗口提示恢复；部分项目可能已改名，冲突时会保留记录，可按提示导出恢复证据。
 
-![批量重命名预览将七张相机照片编号为「海岸-001.jpg」至「海岸-007.jpg」](/images/current/rename-zh.webp)
+<a class="doc-shot" :href="withBase('/images/current/rename-zh.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/rename-zh.webp')" width="1800" height="1279" loading="lazy" alt="批量重命名预览将七张相机照片编号为「海岸-001.jpg」至「海岸-007.jpg」">
+  <span>查看原图 <span aria-hidden="true">↗</span></span>
+</a>
 
 ### 文件信息与校验值
 
@@ -114,7 +174,10 @@ pageClass: guide-page
 
 也可一次计算 SHA-256、SHA-512、SHA-1 和 MD5 并拷贝全部结果。比对时选择单一算法。已知尚未下载的云文件需先在 Finder 下载。文件夹、包、链接、替身和多选都不提供此菜单。文件被改动后要重新计算；中途取消或读取失败会丢弃结果。
 
-![「海岸风景.jpg」的文件信息，SHA-256 已计算，可拷贝结果或展开比对](/images/current/info-zh.webp)
+<a class="doc-shot doc-portrait" :href="withBase('/images/current/info-zh.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/info-zh.webp')" width="1200" height="1184" loading="lazy" alt="「海岸风景.jpg」的文件信息，SHA-256 已计算，可拷贝结果或展开比对">
+  <span>查看原图 <span aria-hidden="true">↗</span></span>
+</a>
 
 ### 拷贝文件内容
 
@@ -135,7 +198,10 @@ pageClass: guide-page
 
 打开 **扩展功能 → 资源工具 → 使用工具**，先选操作，再选本地图片。也可在同页开启默认关闭的 Finder 菜单，选好子项，随后从 Finder 对所选图片执行操作。
 
-![调整图片尺寸窗口，左侧预览海岸照片，右侧选择 PNG、1920 像素最长边和保存位置](/images/current/resource-zh.webp)
+<a class="doc-shot" :href="withBase('/images/current/resource-zh.webp')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/resource-zh.webp')" width="1800" height="1315" loading="lazy" alt="调整图片尺寸窗口，左侧预览海岸照片，右侧选择 PNG、1920 像素最长边和保存位置">
+  <span>查看原图 <span aria-hidden="true">↗</span></span>
+</a>
 
 转换格式、压缩或缩放时，核对图像预览、参数和输出位置，再保存新文件。也可从图片生成图标，或至少选两张图进行拼接。用 OCR 提取文字后，可在窗口里编辑识别结果，点击拷贝或另存 TXT。原图保留。
 
@@ -149,10 +215,25 @@ pageClass: guide-page
 
 ## 遇到问题时
 
-| 现象 | 检查位置 |
-| --- | --- |
-| Finder 没有「新建文件」 | 在 **Finder 与文件夹** 确认扩展状态与菜单显示范围，再右键该目录的空白处。更改后仍未刷新时可重新启动 Finder。 |
-| 能看到菜单，保存时仍提示授权 | 在系统选择器中确认此次操作要求的目录。在 **文件访问** 可查看或移除已保存的文件夹授权。 |
-| 某个工具不在菜单中 | 核对模块开关、子项开关和菜单层级。拷贝内容要求一个文本文件，资源工具要求选中受支持的图片。 |
+<details>
+<summary>Finder 没有「新建文件」</summary>
+
+在 **Finder 与文件夹** 确认扩展状态与菜单显示范围，再右键该目录的空白处。更改后仍未刷新时可重新启动 Finder。[重新检查首次设置](#先完成首次设置)
+
+</details>
+
+<details>
+<summary>能看到菜单，保存时仍提示授权</summary>
+
+菜单位置和读写权限分别设置。在系统选择器中确认此次操作要求的目录。在 **文件访问** 可查看或移除已保存的文件夹授权。
+
+</details>
+
+<details>
+<summary>某个工具不在菜单中</summary>
+
+核对模块开关、子项开关和菜单层级。拷贝内容要求一个文本文件，资源工具要求选中受支持的图片。
+
+</details>
 
 反馈问题时，请附上 macOS 与 FileMint 版本、使用的入口及提示文字，省略私人文件内容和完整路径。[前往 GitHub Issues](https://github.com/FileMintApp/FileMint/issues)

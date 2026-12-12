@@ -10,19 +10,23 @@ import { withBase } from 'vitepress'
 import { LATEST_RELEASE_URL } from './.vitepress/theme/release.mjs'
 </script>
 
+<!--@include: ./guide.md#doc-pages-->
+
 # Mac Finder 右键新建文件
 
 在 Finder 的文件夹空白处右键，从 **新建文件** 里选 TXT、Markdown、Word 或 Excel。新文件会直接出现在当前目录。
 
-<div class="new-file-actions">
+<div class="doc-actions">
   <a class="new-file-download" :href="LATEST_RELEASE_URL">下载 macOS 版</a>
   <a :href="withBase('/install.html')">查看安装步骤</a>
 </div>
 
-M 系列 Mac · macOS 13.0 及以上 · 个人及非商业使用免费
+<p class="doc-meta">M 系列 Mac · macOS 13.0 及以上 · 个人及非商业使用免费</p>
 
 <figure class="new-file-menu">
-  <img :src="withBase('/images/finder-create-menu-zh.jpg')" width="920" height="365" fetchpriority="high" alt="Finder 右键菜单展开了「新建文件」子菜单，其中有文本和 Markdown 选项。">
+  <a :href="withBase('/images/finder-create-menu-zh.jpg')" target="_blank" rel="noopener noreferrer">
+    <img :src="withBase('/images/finder-create-menu-zh.jpg')" width="920" height="365" fetchpriority="high" alt="查看原图。Finder 右键菜单展开了「新建文件」子菜单，其中有文本和 Markdown 选项。">
+  </a>
   <figcaption>示例菜单显示文本和 Markdown。可在「模板与类型」中选择菜单里出现的格式。</figcaption>
 </figure>
 
@@ -32,7 +36,9 @@ M 系列 Mac · macOS 13.0 及以上 · 个人及非商业使用免费
 2. 回到 Finder，在该文件夹的**空白处**右键，选择 **新建文件 → Markdown (.md)** 或其他已启用的格式。
 3. 如果 macOS 提示授权，在系统选择器中确认该文件夹。创建完成后，文件会出现在你刚才右键的位置。
 
-想先写好名字和内容，可以选 **新建文件…**，再填写文件名、格式与正文。[查看 Finder 首次设置](./guide#先完成首次设置)
+想先写好名字和内容，可以选 **新建文件…**，填写文件名、格式与正文。按 <span class="doc-chord"><kbd>⌘</kbd> <kbd>↩</kbd></span> 创建，按 <kbd>Esc</kbd> 放弃草稿。
+
+[查看 Finder 首次设置](./guide#先完成首次设置) · [制作自己的模板](./guide#保存常用模板)
 
 ## 用 Word 或 Excel 模板
 

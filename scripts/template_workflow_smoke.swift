@@ -104,7 +104,9 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
         var preferences=FileMintPreferences.default
         preferences.monitoredFolderURLs=[root]; preferences.launchAtLogin=false; preferences.showMenuBar=false
         try store.save(preferences)
-        let model=PreferencesModel(store:store,documentTemplates:assets); self.model=model
+        let tickets = QuickCreationTicketStore(directory: root.appendingPathComponent("tickets"))
+        let model = PreferencesModel(store: store, documentTemplates: assets, quickCreationTickets: tickets)
+        self.model = model
         try await wait { !model.isMutatingTemplates && model.templateRecoveryError == nil }
         try await testCopiedCompoundSuffix(model: model, store: store, root: root)
         if ProcessInfo.processInfo.environment["FILEMINT_TEMPLATE_QA_MODE"] == "review-fixes" {
@@ -112,6 +114,7 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
             return
         }
         try await testReviewRegressions(model: model, store: store, assets: assets)
+        try await testFilenameRules(model: model, store: store, root: root, tickets: tickets)
         try await testFinderDraftScope(model: model, root: root)
         try await testUnavailableDraftLocation(model: model, root: root)
         try check(!model.preferences.creationOpeningEnabled && !model.preferences.templatePreviewEnabled,"Feature gates were not off")
@@ -174,6 +177,67 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
         try await testApplicationIcons(model: model, root: root, assets: assets)
         model.setCreationFeature(opening:false,preview:false)
     }
+    private func testFilenameRules(model: PreferencesModel, store: FileMintPreferencesStore,
+                                   root: URL, tickets: QuickCreationTicketStore) async throws {
+        let original = model.preferences
+        let folder = root.appendingPathComponent("rules", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        model.preferences.revealAfterCreation = false
+        let id = "custom-rule"
+        let pattern = "{{project}}-{{date}}.md"
+        let body = "# {{fileName}}"
+        try await model.saveType(name: "Report", suffix: "md", content: body, id: id,
+                                 suggestedFileName: pattern, filenameRule: .init(), customMenuIcon: nil)
+        let saved = store.load()
+        let controller = CustomFileSavePanelController.shared
+        let issued = Date()
+        let utc = ISO8601DateFormatter().string(from: issued).prefix(10)
+        model.handle(url: try tickets.enqueue(directory: folder, templateID: id, now: issued))
+        try await wait { controller.hasActiveDraft && model.pendingCreationCount == 0 }
+        func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+        guard let panel = controller.panel, let content = panel.contentView,
+              let project = views(content).first(where: { $0.accessibilityIdentifier() == "creation.project" }) as? NSTextField,
+              let name = views(content).first(where: { $0.accessibilityIdentifier() == "creation.filename" }) as? NSTextField,
+              let create = panel.defaultButtonCell else { throw CheckFailure(message: "Rule controls missing") }
+        try check(project.currentEditor() != nil && name.stringValue.isEmpty && !create.isEnabled,
+                  "Incomplete Finder rule did not request a project")
+        try check(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty, "Incomplete rule wrote a file")
+        func change(_ field: NSTextField, _ value: String) {
+            panel.makeFirstResponder(field)
+            field.stringValue = value
+            controller.controlTextDidChange(.init(name: NSControl.textDidChangeNotification, object: field))
+        }
+        change(project, "../escape")
+        try check(!create.isEnabled, "Unsafe project enabled creation")
+        change(project, "海岸 {{year}}")
+        let expected = "海岸 {{year}}-\(utc).md"
+        try check(create.isEnabled && name.stringValue == expected, "Project did not update the filename")
+        change(name, "  ")
+        try check(!create.isEnabled, "Blank override bypassed required input")
+        change(name, "{{date}}.md")
+        try check(name.stringValue == "{{date}}.md" && create.isEnabled, "Manual filename was expanded")
+        guard let restore = views(content).first(where: { $0.accessibilityIdentifier() == "creation.restoreFilenameRule" }) as? NSButton
+        else { throw CheckFailure(message: "Missing restore rule button") }
+        restore.performClick(nil)
+        try check(name.stringValue == expected && views(content).compactMap { $0 as? NSTextView }.contains { $0.string == "# " + expected },
+                  "Restoring the rule did not restore the project and rendered body")
+        create.performClick(nil)
+        try await wait { !controller.hasActiveDraft && model.pendingCreationCount == 0 }
+        try check(try Data(contentsOf: folder.appendingPathComponent(expected)) == Data(("# " + expected).utf8),
+                  "Confirmed draft output did not match its preview")
+        try check(store.load() == saved, "A one-time project change persisted")
+        try await model.saveType(name: "Report", suffix: "md", content: body, id: id,
+                                 suggestedFileName: pattern, filenameRule: .init(defaultProject: "Plan"), customMenuIcon: nil)
+        model.handle(url: try tickets.enqueue(directory: folder, templateID: id, now: issued))
+        try await wait { model.pendingCreationCount == 0 }
+        let quickName = "Plan-\(utc).md"
+        try check(!controller.hasActiveDraft && (try Data(contentsOf: folder.appendingPathComponent(quickName))) == Data(("# " + quickName).utf8),
+                  "Complete rule did not create immediately from the ticket")
+        model.preferences = original
+        try check(model.save(), "Could not restore isolated template settings")
+        print("PASS filename rules: quick ticket, missing and unsafe project, literal override, restore and confirmed bytes")
+    }
+
     private func testFinderDraftScope(model: PreferencesModel, root: URL) async throws {
         let original = model.committedPreferences
         let folder = root.appendingPathComponent("finder-draft", isDirectory: true)

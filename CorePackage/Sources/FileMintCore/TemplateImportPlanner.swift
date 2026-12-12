@@ -107,6 +107,7 @@ public enum TemplateImportPlanner {
             var template = FileTemplate(id: id, displayName: name, suggestedFileName: incoming.suggestedFileName,
                 group: incoming.group, content: "",
                 isEnabled: incoming.isEnabled, rank: 0, fileExtension: incoming.fileExtension)
+            template.filenameRule = incoming.filenameRule
             template.customMenuIcon = incoming.customMenuIcon; template.afterCreation = incoming.afterCreation.portable
             if let kind = descriptor.kind.officeKind {
                 if assetsByPayload[incoming.payloadID] == nil {
