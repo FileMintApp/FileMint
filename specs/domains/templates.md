@@ -150,6 +150,8 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   defaultTemplateIDs) and digest-named payloads. Array order is relative order;
   include exact UTF-8/Office bytes, metadata, enabled state and portable action
   hints. Exclude local registry/asset IDs, paths, bookmarks, gates and preferences.
+  Generate independent IDs for new document templates. Map legacy IDs derived
+  from managed assets to stable portable IDs, including default references.
 - Limits: 100 templates/payloads, 64 Office payloads, 4 MiB manifest, 8 MiB total
   text, 128 MiB archive/outer payload, 256 MiB combined Office expansion; retain
   each Office validator limit and 32 MiB settings cap. Before materializing
@@ -166,7 +168,8 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   alone is no conflict. Reserved/used identities remap; copies receive unique
   localized names. Preserve local order/defaults/tombstones and append accepted
   entries. Optional default adoption fills only suffixes without valid explicit
-  defaults and reviews effective changes; all-skipped imports change nothing.
+  defaults and reviews effective changes. Only apply explicit package defaults
+  when opted in, including for new suffixes. All-skipped imports change nothing.
 - Validate a bounded immutable input snapshot, bind review to saved settings,
   and require renewed review if they changed. Journal fresh asset IDs before
   exclusive publication, atomically save one merged configuration plus transaction
@@ -179,6 +182,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - Export selected/enabled/all/custom scopes through a native save panel, validating
   complete bytes on a worker before atomic publication. Cancel/failure preserves
   existing destination bytes. Packages never enable features or discover/open apps.
+  Capture the selected directory and absence or exact regular-file version on
+  confirmation, before encoding. Publish exclusively. Verify a claimed version
+  before replacing it and restore or identify its recovery location on failure.
 
 ## Working context
 
@@ -200,6 +206,10 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   Use [creation](creation.md#filename-resolution) for expansion and validation.
 - A missing rule means a literal filename, including in older settings, old
   packages and imported document names. A rule can be enabled for those names.
+  Limit literal default filenames to 255 UTF-8 bytes including suffix on save,
+  exchange and creation. Preserve existing settings for correction. Render
+  inspector excerpts as bounded prefixes. Full previews and writes use the
+  [creation expansion limit](creation.md#the-two-creation-paths).
   Copy, save, reload and template exchange preserve the rule and default project
   alongside the pattern. The V1 template record may include a strict optional
   `filenameRule` object with only an optional string `defaultProject`; omit it

@@ -443,6 +443,7 @@ private final class DrawerCollection: NSCollectionView {
             selectionIndexPaths = []
         }
         owner.syncSelection(self)
+        guard let session = owner.model.captureActionSession() else { return nil }
         let menu = NSMenu()
         menu.autoenablesItems = false
         for action in FileDrawerAction.allCases {
@@ -450,6 +451,7 @@ private final class DrawerCollection: NSCollectionView {
             let item = NSMenuItem(title: action.title(owner.chinese), action: #selector(performAction(_:)), keyEquivalent: "")
             item.target = self
             item.tag = action.rawValue
+            item.representedObject = session
             item.isEnabled = action.enabled(owner.model)
             menu.addItem(item)
         }
@@ -457,9 +459,9 @@ private final class DrawerCollection: NSCollectionView {
     }
 
     @objc private func performAction(_ sender: NSMenuItem) {
-        guard let owner, let action = FileDrawerAction(rawValue: sender.tag) else { return }
-        if action == .findInFolder { find?() }
-        else { action.run(owner.model) }
+        guard let owner, let action = FileDrawerAction(rawValue: sender.tag),
+              let session = sender.representedObject as? FileDrawerActionSession else { return }
+        owner.model.performContextAction(action, session: session, find: find)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

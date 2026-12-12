@@ -37,6 +37,8 @@ Load for: Resource Tools menus, image processing, icon generation, stitching and
   an explicit folder picker may select a different output. Collisions increment.
   Write in private staging on the destination volume, publish exclusively, and
   remove only owned staging. Never expose a partial file or overwrite a dangling link.
+  Do not recursively delete unrecognized content. Check staging and output identities
+  before publication and remove only known files and empty owned directories.
 
 ## Performance and lifecycle
 
@@ -64,6 +66,8 @@ Load for: Resource Tools menus, image processing, icon generation, stitching and
 - A failure with zero completed outputs allows changing options and retrying in
   the same panel. Partial batches retain outputs and never automatically replay
   successful items.
+  For Remove Private Metadata, allow an explicit retry with a different output
+  directory after authorization is cancelled or fails, or after a zero-output failure.
 
 ## Actions
 
@@ -92,6 +96,8 @@ Load for: Resource Tools menus, image processing, icon generation, stitching and
   Chinese languages, performed locally. Show text and allow explicit Copy or Save
   TXT, including user edits in the result pane. No text is distinct from failure. Keep output at most 1 MiB per image and
   4 MiB per batch. Copy occurs only on the explicit Copy button.
+  A Finder-originated TXT save rechecks the OCR action, module and source scope
+  when saving and immediately before publication, including after editing.
   The editable result uses the shared plain-text editor with smart substitutions disabled.
 - Remove Private Metadata: create a new `-clean` sibling copy (numbering
   collisions), never overwrite or modify the original. Initially accept standard

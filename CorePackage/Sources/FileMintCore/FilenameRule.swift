@@ -19,7 +19,7 @@ public enum FilenameRuleError: Error, LocalizedError, Equatable, Sendable {
             return chinese ? "文件名和项目名称不能包含 /、\\、冒号或控制字符。"
                 : "Remove slashes, backslashes, colons and control characters from the name or project."
         case .tooLong:
-            return chinese ? "文件名太长，请缩短规则或项目名称。" : "Shorten the filename pattern or project."
+            return chinese ? "文件名太长，请缩短名称、规则或项目名称。" : "Shorten the filename, pattern or project."
         }
     }
 }
@@ -88,7 +88,7 @@ public struct FilenameRule: Codable, Equatable, Sendable {
                 return value
             }
         }
-        guard result.utf8.count <= 255 else { throw FilenameRuleError.tooLong }
+        guard result.utf8.count <= FilenamePolicy.maximumDefaultNameBytes else { throw FilenameRuleError.tooLong }
         return FilenamePolicy.sanitizedFileName(result)
     }
 }
@@ -97,7 +97,10 @@ extension FileTemplate {
     public var usesProject: Bool { filenameRule != nil && suggestedFileName.contains("{{project}}") }
 
     public func resolvedFileName(capturedAt: Date, project: String? = nil) throws -> String {
-        guard let filenameRule else { return suggestedFileName }
+        guard let filenameRule else {
+            guard suggestedFileName.utf8.count <= FilenamePolicy.maximumDefaultNameBytes else { throw FilenameRuleError.tooLong }
+            return suggestedFileName
+        }
         return try filenameRule.render(suggestedFileName, fileExtension: fileExtension,
                                        capturedAt: capturedAt, project: project)
     }

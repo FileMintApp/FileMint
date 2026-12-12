@@ -83,20 +83,26 @@ final class FavoriteLocationsModel: ObservableObject {
     }
 
     @discardableResult
-    func add(_ urls: [URL], isAllowed: @escaping @Sendable () -> Bool = { true }) async throws -> FavoriteAddResult {
+    func add(_ urls: [URL], expected: [FileMoveItem]? = nil,
+             isAllowed: @escaping @Sendable () -> Bool = { true }) async throws -> FavoriteAddResult {
         pendingOperations += 1
         defer { pendingOperations -= 1 }
         await waitUntilLoaded()
         guard !recoveryRequired, (1...100).contains(urls.count) else { throw FavoriteLocationError.invalidSelection }
+        if let expected, expected.map(\.source) != urls.map(\.standardizedFileURL) { throw FavoriteLocationError.invalidSelection }
         let captured = try await Task.detached(priority: .userInitiated) {
-            try urls.map { url in
+            try urls.enumerated().map { index, url in
                 let grant = url.startAccessingSecurityScopedResource()
                 defer { if grant { url.stopAccessingSecurityScopedResource() } }
-                return try Self.capture(url)
+                return try Self.capture(url, expected: expected?[index])
             }
         }.value
         return try await edit {
             guard isAllowed() else { throw FavoriteLocationError.invalidSelection }
+            // The repository may have waited for a different edit after capture.
+            for item in expected ?? [] {
+                guard (try? FileMoveItem.capture(item.source)) == item else { throw FavoriteLocationError.replaced }
+            }
             return try $0.add(captured)
         }
     }
@@ -354,12 +360,13 @@ final class FavoriteLocationsModel: ObservableObject {
         return bookmark
     }
 
-    nonisolated private static func capture(_ url: URL, id: UUID = UUID(), name: String? = nil,
+    nonisolated private static func capture(_ url: URL, expected: FileMoveItem? = nil, id: UUID = UUID(), name: String? = nil,
                                 group: String = "", isPinned: Bool = false,
                                 addedAt: Date? = Date(),
                                 lastLocatedAt: Date? = nil) throws -> FavoriteLocation {
         let captured = try metadata(url)
         let identity = captured.identity
+        if let expected, expected != identity { throw FavoriteLocationError.replaced }
         let bookmark = try bookmark(for: url)
         return FavoriteLocation(id: id, url: url, bookmark: bookmark,
             device: identity.device, inode: identity.inode, createdAt: identity.createdAt,

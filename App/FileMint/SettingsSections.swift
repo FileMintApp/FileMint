@@ -63,7 +63,7 @@ struct GeneralPane: View {
                         Toggle(model.text(.launchAtLogin), isOn: Binding(
                             get: { model.preferences.launchAtLogin },
                             set: { value in Task { await model.setLaunchAtLogin(value) } }
-                        )).labelsHidden().disabled(model.isUpdatingLoginItem)
+                        )).labelsHidden().disabled(model.isUpdatingLoginItem || LoginItemService.isDevelopmentBuild)
                     }
                     if let hint = model.loginItemHint {
                         VStack(alignment: .leading, spacing: 8) {
@@ -71,8 +71,8 @@ struct GeneralPane: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             HStack {
                                 Button(model.text(.openLoginSettings)) { model.openLoginSettings() }
-                                if model.loginItemError != nil {
-                                    Button(model.text(.retry)) { Task { await model.setLaunchAtLogin(true) } }
+                                if model.failedLoginItemChoice != nil {
+                                    Button(model.text(.retry)) { Task { await model.retryLoginItemChange() } }
                                         .disabled(model.isUpdatingLoginItem)
                                 }
                             }.controlSize(.small)

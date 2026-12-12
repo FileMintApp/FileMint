@@ -50,6 +50,7 @@ public enum FileMintTextKey: String, CaseIterable, Sendable {
     case loginNeedsApproval
     case loginInstallFirst
     case loginRegistrationFailed
+    case loginRemovalFailed, loginDevelopmentBuild
     case openLoginSettings
     case retry
     case folderAccessSaved
@@ -485,6 +486,8 @@ public enum FileMintStrings {
         .loginNeedsApproval: ("Allow FileMint in macOS Login Items to finish enabling startup.", "请在 macOS 登录项中允许 FileMint，完成开机启动设置。"),
         .loginInstallFirst: ("Move FileMint to Applications to enable launch at login.", "将 FileMint 移到“应用程序”后启用开机启动。"),
         .loginRegistrationFailed: ("Launch at login could not be enabled. Retry or check macOS Login Items.", "未能启用开机启动，可重试或检查 macOS 登录项设置。"),
+        .loginRemovalFailed: ("Launch at login could not be disabled. Retry or check macOS Login Items.", "未能关闭开机启动，可重试或检查 macOS 登录项设置。"),
+        .loginDevelopmentBuild: ("Development builds leave login items unchanged.", "开发版本会保留现有登录项设置。"),
         .openLoginSettings: ("Login Items Settings…", "打开登录项设置…"),
         .retry: ("Retry", "重试"),
         .folderAccessSaved: ("Folder access saved", "已保存此文件夹的授权"),

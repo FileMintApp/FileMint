@@ -90,9 +90,9 @@ final class RenameDirectory: @unchecked Sendable {
     let fd: Int32
     let url: URL
     let identity: BatchRenameIdentity
-    init(_ url: URL, expected: BatchRenameIdentity? = nil) throws {
+    init(_ url: URL, expected: BatchRenameIdentity? = nil, searchOnly: Bool = false) throws {
         guard url.isFileURL else { throw BatchRenameError.parentChanged }
-        let opened = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        let opened = open(url.path, (searchOnly ? O_SEARCH : O_RDONLY) | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard opened >= 0 else { throw renamePOSIXError() }
         do {
             let captured = try BatchRenameIdentity.descriptor(opened)

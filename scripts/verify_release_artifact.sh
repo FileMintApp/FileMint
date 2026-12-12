@@ -28,9 +28,10 @@ checksum_path="$dmg_path.sha256"
 dmg_name="FileMint-$version.$archive_format"
 [[ "$(basename "$dmg_path")" == "$dmg_name" ]] || { echo 'Archive filename/version mismatch' >&2; exit 2; }
 
-expected_checksum="$(cd "$dmg_directory" && shasum -a 256 "$dmg_name")"
-[[ "$(sed -n '1p' "$checksum_path")" == "$expected_checksum" &&
-   "$(wc -l < "$checksum_path")" -eq 1 ]] || { echo 'Archive checksum mismatch' >&2; exit 1; }
+if ! (cd "$dmg_directory" && shasum -a 256 "$dmg_name") | cmp -s - "$checksum_path"; then
+  echo 'Archive checksum mismatch' >&2
+  exit 1
+fi
 if [[ "$archive_format" == dmg ]]; then
   hdiutil verify "$dmg_path" > /dev/null
   bash scripts/verify_developer_id_signature.sh "$dmg_path"

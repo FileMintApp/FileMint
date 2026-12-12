@@ -47,6 +47,7 @@ struct FavoriteLocationsPane: View {
 
     var body: some View {
         let visibleRows = rows
+        let batch = FavoriteLocationsPolicy.visibleSelection(selected, in: visibleRows)
         let lastRowID = visibleRows.last?.id
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -137,16 +138,16 @@ struct FavoriteLocationsPane: View {
                                 }
                             }.mintSurface(padding: 0)
                         }
-                        if !selected.isEmpty {
+                        if !batch.isEmpty {
+                            let allPinned = visibleRows.filter { batch.contains($0.id) }.allSatisfy(\.isPinned)
                             HStack(spacing: 10) {
-                                Text(String(format: text(.selectedCount), selected.count))
+                                Text(String(format: text(.selectedCount), batch.count))
                                 Spacer()
-                                Button(text(favorites.catalog.items.filter { selected.contains($0.id) }.allSatisfy(\.isPinned) ? .unpin : .pin)) {
-                                    let allPinned = favorites.catalog.items.filter { selected.contains($0.id) }.allSatisfy { $0.isPinned }
-                                    perform { try await favorites.setPinned(selected, to: !allPinned); selected.removeAll() }
+                                Button(text(allPinned ? .unpin : .pin)) {
+                                    perform { try await favorites.setPinned(batch, to: !allPinned); selected.subtract(batch) }
                                 }
                                 Button(text(.moveToGroup)) { batchGroup = ""; editingGroup = true }
-                                Button(text(.remove)) { perform { try await favorites.remove(selected); selected.removeAll() } }
+                                Button(text(.remove)) { perform { try await favorites.remove(batch); selected.subtract(batch) } }
                             }.font(.caption).buttonStyle(MintButtonStyle()).padding(10).mintSurface(padding: 0)
                         }
                     }
@@ -186,13 +187,16 @@ struct FavoriteLocationsPane: View {
                     Spacer()
                     Button(text(.cancel)) { editingGroup = false }
                     Button(text(.saved)) {
-                        perform { try await favorites.setGroup(selected, to: batchGroup); selected.removeAll() }
+                        let current = FavoriteLocationsPolicy.visibleSelection(selected, in: rows)
+                        let group = batchGroup
+                        perform { try await favorites.setGroup(current, to: group); selected.subtract(current) }
                         editingGroup = false
-                    }.buttonStyle(MintButtonStyle(primary: true))
+                    }.buttonStyle(MintButtonStyle(primary: true)).disabled(batch.isEmpty)
                 }
             }.padding(22).frame(width: 360).fileMintTheme()
         }
         .onChange(of: query) { _ in selected.removeAll() }
+        .onChange(of: batch) { visible in selected.formIntersection(visible) }
         .onChange(of: filter) { _ in selected.removeAll() }
         .onChange(of: typeFilter) { _ in selected.removeAll() }
         .onChange(of: groupFilter) { _ in selected.removeAll() }

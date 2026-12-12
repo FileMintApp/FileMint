@@ -130,6 +130,9 @@ class HarnessCLITests(unittest.TestCase):
             item[key] = value
             variants.append(suite(item))
         variants.append(suite(case(), case()))
+        reused = case()
+        reused["existingFiles"] = [{"name": reused["expect"]["fileName"], "content": ""}]
+        variants.append(suite(reused))
         for name in ("../outside.txt", "../../outside.txt", "/tmp/outside.txt", "nested/file", "bad\x00name"):
             item = case()
             item["existingFiles"] = [{"name": name, "content": "TRUNCATE"}]

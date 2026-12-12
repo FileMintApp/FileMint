@@ -24,6 +24,26 @@ public struct CreationDirectoryIdentity: Equatable, Sendable {
     }
 }
 
+/// Snapshot the entry and its content version in the same no-follow syscall.
+/// A rename keeps the inode; an in-place edit can keep it too.
+struct ReplacementVersion: Equatable, Sendable {
+    let entry: BatchRenameIdentity
+    let file: CreatedFileIdentity?
+    let isDataless: Bool
+
+    static func at(_ component: String, in directory: Int32) throws -> Self? {
+        try RenameNamePolicy.validateRestorationComponent(component)
+        var info = stat()
+        guard fstatat(directory, component, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+            if errno == ENOENT { return nil }
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+        let entry = BatchRenameIdentity(info)
+        return Self(entry: entry, file: entry.isRegular ? CreatedFileIdentity(info) : nil,
+                    isDataless: info.st_flags & UInt32(SF_DATALESS) != 0)
+    }
+}
+
 /// Bind publication to the selected directory object. Opening a
 /// search-only descriptor avoids requiring a read of directory contents.
 enum PinnedCreationWriter {
@@ -70,15 +90,15 @@ enum PinnedCreationWriter {
         }
         try validatePath()
         let first = directory.appendingPathComponent(FilenamePolicy.sanitizedFileName(name))
-        let confirmedEntry: BatchRenameIdentity?
+        let confirmedEntry: ReplacementVersion?
         if collision == .replace, kind == .text {
-            let existing = try BatchRenameIdentity.at(first.lastPathComponent, in: parent)
+            let existing = try ReplacementVersion.at(first.lastPathComponent, in: parent)
             if let replacement {
                 guard replacement.url.standardizedFileURL == first.standardizedFileURL,
                       replacement.directoryIdentity == pinned,
                       existing == replacement.entryIdentity else { throw FileMintError.replacementChanged }
             }
-            guard existing?.isDirectory != true else { throw FileMintError.destinationIsNotDirectory(first) }
+            guard existing?.entry.isDirectory != true else { throw FileMintError.destinationIsNotDirectory(first) }
             confirmedEntry = existing
         } else {
             confirmedEntry = nil
@@ -143,31 +163,12 @@ enum PinnedCreationWriter {
         var index = 1
         var identity = try stageBytes(for: first)
         if let confirmedEntry {
-            let component = first.lastPathComponent
-            let previous = "previous"
-            func recoveryError() -> FileMintError {
-                let stageURL = (try? directoryURL(for: stage)) ?? directory.appendingPathComponent(stageName, isDirectory: true)
-                return .replacementRecoveryRequired(stageURL.appendingPathComponent(previous))
-            }
-            try validatePath()
-            guard try BatchRenameIdentity.at(component, in: parent) == confirmedEntry else { throw FileMintError.replacementChanged }
-            // Claim the directory entry itself, preserving an independently arriving name.
-            do { try renameExclusive(from: component, in: parent, to: previous, in: stage) }
-            catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == ENOENT {
-                throw FileMintError.replacementChanged
-            }
-            do {
-                guard try BatchRenameIdentity.at(previous, in: stage) == confirmedEntry else { throw FileMintError.replacementChanged }
+            try replace(confirmedEntry, at: first.lastPathComponent, parent: parent, stage: stage,
+                        stageURL: directory.appendingPathComponent(stageName, isDirectory: true)) {
                 try validatePath()
                 guard ownsOutput() else { throw FileMintError.destinationChanged }
-                try renameExclusive(from: "output", in: stage, to: component, in: parent)
-            } catch {
-                do { try renameExclusive(from: previous, in: stage, to: component, in: parent) }
-                catch { throw recoveryError() }
-                throw error
             }
             published = true
-            guard unlinkat(stage, previous, 0) == 0 else { throw recoveryError() }
             return FileCreationResult(createdURL: first, usedCollisionFallback: false, identity: identity, contentKind: kind)
         }
         while true {
@@ -184,14 +185,43 @@ enum PinnedCreationWriter {
             let failure = errno
             if failure == EEXIST {
                 if collision == .increment { index += 1; continue }
-                let entry = try? BatchRenameIdentity.at(target.lastPathComponent, in: parent)
+                let entry = try? ReplacementVersion.at(target.lastPathComponent, in: parent)
                 let replacement = entry.flatMap { entry in
-                    entry.isDirectory ? nil : FileReplacementTarget(url: target, directoryIdentity: pinned, entryIdentity: entry)
+                    entry.entry.isDirectory ? nil : FileReplacementTarget(url: target, directoryIdentity: pinned, entryIdentity: entry)
                 }
                 throw FileMintError.fileAlreadyExists(target, replacement: replacement)
             }
             throw posix(failure)
         }
+    }
+
+    /// Both creation and package export stage a complete "output". Claim the old
+    /// name privately and restore exclusively on any failed publication.
+    static func replace(_ version: ReplacementVersion, at component: String, parent: Int32,
+                        stage: Int32, stageURL: URL, validate: () throws -> Void) throws {
+        let previous = "previous"
+        func recoveryError() -> FileMintError {
+            let directory = (try? directoryURL(for: stage)) ?? stageURL
+            return .replacementRecoveryRequired(directory.appendingPathComponent(previous))
+        }
+        try validate()
+        guard try ReplacementVersion.at(component, in: parent) == version else { throw FileMintError.replacementChanged }
+        do { try renameExclusive(from: component, in: parent, to: previous, in: stage) }
+        catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == ENOENT {
+            throw FileMintError.replacementChanged
+        }
+        do {
+            try validate()
+            guard try ReplacementVersion.at(previous, in: stage) == version else { throw FileMintError.replacementChanged }
+            try renameExclusive(from: "output", in: stage, to: component, in: parent)
+        } catch {
+            do { try renameExclusive(from: previous, in: stage, to: component, in: parent) }
+            catch { throw recoveryError() }
+            throw error
+        }
+        // A writer with an open descriptor can still modify the claimed object.
+        guard (try? ReplacementVersion.at(previous, in: stage)) == version,
+              unlinkat(stage, previous, 0) == 0 else { throw recoveryError() }
     }
 
     private static func directoryURL(for descriptor: Int32) throws -> URL {

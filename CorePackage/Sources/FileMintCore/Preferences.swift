@@ -153,7 +153,7 @@ public struct FileMintPreferences: Codable, Equatable, Sendable {
         case finderMenuIconStyle
     }
 
-    fileprivate struct ImportDocument: Decodable {
+    fileprivate struct Document: Decodable {
         let preferences: FileMintPreferences
 
         init(from decoder: Decoder) throws {
@@ -192,12 +192,12 @@ public struct FileMintPreferences: Codable, Equatable, Sendable {
         monitoredFolderURLs = savedFolders ?? []
         showsFinderMenusOnExternalDisks = savedFolders != nil &&
             (try? container.decode(Bool.self, forKey: .showsFinderMenusOnExternalDisks)) == true
-        let savedFolderScopeVersion = (try? container.decode(Int.self, forKey: .folderScopeVersion)) ?? 1
-        if savedFolderScopeVersion < 2 {
+        let savedFolderScopeVersion = try? container.decode(Int.self, forKey: .folderScopeVersion)
+        if !container.contains(.folderScopeVersion) || savedFolderScopeVersion == 1 {
             monitoredFolderURLs = DefaultFolders.migratingHomeScope(monitoredFolderURLs,
                 homeDirectory: DefaultFolders.resolvedUserHomeDirectory(fileManager: .default))
         }
-        folderScopeVersion = max(2, savedFolderScopeVersion)
+        folderScopeVersion = max(2, savedFolderScopeVersion ?? 2)
         collisionStrategy = (try? container.decode(NameCollisionStrategy.self, forKey: .collisionStrategy))
             ?? defaults.collisionStrategy
         if collisionStrategy == .replace { collisionStrategy = .increment }
@@ -384,7 +384,8 @@ public final class FileMintPreferencesStore: Sendable {
             guard let data = try Self.readBoundedFile(at: fileURL) else {
                 return .init(preferences: .default, requiresRecovery: false)
             }
-            return .init(preferences: try JSONDecoder().decode(FileMintPreferences.self, from: data), requiresRecovery: false)
+            let document = try JSONDecoder().decode(FileMintPreferences.Document.self, from: data)
+            return .init(preferences: document.preferences, requiresRecovery: false)
         } catch {
             var restricted = FileMintPreferences.default
             restricted.monitoredFolderURLs = []
@@ -398,7 +399,7 @@ public final class FileMintPreferencesStore: Sendable {
 
     public static func decodeFile(at url: URL) throws -> FileMintPreferences {
         guard let data = try readBoundedFile(at: url) else { throw FileMintPreferencesStoreError.invalidFile }
-        return try decode(FileMintPreferences.ImportDocument.self, from: data).preferences
+        return try decode(FileMintPreferences.Document.self, from: data).preferences
     }
 
     func withExclusiveAccess<T>(_ operation: () throws -> T) rethrows -> T {
@@ -441,7 +442,7 @@ public final class FileMintPreferencesStore: Sendable {
         var invalidExisting = false
         do {
             if let existing = try Self.readBoundedFile(at: fileURL) {
-                _ = try JSONDecoder().decode(FileMintPreferences.self, from: existing)
+                _ = try JSONDecoder().decode(FileMintPreferences.Document.self, from: existing)
             }
         } catch { invalidExisting = true }
         if invalidExisting && !recoveringInvalidFile { throw FileMintPreferencesStoreError.recoveryRequired }

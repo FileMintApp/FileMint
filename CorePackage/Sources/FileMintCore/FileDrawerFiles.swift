@@ -209,20 +209,28 @@ public final class FileDrawerDirectory: Sendable {
     }
 
     @discardableResult public func rename(_ entry: FileDrawerEntry, to name: String) throws -> URL {
+        try rename(entry, to: name, beforeClaim: {})
+    }
+
+    @discardableResult func rename(_ entry: FileDrawerEntry, to name: String, beforeClaim: () throws -> Void) throws -> URL {
         try validateNewName(name)
         try validateAction(entry)
         let target = url.appendingPathComponent(name, isDirectory: entry.isDirectory)
         if entry.name.utf8.elementsEqual(name.utf8) { return target }
-        try moveEntry(entry, into: self, named: name)
+        try moveEntry(entry, into: self, named: name, beforeClaim: beforeClaim)
         return target
     }
 
-    private func moveEntry(_ entry: FileDrawerEntry, into destination: FileDrawerDirectory, named name: String) throws {
+    private func moveEntry(_ entry: FileDrawerEntry, into destination: FileDrawerDirectory, named name: String,
+                           beforeClaim: () throws -> Void) throws {
         let target = destination.url.appendingPathComponent(name, isDirectory: entry.isDirectory)
         try Self.coordinated(entry.url, options: .forMoving, target: target) {
             try self.validateAction(entry)
             try destination.validate()
-            try renameExclusive(from: entry.name, in: self.handle.fd, to: name, in: destination.handle.fd)
+            try self.withClaim(entry, beforeClaim: beforeClaim) { stage, _ in
+                try destination.validate()
+                try renameExclusive(from: entry.name, in: stage.fd, to: name, in: destination.handle.fd)
+            }
         }
     }
 
@@ -253,9 +261,14 @@ public final class FileDrawerDirectory: Sendable {
     }
 
     public func transfer(_ entry: FileDrawerEntry, to destination: FileDrawerDirectory, move: Bool) throws {
+        try transfer(entry, to: destination, move: move, beforeClaim: {})
+    }
+
+    func transfer(_ entry: FileDrawerEntry, to destination: FileDrawerDirectory, move: Bool,
+                  beforeClaim: () throws -> Void) throws {
         try validateTransfer([entry], to: destination, move: move)
         if move {
-            try moveEntry(entry, into: destination, named: entry.name)
+            try moveEntry(entry, into: destination, named: entry.name, beforeClaim: beforeClaim)
             return
         }
         let stage = try destination.makeStage()
@@ -346,29 +359,39 @@ public final class FileDrawerDirectory: Sendable {
         try validateAction(entry)
         return try Self.coordinated(entry.url, options: .forDeleting) {
             try self.validateAction(entry)
-            let stage = try self.makeStage()
-            defer { self.removeEmptyStage(stage) }
-            let staged = stage.url.appendingPathComponent(entry.name, isDirectory: entry.isDirectory)
-            try renameExclusive(from: entry.name, in: self.handle.fd, to: entry.name, in: stage.fd)
-            let recycled: URL?
-            do {
-                try self.validate()
-                try stage.validatePath()
-                guard try BatchRenameIdentity.at(entry.name, in: stage.fd) == entry.identity else {
-                    throw FileMoveError.sourceChanged
-                }
-                recycled = try recycle(staged)
-            } catch {
-                do {
-                    if try BatchRenameIdentity.at(entry.name, in: stage.fd) != nil {
-                        try renameExclusive(from: entry.name, in: stage.fd, to: entry.name, in: self.handle.fd)
-                    }
-                } catch { throw FileMoveError.recoveryRequired(staged) }
-                throw error
-            }
+            let recycled = try self.withClaim(entry) { _, staged in try recycle(staged) }
             guard let trashURL = recycled,
                   (try? BatchRenameIdentity.path(trashURL)) == entry.identity else { return nil }
             return FileDrawerTrashReceipt(originalURL: entry.url, directory: self, trashed: trashURL, identity: entry.identity)
+        }
+    }
+
+    /// A path can be replaced by a writer outside NSFileCoordinator. Check the
+    /// object we actually claimed and restore it exclusively on any failure.
+    private func withClaim<T>(_ entry: FileDrawerEntry, beforeClaim: () throws -> Void = {},
+                              perform: (RenameDirectory, URL) throws -> T) throws -> T {
+        let stage = try makeStage()
+        defer { removeEmptyStage(stage) }
+        let staged = stage.url.appendingPathComponent(entry.name, isDirectory: entry.isDirectory)
+        try beforeClaim()
+        do { try renameExclusive(from: entry.name, in: handle.fd, to: entry.name, in: stage.fd) }
+        catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == ENOENT {
+            throw FileMoveError.sourceChanged
+        }
+        do {
+            try validate()
+            try stage.validatePath()
+            guard try BatchRenameIdentity.at(entry.name, in: stage.fd) == entry.identity else {
+                throw FileMoveError.sourceChanged
+            }
+            return try perform(stage, staged)
+        } catch {
+            do {
+                if try BatchRenameIdentity.at(entry.name, in: stage.fd) != nil {
+                    try renameExclusive(from: entry.name, in: stage.fd, to: entry.name, in: handle.fd)
+                }
+            } catch { throw FileMoveError.recoveryRequired(staged) }
+            throw error
         }
     }
 

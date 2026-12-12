@@ -55,6 +55,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
     private let rememberedAccess: RememberedFileAccess
     private let aliasAccessStore: DesktopAliasAccessStore
     private let openWithAccessStore: OpenWithFolderAccessStore
+    private let validateApplication: @Sendable (OpenWithApplication, URL) throws -> Void
     private let desktopDirectory: URL
     private let resourceController: ResourceToolsController
     private let renameOperations: BatchRenameOperations
@@ -66,6 +67,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
          tickets: FileOperationTicketStore = FileOperationTicketStore(), preferencesFile: URL? = nil,
          aliasAccessStore: DesktopAliasAccessStore = DesktopAliasAccessStore(),
          openWithAccessStore: OpenWithFolderAccessStore = OpenWithFolderAccessStore(),
+         validateApplication: @escaping @Sendable (OpenWithApplication, URL) throws -> Void = OpenWithApplicationAccess.validate,
          desktopDirectory: URL = DesktopAliasService.desktopDirectory,
          resourceController: ResourceToolsController = .shared,
          renameOperations: BatchRenameOperations = .shared,
@@ -83,6 +85,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         rememberedAccess = RememberedFileAccess(preferencesFile: preferencesFile)
         self.aliasAccessStore = aliasAccessStore
         self.openWithAccessStore = openWithAccessStore
+        self.validateApplication = validateApplication
         self.desktopDirectory = desktopDirectory
         self.resourceController = resourceController
         self.renameOperations = renameOperations
@@ -326,7 +329,8 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         case .batchRename, .fileInfo, .defaultApplication, .copyContents, .toggleHiddenFiles:
             // These payloads are valid only on their immediate-intake routes.
             throw FileMoveError.staleRequest
-        case .favoriteAdd(let selection):
+        case .favoriteAdd(let items):
+            let selection = items.map(\.source)
             guard FavoriteLocationsPolicy.canAdd(selection, isItemMenu: true,
                 preferences: currentPreferences) else { throw FavoriteLocationError.invalidSelection }
             var bookmarks: [String: Data] = [:]
@@ -334,7 +338,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             try requireResolvedSelection(selection, preferences: currentPreferences)
             guard FavoriteLocationsPolicy.canAdd(selection, isItemMenu: true,
                 preferences: currentPreferences) else { throw FavoriteLocationError.invalidSelection }
-            let result = try await FavoriteLocationsModel.shared.add(selection) {
+            let result = try await FavoriteLocationsModel.shared.add(selection, expected: items) {
                 // Bookmark capture now suspends the main actor. Recheck policy
                 // inside the serialized transaction before publishing the add.
                 let preferences = settings.load(finderVolumes: finderVolumes)
@@ -353,56 +357,10 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             FavoriteQuickPanelController.shared.show()
 
         case .openWith(let reference, let selection):
-            guard let application = OpenWithPolicy.application(for: reference, selection: selection,
-                preferences: currentPreferences) else { throw OpenWithError.changedConfiguration }
-            let applicationURL = try OpenWithApplicationAccess.resolve(application)
-            if applicationURL.startAccessingSecurityScopedResource() { access.append(applicationURL) }
-            try OpenWithApplicationAccess.validate(application, at: applicationURL)
-            let folderAccess = try OpenWithFolderAccess(store: openWithAccessStore, remembered: rememberedAccess)
-            defer { folderAccess.release() }
-            let preferences = currentPreferences
-            let groups = Dictionary(grouping: selection) { $0.deletingLastPathComponent().standardizedFileURL }
-            for parent in uniqueParents(selection) {
-                guard try folderAccess.authorize(parent, folders: preferences.finderFolderURLs,
-                    language: preferences.language, configuredBookmarks: preferences.monitoredFolderBookmarks,
-                    reading: groups[parent, default: []]) else { return }
-            }
-            try requireResolvedSelection(selection, preferences: currentPreferences)
-            guard OpenWithPolicy.application(for: reference, selection: selection,
-                preferences: currentPreferences) != nil else { throw OpenWithError.changedConfiguration }
-            try OpenWithApplicationAccess.validate(application, at: applicationURL)
-            for item in selection { try FolderAccess.checkAccess(to: item, mode: R_OK) }
-            try folderAccess.save()
-            try await OpenWithApplicationAccess.open(selection, with: applicationURL)
+            try await openWith(reference, target: .selection(selection), mode: nil, finderVolumes: finderVolumes)
 
         case .openDirectory(let reference, let directory, let mode):
-            let target = OpenWithTarget.directory(directory)
-            guard let application = OpenWithPolicy.application(for: reference, target: target,
-                preferences: currentPreferences), application.terminalOpenMode == mode else {
-                throw OpenWithError.changedConfiguration
-            }
-            let applicationURL = try OpenWithApplicationAccess.resolve(application)
-            if applicationURL.startAccessingSecurityScopedResource() { access.append(applicationURL) }
-            try OpenWithApplicationAccess.validate(application, at: applicationURL)
-            let folderAccess = try OpenWithFolderAccess(store: openWithAccessStore, remembered: rememberedAccess)
-            defer { folderAccess.release() }
-            let preferences = currentPreferences
-            guard try folderAccess.authorize(directory, folders: preferences.finderFolderURLs,
-                language: preferences.language, configuredBookmarks: preferences.monitoredFolderBookmarks) else { return }
-            let values = try? directory.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .isAliasFileKey])
-            guard values?.isDirectory == true, values?.isPackage != true,
-                  values?.isSymbolicLink != true, values?.isAliasFile != true else {
-                throw OpenWithError.missingDirectory
-            }
-            guard FolderScope.containsResolvedDirectory(directory, in: currentPreferences.finderFolderURLs),
-                  let current = OpenWithPolicy.application(for: reference, target: target,
-                    preferences: currentPreferences), current.terminalOpenMode == mode else {
-                throw OpenWithError.changedConfiguration
-            }
-            try OpenWithApplicationAccess.validate(application, at: applicationURL)
-            try folderAccess.save()
-            try await TerminalDirectoryLauncher.open(directory, with: application,
-                applicationURL: applicationURL, mode: mode)
+            try await openWith(reference, target: .directory(directory), mode: mode, finderVolumes: finderVolumes)
 
         case .resource(let tool, let items):
             let selection = items.map(\.source)
@@ -540,6 +498,73 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
                         FolderScope.containsResolvedItem(item.source, in: sourcePreferences.finderFolderURLs)
                 }
             }.value
+        }
+    }
+
+    private func openWith(_ reference: OpenWithApplicationReference, target: OpenWithTarget,
+                          mode: TerminalOpenMode?, finderVolumes: [FinderExternalVolume]) async throws {
+        let settings = FileMintPreferencesStore(fileURL: preferencesFile)
+        func currentConfiguration(matching saved: OpenWithApplication? = nil) throws -> (FileMintPreferences, OpenWithApplication) {
+            let preferences = settings.load(finderVolumes: finderVolumes)
+            guard let app = OpenWithPolicy.application(for: reference, target: target, preferences: preferences),
+                  mode == nil || mode == app.terminalOpenMode,
+                  saved == nil || saved?.bookmark == app.bookmark else { throw OpenWithError.changedConfiguration }
+            return (preferences, app)
+        }
+        let (_, application) = try currentConfiguration()
+        let validate = validateApplication
+        let applicationURL = try await Task.detached(priority: .userInitiated) {
+            try OpenWithApplicationAccess.resolve(application)
+        }.value
+        let started = applicationURL.startAccessingSecurityScopedResource()
+        defer { if started { applicationURL.stopAccessingSecurityScopedResource() } }
+        let identity = try await Task.detached(priority: .userInitiated) {
+            let identity = try CreationDirectoryIdentity.capture(applicationURL)
+            try validate(application, applicationURL)
+            return identity
+        }.value
+        let (preferences, _) = try currentConfiguration(matching: application)
+        let folderAccess = try OpenWithFolderAccess(store: openWithAccessStore, remembered: rememberedAccess)
+        defer { folderAccess.release() }
+        switch target {
+        case .selection(let selection):
+            let groups = Dictionary(grouping: selection) { $0.deletingLastPathComponent().standardizedFileURL }
+            for parent in uniqueParents(selection) {
+                guard try folderAccess.authorize(parent, folders: preferences.finderFolderURLs,
+                    language: preferences.language, configuredBookmarks: preferences.monitoredFolderBookmarks,
+                    reading: groups[parent, default: []]) else { return }
+            }
+        case .directory(let directory):
+            guard try folderAccess.authorize(directory, folders: preferences.finderFolderURLs,
+                language: preferences.language, configuredBookmarks: preferences.monitoredFolderBookmarks) else { return }
+        }
+        // The picker and both reads can suspend. Check the app object and the latest
+        // configuration before saving any new grants or dispatching the captured URLs.
+        try await Task.detached(priority: .userInitiated) {
+            try validate(application, applicationURL)
+            guard try CreationDirectoryIdentity.capture(applicationURL) == identity else {
+                throw OpenWithError.unavailableApplication
+            }
+        }.value
+        let (current, _) = try currentConfiguration(matching: application)
+        switch target {
+        case .selection(let selection):
+            try requireResolvedSelection(selection, preferences: current)
+            for item in selection { try FolderAccess.checkAccess(to: item, mode: R_OK) }
+            try folderAccess.save()
+            try await OpenWithApplicationAccess.open(selection, with: applicationURL)
+        case .directory(let directory):
+            let values = try? directory.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .isAliasFileKey])
+            guard values?.isDirectory == true, values?.isPackage != true,
+                  values?.isSymbolicLink != true, values?.isAliasFile != true else {
+                throw OpenWithError.missingDirectory
+            }
+            guard FolderScope.containsResolvedDirectory(directory, in: current.finderFolderURLs) else {
+                throw OpenWithError.changedConfiguration
+            }
+            try folderAccess.save()
+            try await TerminalDirectoryLauncher.open(directory, with: application,
+                applicationURL: applicationURL, mode: application.terminalOpenMode)
         }
     }
 

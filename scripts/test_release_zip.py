@@ -93,6 +93,35 @@ class ZipLayoutTests(unittest.TestCase):
         self.assertEqual((result / "MacOS/FileMint").stat().st_mode & 0o777, 0o755)
 
 
+class PortableChecksumTests(unittest.TestCase):
+    def test_candidate_requires_exact_checksum_bytes_for_both_archives(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            # Stop at the next DMG check. For ZIP, the missing feed stops the
+            # script before extraction. Neither branch touches signing tools.
+            stub = work / "hdiutil"
+            stub.write_text("#!/bin/sh\necho reached-dmg-check >&2\nexit 71\n")
+            stub.chmod(0o755)
+            env = os.environ | {"PATH": str(work) + os.pathsep + os.environ["PATH"]}
+            for suffix in ("zip", "dmg"):
+                archive = work / f"FileMint-1.2.3.{suffix}"
+                archive.write_bytes(b"test")
+                expected = subprocess.check_output(["shasum", "-a", "256", archive.name], cwd=work)
+                checksum = archive.with_suffix(f".{suffix}.sha256")
+                for value in (expected, expected[:-1], expected + b"extra", expected + b"\n", b" " + expected):
+                    with self.subTest(suffix=suffix, value=value):
+                        checksum.write_bytes(value)
+                        result = subprocess.run(["bash", str(ROOT / "scripts/verify_release_artifact.sh"),
+                                                 str(archive), "1.2.3", "1"], env=env, text=True,
+                                                capture_output=True, timeout=15)
+                        self.assertNotEqual(result.returncode, 0)
+                        if value == expected:
+                            self.assertIn("reached-dmg-check" if suffix == "dmg" else
+                                          "ZIP verification requires", result.stderr)
+                        else:
+                            self.assertIn("Archive checksum mismatch", result.stderr)
+
+
 class PackagingResumeTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

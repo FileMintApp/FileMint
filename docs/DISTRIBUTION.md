@@ -180,6 +180,10 @@ DMG/ZIP, Developer ID, notarization, Sparkle helper and embedded-entitlement che
 ZIP signatures and bounded entries are checked before extraction. The two
 verified app code hashes must match, and each feed must point to its own archive.
 It additionally requires the expected source version/build and download sizes.
+The portable checksums must match the full shasum output, including a single
+final newline. Candidate verification and the promotion lease check the draft
+body against the committed notes for this version. Restore the reviewed text
+before resuming if someone edited the draft.
 No Apple or Sparkle signing keys enter Actions. The local GitHub identity needs
 release-write and Actions-dispatch/read access; missing permissions stop the draft.
 
@@ -227,6 +231,11 @@ It verifies the public release commit, the current head, the source workflow
 and the retained artifact. A pending website build deploys on its own successful
 completion. If that build failed, rerun the exact main-push build. The journal
 keeps the earlier application publication intact if website follow-up fails.
+Once the release website has deployed, recovery verifies its saved deployment
+run and attempt and continues unfinished main-push work without requesting the
+old archive again. Tap validation reads the [specific GitHub workflow run
+attempt](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run-attempt)
+used to build that site. A later rebuild cannot change the deployment receipt.
 The archive is retained for seven days. A successfully rerun website build for the
 same source can supply a fresh artifact for unfinished deployment; published app
 assets stay untouched. All required Actions must finish successfully before

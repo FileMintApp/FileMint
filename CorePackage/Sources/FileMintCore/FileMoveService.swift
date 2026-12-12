@@ -20,6 +20,40 @@ struct FileMoveProgress: Codable, Equatable, Sendable {
 enum FileMoveStep { case claimed, copied, published, retired }
 struct InterruptedFileMove: Error {}
 
+/// Retain one destination for the entire invocation, including after the last
+/// item's progress record has been cleared. Publication is relative to its FD.
+private struct MoveDestination {
+    let requested: URL
+    let handle: RenameDirectory
+    let identity: FileInfoIdentity
+    var url: URL { handle.url }
+
+    init(_ directory: URL) throws {
+        guard directory.isFileURL else { throw FileMoveError.invalidDestination }
+        requested = directory
+        let url = directory.resolvingSymlinksInPath().standardizedFileURL
+        let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        guard values.isDirectory == true, values.isPackage != true else { throw FileMoveError.invalidDestination }
+        let info = try fileInfoStat(url)
+        identity = FileInfoIdentity(info)
+        handle = try RenameDirectory(url, expected: BatchRenameIdentity(info), searchOnly: true)
+        try validate()
+    }
+
+    func validate() throws {
+        guard requested.resolvingSymlinksInPath().standardizedFileURL.path == url.path,
+              (try? handle.validatePath()) != nil else { throw FileMoveError.invalidDestination }
+    }
+
+    func publish(_ source: URL, name: String) throws {
+        try RenameNamePolicy.validateRestorationComponent(name)
+        try validate()
+        guard renameatx_np(AT_FDCWD, source.path, handle.fd, name, UInt32(RENAME_EXCL)) == 0 else {
+            throw renamePOSIXError()
+        }
+    }
+}
+
 public struct FileMoveService: Sendable {
     // Deterministic checkpoints for real isolated filesystem tests.
     var checkpoint: (@Sendable (FileMoveStep) throws -> Void)?
@@ -42,12 +76,20 @@ public struct FileMoveService: Sendable {
     private func performChecked(batchID: UUID, to directory: URL, store: PendingFileMoveStore,
                                 canContinue: (PendingFileMove, FileMoveItem) -> Bool) throws {
         guard var pending = try store.load(), pending.id == batchID else { throw FileMoveError.staleRequest }
-        try FileMovePolicy.validateDestination(directory, items: pending.items)
+        guard !pending.items.isEmpty else { throw FileMoveError.invalidDestination }
+        var pinned: MoveDestination?
         while let item = pending.items.first {
             let current = pending
             guard canContinue(current, item) else { throw FileMoveError.disabled }
             guard try store.load()?.id == pending.id else { throw FileMoveError.staleRequest }
-            try transact(item, directory: directory, previous: pending.progress, forceCopy: forceCopy,
+            let destination: MoveDestination
+            if let pinned { destination = pinned }
+            else {
+                try FileMovePolicy.validateDestination(directory, items: pending.items)
+                destination = try MoveDestination(directory)
+                pinned = destination
+            }
+            try transact(item, pinned: destination, previous: pending.progress, forceCopy: forceCopy,
                          allowed: { canContinue(current, item) }) { progress in
                 pending.progress = progress
                 try store.save(pending)
@@ -70,16 +112,15 @@ public struct FileMoveService: Sendable {
 
     func move(item: FileMoveItem, to directory: URL, forceCopy: Bool) throws {
         try FileMovePolicy.validateDestination(directory, items: [item])
-        try transact(item, directory: directory, previous: nil, forceCopy: forceCopy, allowed: { true }) { _ in }
+        try transact(item, pinned: MoveDestination(directory), previous: nil, forceCopy: forceCopy, allowed: { true }) { _ in }
     }
 
-    private func transact(_ item: FileMoveItem, directory: URL, previous: FileMoveProgress?, forceCopy: Bool,
+    private func transact(_ item: FileMoveItem, pinned: MoveDestination, previous: FileMoveProgress?, forceCopy: Bool,
                           allowed: () -> Bool, save: (FileMoveProgress?) throws -> Void) throws {
-        let destination = directory.resolvingSymlinksInPath().standardizedFileURL
+        try pinned.validate()
+        let destination = pinned.url
         let target = destination.appendingPathComponent(item.source.lastPathComponent)
-        let values = try destination.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
-        guard values.isDirectory == true, values.isPackage != true else { throw FileMoveError.invalidDestination }
-        let identity = FileInfoIdentity(try fileInfoStat(destination))
+        let identity = pinned.identity
         if let previous {
             guard item.source.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL == item.canonicalParent,
                   previous.sourceStage.canonicalParent == item.canonicalParent,
@@ -164,11 +205,13 @@ public struct FileMoveService: Sendable {
                 try item.validateIdentity()
                 progress.originalRestored = false
                 try save(progress)
+                try pinned.validate()
                 try claim.take(keepStageOnConflict: true)
                 try checkpoint?(.claimed)
             }
             try claim.validateIdentity()
-            try validateDestination(progress, allowed: allowed)
+            guard allowed() else { throw FileMoveError.disabled }
+            try pinned.validate()
             if publishedCopy {
                 guard try fingerprint(claim.staged) == progress.sourceFingerprint,
                       try fingerprint(target) == progress.outputFingerprint else { throw FileMoveError.copiedSourceRetained }
@@ -176,7 +219,7 @@ public struct FileMoveService: Sendable {
                 if output != nil { throw FileMoveError.destinationExists }
                 if !forceCopy && progress.copyStage == nil {
                     do {
-                        try StagedFileEntry.renameExclusive(claim.staged, to: target)
+                        try pinned.publish(claim.staged, name: item.source.lastPathComponent)
                         try checkpoint?(.published)
                         claim.cleanup()
                         return
@@ -203,8 +246,8 @@ public struct FileMoveService: Sendable {
                 progress.sourceFingerprint = before
                 try save(progress)
                 try claim.validateIdentity()
-                try validateDestination(progress, allowed: allowed)
-                do { try StagedFileEntry.renameExclusive(candidate, to: target) }
+                guard allowed() else { throw FileMoveError.disabled }
+                do { try pinned.publish(candidate, name: item.source.lastPathComponent) }
                 catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == EEXIST {
                     throw FileMoveError.destinationExists
                 }
@@ -213,7 +256,8 @@ public struct FileMoveService: Sendable {
             }
             try cleanupCopyStage(progress, destination: destination)
             try claim.validateIdentity()
-            try validateDestination(progress, allowed: allowed)
+            guard allowed() else { throw FileMoveError.disabled }
+            try pinned.validate()
             guard try fingerprint(claim.staged) == progress.sourceFingerprint,
                   progress.copy?.sameObject(as: try FileMoveItem.ifPresent(target)) == true,
                   try fingerprint(target) == progress.outputFingerprint else { throw FileMoveError.copiedSourceRetained }
@@ -251,13 +295,6 @@ public struct FileMoveService: Sendable {
         do { try claim.restore(keepStageOnConflict: true) }
         catch {
             throw FileMoveError.restoreBlocked(staged: claim.staged, destination: destination)
-        }
-    }
-
-    private func validateDestination(_ progress: FileMoveProgress, allowed: () -> Bool) throws {
-        guard allowed() else { throw FileMoveError.disabled }
-        guard try FileInfoIdentity(fileInfoStat(progress.destination)) == progress.destinationIdentity else {
-            throw FileMoveError.invalidDestination
         }
     }
 

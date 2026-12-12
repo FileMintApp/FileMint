@@ -163,6 +163,24 @@ struct HarnessValidationTests {
         invalid(try data([item]), code: "fixtureName")
     }
 
+    @Test("returning an existing file cannot count as creating a new one")
+    func existingOutput() throws {
+        var item = sample()
+        item["existingFiles"] = [["name": "Untitled.txt", "content": ""]]
+        invalid(try data([item]), code: "fixtureName")
+        item["existingFiles"] = [["name": "seed.txt", "content": ""]]
+        let suite = try HarnessSuite.load(data: data([item]))
+        try workspace { root in
+            let ops = HarnessOperations(createFile: { request, _ in
+                FileCreationResult(createdURL: request.destinationDirectory.appendingPathComponent("seed.txt"),
+                                   usedCollisionFallback: false)
+            })
+            let report = HarnessRunner.run(suite, temporaryDirectory: root, operations: ops)
+            #expect(report.exitCode == 1)
+            #expect(report.cases[0].assertions.contains { $0.path == "directory.entries" && !$0.passed })
+        }
+    }
+
     @Test("filesystem filename aliases never silently overwrite prepared fixtures")
     func fixtureAliases() throws {
         try workspace { root in
@@ -175,6 +193,10 @@ struct HarnessValidationTests {
             let report = HarnessRunner.run(try HarnessSuite.load(data: data([item])), temporaryDirectory: root)
             #expect(report.exitCode == (aliases ? 2 : 0))
             if aliases { #expect(report.cases[0].errors.first?.code == "setup") }
+            item["existingFiles"] = [["name": "UNTITLED.TXT", "content": ""]]
+            let collision = HarnessRunner.run(try HarnessSuite.load(data: data([item])), temporaryDirectory: root)
+            #expect(collision.exitCode == (aliases ? 2 : 0))
+            if aliases { #expect(collision.cases[0].errors.first?.path == "expect.fileName") }
             let remaining = try FileManager.default.contentsOfDirectory(atPath: root.path)
             #expect(remaining.isEmpty)
         }

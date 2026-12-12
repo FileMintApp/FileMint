@@ -12,7 +12,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   `/Users/...` path. Keep Desktop, Documents and Downloads as separate menu
   locations. Older settings retaining all three original defaults
   gain the dynamic home entry once; restricted folder selections and subsequent
-  removal of the home entry remain authoritative. When Desktop or Documents is in
+  removal of the home entry remain authoritative. Only a missing scope version
+  or version 1 triggers migration. A malformed or unknown version keeps the
+  saved selection. When Desktop or Documents is in
   scope, register the real user's home as a Finder observation ancestor so
   protected-folder callbacks can arrive. This registration grants no filesystem
   access. Both menus and quick requests must still check the configured folder

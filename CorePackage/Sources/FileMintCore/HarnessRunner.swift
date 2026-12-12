@@ -55,6 +55,13 @@ public enum HarnessRunner {
                 try operations.writeFixture(expected, url)
                 guard try readRegularFile(url) == expected else { throw CocoaError(.fileWriteUnknown) }
             }
+            // The case volume decides whether different spellings alias a fixture.
+            setupPath = "expect.fileName"
+            if !item.existingFiles.isEmpty {
+                var info = stat()
+                guard lstat(root.appendingPathComponent(item.expect.fileName).path, &info) != 0,
+                      errno == ENOENT else { throw CocoaError(.fileWriteFileExists) }
+            }
         } catch {
             return HarnessCaseReport(id: item.id, name: item.name, assertions: [], errors: [
                 HarnessDiagnostic(code: "setup", path: setupPath, message: "Fixture preparation failed (\(HarnessDiagnostic.operationError(error))); product creation was not called")
@@ -110,10 +117,11 @@ public enum HarnessRunner {
                                                    expected: "unchanged regular fixture", actual: "missing, unreadable or non-regular file"))
             }
         }
-        let expectedNames = Set(item.existingFiles.map(\.name) + [url.lastPathComponent])
+        let expectedNames = Set(item.existingFiles.map(\.name) + [item.expect.fileName])
         do {
-            let names = Set(try FileManager.default.contentsOfDirectory(atPath: root.path))
-            assertions.append(HarnessAssertion(path: "directory.entries", passed: names == expectedNames,
+            let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
+            let correct = names.count == item.existingFiles.count + 1 && Set(names) == expectedNames
+            assertions.append(HarnessAssertion(path: "directory.entries", passed: correct,
                                                expected: HarnessAssertion.text(expectedNames.sorted().joined(separator: ", ")),
                                                actual: HarnessAssertion.text(names.sorted().joined(separator: ", "))))
         } catch {

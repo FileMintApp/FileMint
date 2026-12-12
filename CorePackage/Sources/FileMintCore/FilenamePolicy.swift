@@ -7,6 +7,8 @@ public enum NameCollisionStrategy: String, Codable, CaseIterable, Sendable {
 }
 
 public enum FilenamePolicy {
+    public static let maximumDefaultNameBytes = 255
+
     public static func sanitizedFileName(_ fileName: String) -> String {
         let trimmed = fileName.trimmingCharacters(in: .whitespacesAndNewlines)
         let fallback = trimmed.isEmpty ? "Untitled" : trimmed

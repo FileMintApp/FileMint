@@ -63,6 +63,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - All code/content editors disable smart quotes, dashes and text replacement.
   Template token expansion is a single pass; tokens inside a substituted filename
   are literal data and are never expanded again.
+- Limit a fully expanded template body to 32 MiB of UTF-8, measured incrementally.
+  Report an oversized result in the draft and full preview and reject its write
+  without truncation. Keep verbatim user edits independent of this expansion limit.
 - Until content is edited, known formats seed their saved template content and
   render supported placeholders (`{{fileName}}`, `{{date}}`, `{{isoDate}}`, `{{year}}`).
   Date placeholders use UTC for deterministic output.
@@ -128,6 +131,8 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   cannot reopen for ten minutes. Keep at most 512 bounded metadata/fingerprint
   records, never retain finished text/paths or persist/log their fingerprints.
   Unpresented failed preparation releases its reservation for retry.
+- Release the panel's draft, text and destination bindings on completion and
+  cancellation. Work already submitted owns its own snapshot through cleanup.
 - The source, exact template and full destination remain understandable in the
   one existing creation panel. Initial external focus selects the filename stem
   while retaining its suffix; refocusing an existing draft preserves selection.
@@ -195,6 +200,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - Custom creation asks before replacement, with Cancel as the default button.
   Consent applies to the observed directory and conflicting entry. Claim and
   verify that entry privately before publishing the staged file exclusively.
+  For regular files include length and modification time at filesystem precision
+  in the version checked before and after claiming. This detects completed edits
+  that change these fields but cannot lock out concurrent open file descriptors.
   If the entry changed, keep the draft and preserve both user objects. Failed
   publication restores the claimed entry exclusively or reports its recovery
   location when its original name is occupied. A directory is never replaced,

@@ -22,6 +22,7 @@ spec = importlib.util.spec_from_file_location("publication", ROOT / "scripts/rel
 publication = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publication)
 VERSION, TAG, COMMIT = "9.9.9", "v9.9.9", "a" * 40
+NOTES = (ROOT / "CorePackage/Tests/FileMintCoreTests/Fixtures/update-release-notes.md").read_text(encoding="utf-8")
 TAP_VERIFICATION = {"tap_commit": "b" * 40, "ci_run_id": 801, "ci_verified_attempt": 1}
 NAMES = [f"FileMint-{VERSION}.dmg", f"FileMint-{VERSION}.dmg.sha256", "appcast.xml",
          f"FileMint-{VERSION}.zip", f"FileMint-{VERSION}.zip.sha256", "appcast-zip.xml"]
@@ -29,6 +30,7 @@ NAMES = [f"FileMint-{VERSION}.dmg", f"FileMint-{VERSION}.dmg.sha256", "appcast.x
 
 def release(draft=True):
     return {"id": 7, "tag_name": TAG, "draft": draft, "prerelease": False,
+            "body": NOTES,
             "html_url": f"{publication.PUBLIC}/releases/tag/{TAG}",
             "assets": [{"id": 100 + index, "name": name, "size": 20, "state": "uploaded",
                         "browser_download_url": f"{publication.PUBLIC}/releases/download/{TAG}/{name}"}
@@ -68,7 +70,7 @@ class FakeGitHub:
         self.events.append(("create", tag))
         assert tag == TAG and version == VERSION
         assert [path.name for path in assets] == NAMES
-        assert "Fixture release" in notes.read_text()
+        assert notes.read_text() == NOTES
         self.uploaded = {path.name: path.read_bytes() for path in assets}
         self.release = release()
 
@@ -207,6 +209,8 @@ class PublicationTests(unittest.TestCase):
             return "website/index.md" if self.website_changed else ""
         if args[:2] == ["git", "rev-parse"] and self.gh.previous["tag_name"] in args[-1]:
             return "e" * 40
+        if args == ["git", "show", f"{COMMIT}:docs/RELEASE_NOTES.md"]:
+            return NOTES + "\n# FileMint 9.9.8\n\nPrevious version"
         if args[:2] == ["git", "show"]:
             return f"name: Fixture\n    MARKETING_VERSION: {self.gh.previous['tag_name'][1:]}\n    CURRENT_PROJECT_VERSION: 98"
         if args[:3] == ["git", "ls-remote", "--refs"]:
@@ -221,8 +225,8 @@ class PublicationTests(unittest.TestCase):
             return ""
         if args[0] == "git":
             return COMMIT
-        if args[:2] == ["python3", "scripts/release_metadata.py"]:
-            return "# FileMint 9.9.9\nFixture release"
+        if args == ["python3", "scripts/release_metadata.py", "check", "--version", VERSION, "--build", "99"]:
+            return "Release metadata verified"
         raise AssertionError(args)
 
     def sleep(self, duration):
@@ -369,6 +373,57 @@ class PublicationTests(unittest.TestCase):
         self.gh.main_commit = "d" * 40
         self.run_publication()
         self.assertEqual(self.stages(), ["draft", "release.yml", "publish", "deploy-website.yml"])
+
+    def test_verified_deployment_survives_expiry_during_main_catchup(self):
+        self.gh.main_commit = "d" * 40
+        self.gh.conclusions["catchup"] = "failure"
+        with self.assertRaisesRegex(publication.PublicationError, "catchup did not succeed"):
+            self.run_publication()
+        requests = self.instance().state["requests"]
+        deploy = self.gh.runs[requests["deploy"]["run_id"]]
+        self.assertEqual(deploy["conclusion"], "success")
+        self.gh.expired = True
+        self.gh.runs[requests["catchup"]["run_id"]]["conclusion"] = "success"
+        deploy["run_attempt"] += 1
+        with self.assertRaisesRegex(publication.PublicationError, "deployment attempt changed"):
+            self.run_publication()
+        deploy["run_attempt"] -= 1
+        self.gh.events.clear()
+        runner, _ = self.run_publication()
+        self.assertEqual(runner.state["phase"], "complete")
+        self.assertEqual(self.stages(), [])
+        self.assertFalse(any("artifacts" in e[1] for e in self.gh.events))
+
+    def test_site_rebuild_after_success_does_not_replay_release_deployment(self):
+        self.gh.api_failure = "git/ref/heads/main"
+        with self.assertRaises(publication.APIError):
+            self.run_publication()
+        self.gh.artifact_id += 1
+        site = self.instance().state["requests"]["site"]
+        self.gh.runs[site["run_id"]]["run_attempt"] += 1
+        self.gh.api_failure = None
+        runner, _ = self.run_publication()
+        self.assertEqual(runner.state["requests"]["site"]["verified_attempt"], 1)
+        self.assertEqual(runner.state["site_artifact"]["id"], 501)
+        self.assertEqual(self.stages().count("deploy-pages.yml"), 1)
+
+    def test_notes_changed_during_checks_block_promotion_and_resume(self):
+        def change_notes(endpoint, method, body):
+            if endpoint.endswith("release.yml/dispatches"):
+                self.gh.release["body"] = "Changed on GitHub"
+        self.gh.hook = change_notes
+        with self.assertRaisesRegex(publication.PublicationError, "Draft release notes"):
+            self.run_publication()
+        self.assertTrue(self.gh.release["draft"])
+        self.gh.hook = None
+        for invalid in (None, 42, "wrong", release()["body"] + "\n"):
+            self.gh.release["body"] = invalid
+            with self.assertRaisesRegex(publication.PublicationError, "Draft release notes"):
+                self.run_publication()
+        self.assertNotIn("publish", self.stages())
+        self.gh.release["body"] = release()["body"].rstrip("\n").replace("\n", "\r\n")
+        self.run_publication()
+        self.assertEqual(self.stages().count("publish"), 1)
 
     def test_verified_homebrew_stage_is_not_repeated_on_resume(self):
         with patch.dict(os.environ):
@@ -683,6 +738,22 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaises(publication.APIError):
             self.run_publication()
         self.assertTrue(self.gh.release["draft"])
+
+    def test_candidate_rechecks_notes_after_downloading(self):
+        self.gh.release = release()
+        inputs = {"release_id": "7", "tag": TAG, "commit": COMMIT, "build": "99",
+                  "assets": json.dumps(publication.asset_snapshot(self.gh.release, TAG))}
+        def change_body(args, **kwargs):
+            if args[0] == "gh":
+                kwargs["stdout"].write(b"x" * 20)
+            elif args[:2] == ["bash", "scripts/verify_release_pair.sh"]:
+                self.gh.release["body"] = NOTES.replace("## Details", "## Edited")
+            return subprocess.CompletedProcess(args, 0)
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "FILEMINT_PUBLICATION_INPUTS": json.dumps(inputs)}), \
+                patch.object(publication, "GitHub", return_value=self.gh), \
+                patch.object(publication.subprocess, "run", side_effect=change_body), \
+                self.assertRaisesRegex(publication.PublicationError, "Draft release notes"):
+            publication.verify_candidate()
 
     def test_draft_download_worker_keeps_full_sparkle_checks_and_expected_build(self):
         self.gh.release = release()

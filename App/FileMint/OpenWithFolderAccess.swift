@@ -11,51 +11,65 @@ final class OpenWithFolderAccess {
     private var bookmarks: [String: Data]
     private let remembered: RememberedFileAccess?
     private var active: [URL] = []
+    private var approvedItems: [FileMoveItem] = []
+    private var approvedDirectories: [(URL, CreationDirectoryIdentity)] = []
     private let chooseDirectory: @MainActor (URL, AppLanguage) -> URL?
+    private let startSavedAccess: @MainActor (URL) -> Bool
     private static let bookmarkOptions: URL.BookmarkCreationOptions = [.withSecurityScope, .securityScopeAllowOnlyReadAccess]
     private static let identityKeys: Set<URLResourceKey> = [.fileResourceIdentifierKey, .volumeUUIDStringKey, .creationDateKey]
 
     init(store: OpenWithFolderAccessStore, remembered: RememberedFileAccess? = nil,
+         startSavedAccess: @escaping @MainActor (URL) -> Bool = { $0.startAccessingSecurityScopedResource() },
          chooseDirectory: @escaping @MainActor (URL, AppLanguage) -> URL? = OpenWithFolderAccess.chooseDirectory) throws {
         self.store = store
         let stored = try store.load()
         self.original = stored
         self.bookmarks = stored
         self.remembered = remembered
+        self.startSavedAccess = startSavedAccess
         self.chooseDirectory = chooseDirectory
     }
 
     func authorize(_ directory: URL, folders: [URL], language: AppLanguage,
                    configuredBookmarks: [String: Data] = [:], reading items: [URL] = []) throws -> Bool {
+        func rememberTargets() throws -> Bool {
+            // A file-only grant may not allow metadata reads of its parent.
+            if items.isEmpty {
+                approvedDirectories.append((directory, try CreationDirectoryIdentity.capture(directory)))
+            } else {
+                approvedItems += try items.map(FileMoveItem.capture)
+            }
+            return true
+        }
         func check() throws {
             if items.isEmpty { try FolderAccess.checkDirectory(directory, mode: R_OK) }
             else { for item in items { try FolderAccess.checkAccess(to: item, mode: R_OK) } }
         }
-        var rejectedIdentity = false
+        var needsRenewal = false
         for savedDirectory in OpenWithFolderAccessStore.candidateDirectories(for: directory,
             bookmarks: bookmarks, folders: folders) {
             guard let data = bookmarks[savedDirectory.path] else { continue }
             var stale = false
             guard let restored = try? URL(resolvingBookmarkData: data,
                 options: [.withSecurityScope, .withoutUI, .withoutMounting], relativeTo: nil,
-                bookmarkDataIsStale: &stale), OpenWithPolicy.isLocalFileURL(restored) else {
-                bookmarks.removeValue(forKey: savedDirectory.path)
+                bookmarkDataIsStale: &stale), OpenWithPolicy.isLocalFileURL(restored),
+                startSavedAccess(restored) else {
+                needsRenewal = true
                 continue
             }
-            guard restored.startAccessingSecurityScopedResource() else { continue }
             guard restored.resolvingSymlinksInPath().standardizedFileURL ==
                     savedDirectory.resolvingSymlinksInPath().standardizedFileURL,
                   FolderScope.containsResolvedDirectory(restored, in: folders),
+                  FolderScope.containsResolvedDirectory(directory, in: [restored]),
                   matchesIdentity(of: restored, bookmark: data) else {
                 restored.stopAccessingSecurityScopedResource()
-                bookmarks.removeValue(forKey: savedDirectory.path)
-                rejectedIdentity = true
+                needsRenewal = true
                 continue
             }
             active.append(restored)
             if stale { bookmarks[savedDirectory.path] = try bookmark(for: restored) }
-            do { try check(); return true }
-            catch where FolderAccess.isPermissionError(error) { continue }
+            do { try check(); return try rememberTargets() }
+            catch where FolderAccess.isPermissionError(error) { needsRenewal = true }
         }
         let configured = FolderAccess.startLegacyAccess(to: directory, bookmarks: configuredBookmarks, finderRoots: folders)
         let shared = remembered?.start(for: items.isEmpty ? [directory] : items, folders: items.isEmpty,
@@ -64,7 +78,7 @@ final class OpenWithFolderAccess {
         do {
             try check()
             let sharedParent = shared.contains { FolderScope.containsResolvedDirectory(directory, in: [$0]) }
-            if !rejectedIdentity || !configured.isEmpty || sharedParent { return true }
+            if !needsRenewal || !configured.isEmpty || sharedParent { return try rememberTargets() }
         } catch where FolderAccess.isPermissionError(error) {}
         guard FolderScope.directoryAccess(directory, in: folders) != .outsideScope else {
             throw OpenWithError.folderAccessFailed
@@ -78,17 +92,24 @@ final class OpenWithFolderAccess {
         do { try check() }
         catch where FolderAccess.isPermissionError(error) { throw OpenWithError.folderAccessFailed }
         bookmarks[directory.standardizedFileURL.path] = try bookmark(for: chosen)
-        return true
+        return try rememberTargets()
     }
 
     /// Call only after rechecking the entire captured request and app identity.
     func save() throws {
+        // Application validation suspends between authorization and dispatch.
+        for (url, identity) in approvedDirectories {
+            guard try CreationDirectoryIdentity.capture(url) == identity else { throw FileMoveError.sourceChanged }
+        }
+        for target in approvedItems { try target.validateIdentity() }
         if bookmarks != original { try store.save(bookmarks) }
     }
 
     func release() {
         for url in active { url.stopAccessingSecurityScopedResource() }
         active.removeAll()
+        approvedDirectories.removeAll()
+        approvedItems.removeAll()
     }
 
     private func bookmark(for url: URL) throws -> Data {

@@ -1,6 +1,7 @@
 import AppKit
 import FileMintCore
 import SwiftUI
+import os
 
 /// A real receiver app proves that NSWorkspace delivered the complete selection.
 /// Both modes use only disposable fixture files, never the user's preferences.
@@ -140,6 +141,57 @@ final class OpenWithSmoke: NSObject, NSApplicationDelegate {
         guard NSPasteboard.general.changeCount == clipboardChangeCount else { throw SmokeFailure("Clipboard changed") }
     }
 
+    private func checkUnusableAccess(in root: URL) throws {
+        let parent = URL(fileURLWithPath: root.resolvingSymlinksInPath().standardizedFileURL.path, isDirectory: true)
+        let child = parent.appendingPathComponent("renewal", isDirectory: true)
+        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: false)
+        let store = OpenWithFolderAccessStore(file: root.appendingPathComponent("renewal-grants.json"))
+        func bookmark(_ url: URL) throws -> Data {
+            try url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+                includingResourceValuesForKeys: [.fileResourceIdentifierKey, .volumeUUIDStringKey, .creationDateKey], relativeTo: nil)
+        }
+        let invalid = Data([1, 2, 3])
+        for data in [invalid, try bookmark(child)] {
+            try store.save([child.path: data])
+            let before = try Data(contentsOf: store.file)
+            var prompts = 0, starts = 0
+            let access = try OpenWithFolderAccess(store: store,
+                startSavedAccess: { _ in starts += 1; return false },
+                chooseDirectory: { _, _ in prompts += 1; return nil })
+            defer { access.release() }
+            guard try !access.authorize(child, folders: [parent], language: .english),
+                  prompts == 1, starts == (data == invalid ? 0 : 1),
+                  try Data(contentsOf: store.file) == before else {
+                throw SmokeFailure("Session access bypassed renewal or cancellation changed the grant")
+            }
+        }
+        try store.save([child.path: invalid, parent.path: try bookmark(parent)])
+        var prompts = 0
+        let covering = try OpenWithFolderAccess(store: store, chooseDirectory: { _, _ in prompts += 1; return nil })
+        defer { covering.release() }
+        guard try covering.authorize(child, folders: [parent], language: .english), prompts == 0 else {
+            throw SmokeFailure("An unusable bookmark blocked an independently authorized ancestor")
+        }
+        let file = child.appendingPathComponent("permitted.txt")
+        try Data([1]).write(to: file)
+        let selection = try OpenWithFolderAccess(store: store, chooseDirectory: { _, _ in nil })
+        defer { selection.release() }
+        guard try selection.authorize(child, folders: [parent], language: .english, reading: [file]) else {
+            throw SmokeFailure("A covering grant did not authorize a file")
+        }
+        let saved = try Data(contentsOf: store.file)
+        try FileManager.default.moveItem(at: child, to: parent.appendingPathComponent("moved"))
+        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: false)
+        try Data([2]).write(to: file)
+        for access in [covering, selection] {
+            do {
+                try access.save()
+                throw SmokeFailure("An approved target changed before dispatch")
+            } catch FileMoveError.sourceChanged {}
+        }
+        guard try Data(contentsOf: store.file) == saved else { throw SmokeFailure("Replaced target modified grants") }
+    }
+
     private func runTerminalService(mode: TerminalOpenMode) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("filemint-terminal-qa-\(UUID().uuidString)")
         let folder = root.appendingPathComponent("空格 '\" # % ? : $ ; 🪴\nnext", isDirectory: true)
@@ -224,6 +276,7 @@ final class OpenWithSmoke: NSObject, NSApplicationDelegate {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let document = root.appendingPathComponent("资料 % & 🪴.txt")
+        try checkUnusableAccess(in: root)
         let folder = root.appendingPathComponent("A folder ' # % 🪴", isDirectory: true)
         let content = Data("Open with App fixture".utf8)
         try content.write(to: document)
@@ -268,10 +321,19 @@ final class OpenWithSmoke: NSObject, NSApplicationDelegate {
         let selection = [document, folder]
         let ticket = try tickets.enqueue(.openWith(application: app.reference, selection: selection))
         let clipboardChangeCount = NSPasteboard.general.changeCount
+        let responsiveValidations = OSAllocatedUnfairLock(initialState: 0)
         let coordinator = FileOperationCoordinator(store: PendingFileMoveStore(file: root.appendingPathComponent("move.json")),
             tickets: tickets, preferencesFile: file,
             aliasAccessStore: DesktopAliasAccessStore(file: root.appendingPathComponent("aliases.json")),
             openWithAccessStore: OpenWithFolderAccessStore(file: root.appendingPathComponent("open-with-access.json")),
+            validateApplication: { app, url in
+                let callback = DispatchSemaphore(value: 0)
+                DispatchQueue.main.async { callback.signal() }
+                if !Thread.isMainThread, callback.wait(timeout: .now() + 2) == .success {
+                    responsiveValidations.withLock { $0 += 1 }
+                }
+                try OpenWithApplicationAccess.validate(app, at: url)
+            },
             desktopDirectory: root, resourceController: ResourceToolsController(preferencesFile: file))
         self.coordinator = coordinator
         coordinator.enqueue(ticket)
@@ -300,6 +362,9 @@ final class OpenWithSmoke: NSObject, NSApplicationDelegate {
         }
         guard !coordinator.isBusy else { throw SmokeFailure("Directory request did not finish") }
         let directoryReceived = try JSONDecoder().decode([URL].self, from: Data(contentsOf: receipt))
+        guard responsiveValidations.withLock({ $0 }) == 4 else {
+            throw SmokeFailure("Selection and directory validation must keep the main thread responsive before and after access")
+        }
         guard directoryReceived == [folder], try tickets.consume(directoryTicket) == nil,
               NSPasteboard.general.changeCount == clipboardChangeCount else {
             throw SmokeFailure("Directory target, ticket or clipboard assertion failed")

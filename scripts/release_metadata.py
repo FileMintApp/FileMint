@@ -35,7 +35,10 @@ def project_release_values(source: str) -> tuple[str, str]:
 
 
 def release_notes(path: Path, version: str) -> str:
-    source = path.read_text(encoding="utf-8")
+    return extract_release_notes(path.read_text(encoding="utf-8"), version)
+
+
+def extract_release_notes(source: str, version: str) -> str:
     headings = list(re.finditer(r"^# FileMint ([^\n]+)\s*$", source, re.MULTILINE))
     if not headings or headings[0].group(1) != version:
         raise ValueError(f"The first release-notes heading must be '# FileMint {version}'")

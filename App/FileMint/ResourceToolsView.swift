@@ -276,7 +276,7 @@ struct ResourceToolsView: View {
                                 Spacer(minLength: 0)
                                 Image(systemName: "chevron.down").font(.system(size: 9))
                             }
-                        }.buttonStyle(MintButtonStyle()).disabled(model.isRunning || model.result != nil)
+                        }.buttonStyle(MintButtonStyle()).disabled(model.isRunning || (model.result != nil && !model.canRetryMetadata))
                         if let destination = model.destination {
                             Text(destination.path).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
                                 .font(.system(size: 10)).foregroundStyle(.secondary)
@@ -395,7 +395,11 @@ struct ResourceToolsView: View {
             Spacer()
             Button(text(model.isRunning ? .cancel : .close)) { model.cancel() }.keyboardShortcut(.cancelAction)
                 .buttonStyle(MintButtonStyle()).disabled(model.isCancelling || model.isSavingText)
-            if model.result == nil && model.tool != .removeMetadata {
+            if model.canRetryMetadata {
+                Button(FileMintStrings.text(.retry, language: model.language)) { model.run() }
+                    .buttonStyle(MintButtonStyle(primary: true))
+                    .accessibilityIdentifier("resource.retryMetadata")
+            } else if model.result == nil && model.tool != .removeMetadata {
                 Button(model.tool == .ocr ? model.tool.title(model.language).replacingOccurrences(of: "…", with: "") : label(.start)) { model.run() }
                     .keyboardShortcut(.defaultAction).buttonStyle(MintButtonStyle(primary: true))
                     .disabled(model.isRunning || model.isPreparing || model.inputs.isEmpty)

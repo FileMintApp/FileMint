@@ -132,6 +132,48 @@ struct DesktopAliasTests {
         }
     }
 
+    @Test("failed alias writes preserve unknown staging entries and replacements",
+          arguments: ["extra", "folder", "alias"])
+    func preserveForeignStagingEntries(change: String) throws {
+        try workspace { root, source, desktop in
+            let file = source.appendingPathComponent("original")
+            try Data([1]).write(to: file)
+            let items = try DesktopAliasService.capture([file])
+            var marker: URL?, setupError: Error?
+            var calls = 0
+            #expect(throws: DesktopAliasFailure.self) {
+                try DesktopAliasService.perform(items: items, in: desktop) {
+                    calls += 1
+                    guard calls == 3 else { return true }
+                    do {
+                        let manager = FileManager.default
+                        let files = try manager.contentsOfDirectory(at: desktop, includingPropertiesForKeys: nil)
+                        guard let stage = files.first(where: { $0.lastPathComponent.hasPrefix(".FileMint-alias-") }) else {
+                            return false
+                        }
+                        if change == "folder" {
+                            try manager.moveItem(at: stage, to: root.appendingPathComponent("old"))
+                            try manager.createDirectory(at: stage, withIntermediateDirectories: false)
+                        }
+                        let sentinel = stage.appendingPathComponent(change == "extra" ? "extra" : "alias")
+                        try Data([2]).write(to: sentinel, options: .atomic)
+                        marker = sentinel
+                    } catch { setupError = error }
+                    // A replaced directory or alias must also block publication.
+                    return change != "extra"
+                }
+            }
+            if let setupError { throw setupError }
+            let saved = try #require(marker)
+            #expect(try Data(contentsOf: saved) == Data([2]))
+            #expect(try Data(contentsOf: file) == Data([1]))
+            #expect(!FileManager.default.fileExists(atPath: desktop.appendingPathComponent("original").path))
+            if change == "extra" {
+                #expect(try FileManager.default.contentsOfDirectory(atPath: saved.deletingLastPathComponent().path) == ["extra"])
+            }
+        }
+    }
+
     @Test("aliases to selected aliases and symbolic links retain native resolution")
     func selectedLinks() throws {
         try workspace { _, source, desktop in

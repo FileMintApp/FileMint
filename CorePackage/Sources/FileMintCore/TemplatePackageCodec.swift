@@ -89,6 +89,7 @@ public enum TemplatePackageCodec {
         guard !templates.isEmpty else { throw TemplatePackageError.emptySelection }
         guard templates.count <= 100 else { throw TemplatePackageError.tooLarge }
         var records: [PortableTemplate] = [], descriptors: [TemplatePackagePayload] = [], bytesByID: [String: Data] = [:]
+        var defaultIDs = TemplateCatalog.validDefaults(defaults, in: templates)
         var total = 0, textTotal = 0, expansion = 0, offices = 0
         for template in TemplateCatalog.sortedTemplates(from: templates) {
             try Task.checkCancellation()
@@ -104,9 +105,16 @@ public enum TemplatePackageCodec {
                 guard total <= maximumBytes, textTotal <= maximumTextBytes, expansion <= 256 * 1024 * 1024, offices <= 64 else { throw TemplatePackageError.tooLarge }
                 bytesByID[descriptor.id] = bytes; descriptors.append(descriptor)
             }
-            records.append(.init(template: template, payloadID: descriptor.id))
+            var record = PortableTemplate(template: template, payloadID: descriptor.id)
+            // Legacy single-document imports reused a private asset UUID as the
+            // template identity. Keep local references intact and exports stable.
+            if let asset = template.document, asset.builtInResource == nil,
+               template.id == "document-" + asset.id.uuidString {
+                record.id = "document-" + digest(Data(template.id.utf8))
+                if defaultIDs[record.fileExtension] == template.id { defaultIDs[record.fileExtension] = record.id }
+            }
+            records.append(record)
         }
-        let defaultIDs = TemplateCatalog.validDefaults(defaults, in: templates)
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let manifest = try encoder.encode(Manifest(templates: records, payloads: descriptors, defaultTemplateIDs: defaultIDs))
         guard manifest.count <= maximumManifestBytes else { throw TemplatePackageError.tooLarge }
@@ -163,6 +171,8 @@ public enum TemplatePackageCodec {
                               template.suggestedFileName.contains("{{project}}") else { throw TemplatePackageError.invalid }
                     }
                     _ = try rule.example(template.suggestedFileName, fileExtension: template.fileExtension)
+                } else if template.suggestedFileName.utf8.count > FilenamePolicy.maximumDefaultNameBytes {
+                    throw TemplatePackageError.invalid
                 }
                 if template.afterCreation.kind == .openWithApplication {
                     guard let app = template.afterCreation.application, app.isValid else { throw TemplatePackageError.invalid }
@@ -207,25 +217,70 @@ public enum TemplatePackageCodec {
         }
         for value in descriptors { _ = try object(value, keys: ["id","kind","path","byteCount","sha256"]) }
     }
-    public static func write(_ bytes: Data, to url: URL) throws {
-        guard bytes.count <= maximumBytes, url.isFileURL else { throw TemplatePackageError.tooLarge }
-        var existing = stat()
-        if url.withUnsafeFileSystemRepresentation({ lstat($0!, &existing) }) == 0 {
-            guard existing.st_mode & S_IFMT == S_IFREG, existing.st_flags & UInt32(SF_DATALESS) == 0 else { throw TemplatePackageError.invalid }
-        } else if errno != ENOENT { throw TemplatePackageError.invalid }
+    /// Capture immediately after the save panel accepts, before encoding.
+    public struct ExportDestination: Sendable {
+        fileprivate let url: URL
+        fileprivate let parent: CreationDirectoryIdentity
+        fileprivate let existing: ReplacementVersion?
+
+        public init(_ url: URL) throws {
+            guard url.isFileURL else { throw TemplatePackageError.invalid }
+            self.url = url
+            parent = try CreationDirectoryIdentity.capture(url.deletingLastPathComponent())
+            let descriptor = try Self.openParent(of: url, expected: parent)
+            defer { close(descriptor) }
+            existing = try ReplacementVersion.at(url.lastPathComponent, in: descriptor)
+            if let existing, existing.file == nil || existing.isDataless { throw TemplatePackageError.invalid }
+        }
+
+        fileprivate static func openParent(of url: URL, expected: CreationDirectoryIdentity) throws -> Int32 {
+            let descriptor = open(url.deletingLastPathComponent().path, O_SEARCH | O_CLOEXEC)
+            guard descriptor >= 0 else { throw FileMintError.destinationChanged }
+            var info = stat()
+            guard fstat(descriptor, &info) == 0, CreationDirectoryIdentity(info) == expected else {
+                close(descriptor)
+                throw FileMintError.destinationChanged
+            }
+            return descriptor
+        }
+    }
+
+    public static func write(_ bytes: Data, to destination: ExportDestination) throws {
+        guard bytes.count <= maximumBytes else { throw TemplatePackageError.tooLarge }
+        try Task.checkCancellation()
+        let url = destination.url
+        let parent = try ExportDestination.openParent(of: url, expected: destination.parent)
+        defer { close(parent) }
         // A save-panel grant covers the selected file, not arbitrary siblings.
         // Foundation supplies an accessible replacement directory on its volume.
         let manager = FileManager.default
         let directory = try manager.url(for: .itemReplacementDirectory, in: .userDomainMask,
                                         appropriateFor: url, create: true)
-        defer { try? manager.removeItem(at: directory) }
-        let staged = directory.appendingPathComponent("Templates.filemint-templates")
-        try bytes.write(to: staged, options: .withoutOverwriting)
-        try Task.checkCancellation()
-        let status = staged.withUnsafeFileSystemRepresentation { source in
-            url.withUnsafeFileSystemRepresentation { destination in rename(source!, destination!) }
+        defer { _ = rmdir(directory.path) } // Never erase an item retained for recovery.
+        let stage = open(directory.path, O_SEARCH | O_NOFOLLOW | O_CLOEXEC)
+        guard stage >= 0 else { throw FileMintError.destinationChanged }
+        defer { close(stage) }
+        let staged = try BinaryFileWriter.create(bytes, in: directory, name: "output", collision: .fail)
+        guard let identity = staged.identity else { throw FileMintError.destinationChanged }
+        func ownsOutput() -> Bool {
+            (try? ReplacementVersion.at("output", in: stage))?.file == identity
         }
-        guard status == 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+        defer { if ownsOutput() { _ = unlinkat(stage, "output", 0) } }
+        func validate() throws {
+            try Task.checkCancellation()
+            guard ownsOutput(), try CreationDirectoryIdentity.capture(url.deletingLastPathComponent()) == destination.parent
+            else { throw FileMintError.destinationChanged }
+        }
+        if let existing = destination.existing {
+            try PinnedCreationWriter.replace(existing, at: url.lastPathComponent, parent: parent,
+                                             stage: stage, stageURL: directory, validate: validate)
+        } else {
+            try validate()
+            do { try renameExclusive(from: "output", in: stage, to: url.lastPathComponent, in: parent) }
+            catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == EEXIST {
+                throw FileMintError.replacementChanged
+            }
+        }
     }
     public static func read(at url: URL, limit: Int = maximumBytes) throws -> Data {
         guard url.isFileURL else { throw TemplatePackageError.invalid }

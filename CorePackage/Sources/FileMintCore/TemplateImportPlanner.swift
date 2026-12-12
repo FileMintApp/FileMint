@@ -133,9 +133,8 @@ public enum TemplateImportPlanner {
             }
             candidate.normalizeCreationMenuPlacements()
             candidate.defaultTemplateIDs = TemplateCatalog.validDefaults(original.defaultTemplateIDs, in: candidate.templates)
-            for (suffix, incomingID) in package.defaultTemplateIDs {
-                let hadSuffix = existing.contains { $0.fileExtension.lowercased() == suffix }
-                guard candidate.defaultTemplateIDs[suffix] == nil, !hadSuffix || adoptDefaults,
+            for (suffix, incomingID) in package.defaultTemplateIDs where adoptDefaults {
+                guard candidate.defaultTemplateIDs[suffix] == nil,
                       let resultID = map[incomingID], candidate.templates.contains(where: { $0.id == resultID && $0.isEnabled && $0.fileExtension.lowercased() == suffix }) else { continue }
                 candidate.defaultTemplateIDs[suffix] = resultID
             }

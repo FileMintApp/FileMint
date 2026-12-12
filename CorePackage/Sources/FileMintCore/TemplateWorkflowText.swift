@@ -10,6 +10,7 @@ public enum TemplateWorkflowText: Hashable, Sendable {
     case importMenu, importPackage, exportPackage, exportSelection, selected, enabled, all, custom
     case add, skip, saveCopy, confirmImport, adoptDefaults, staleReview, recoveryNeeded, cleanupPending
     case packageInvalid, packageTooLarge, selectSubset, packageVersion, noSelection, importFailed, exportFailed
+    case exportDestinationChanged, exportRecovery
     case outsideFinderScope
     case importing, basicRevealHint, sourceUnavailable, settingsBusy, applicationRequired
     public func text(_ language: AppLanguage) -> String {
@@ -69,6 +70,8 @@ public enum TemplateWorkflowText: Hashable, Sendable {
         case .noSelection: pair = ("Select at least one template.", "请至少选择一个模板。")
         case .importFailed: pair = ("Import was not applied. Your saved templates are unchanged.", "导入未应用，现有模板未改变。")
         case .exportFailed: pair = ("The package could not be saved.", "未能保存模板包。")
+        case .exportDestinationChanged: pair = ("The destination changed or cannot be verified. Choose the export location again.", "导出目标已变化或无法验证，请重新选择导出位置。")
+        case .exportRecovery: pair = ("Check the export location. The previous item was preserved at", "请检查导出位置。原文件已保留在")
         case .importing: pair = ("Processing templates…", "正在处理模板…")
         case .basicRevealHint: pair = ("Used when Create and Open is off, or a file has no template. A template action replaces this fallback.", "创建后打开关闭或文件没有模板时使用；模板动作会代替此基础行为。")
         case .sourceUnavailable: pair = ("The source template is unavailable. Keep this draft and re-import its document.", "源模板不可用，请保留草稿并重新导入文档。")

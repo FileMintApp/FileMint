@@ -78,6 +78,8 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
         try FileMintPreferencesStore(fileURL: preferencesFile).save(preferences)
         try await cancelledPreviewThenMetadata(selection: [first, second], preferencesFile: preferencesFile)
         try await previewAfterScopeChange(root: root, image: original, preferencesFile: preferencesFile)
+        try await retryCancelledAuthorization(root: root, image: original, preferencesFile: preferencesFile)
+        try await metadataRetry(root: root, first: first, preferencesFile: preferencesFile)
         if ProcessInfo.processInfo.environment["FILEMINT_RESOURCE_REGRESSION_ONLY"] == "1" {
             guard try Data(contentsOf: first) == original else { throw ResourceError.sourceChanged }
             return
@@ -108,10 +110,10 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
                 activeController = controller
                 let present = Task { try await controller.present(selection: [first, second], tool: tool) }
                 try await waitUntil { !controller.inputs.isEmpty && !controller.isPreparing }
-                let panel = try require(NSApp.windows.first { $0 is NSPanel && $0.isVisible })
+                let panel = try require(NSApp.windows.first { $0.delegate === controller && $0.isVisible })
                 do { try await waitUntil(attempts: 30) { NSApp.isActive && panel.isKeyWindow } }
                 catch {
-                    print("FAIL panel focus: active=\(NSApp.isActive), key=\(panel.isKeyWindow)")
+                    print("FAIL panel focus: active=\(NSApp.isActive), key=\(panel.isKeyWindow), visible=\(panel.isVisible), canKey=\(panel.canBecomeKey)")
                     throw error
                 }
                 panel.appearance = NSAppearance(named: appearance)
@@ -164,6 +166,7 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
                     guard !controller.hasText else { throw ResourceError.failed }
                     controller.setEditedText("Edited OCR\n{{year}}\n")
                     guard controller.hasText, controller.text == "Edited OCR\n{{year}}\n" else { throw ResourceError.failed }
+                    try await checkOCRSave(controller, root: root, preferencesFile: preferencesFile)
                 }
                 try await Task.sleep(for: .milliseconds(100))
                 print("PASS native \(tool.rawValue) \(language.rawValue), completed=\(result.completed)")
@@ -174,6 +177,107 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
         }
         guard try Data(contentsOf: first) == original else { throw ResourceError.sourceChanged }
         print("PASS original preserved; clipboard untouched; no owner preferences loaded; fixture=\(root.path)")
+    }
+
+    private func retryCancelledAuthorization(root: URL, image: Data, preferencesFile: URL) async throws {
+        let directory = root.appendingPathComponent("permission-fixture", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let source = directory.appendingPathComponent("source.png")
+        try image.write(to: source, options: .withoutOverwriting)
+        guard chmod(directory.path, 0o500) == 0 else { throw ResourceError.failed }
+        defer { _ = chmod(directory.path, 0o700) }
+        var picks = 0
+        let controller = ResourceToolsController(preferencesFile: preferencesFile, requestWriteAccess: { _, _ in
+            picks += 1
+            return picks == 1 ? nil : root
+        })
+        let task = Task { try await controller.present(selection: [source], tool: .removeMetadata) }
+        try await waitUntil { !controller.inputs.isEmpty }
+        guard picks == 1, controller.canRetryMetadata, controller.result == nil else { throw ResourceError.failed }
+        controller.run()
+        guard picks == 2, controller.canRetryMetadata, controller.result == nil,
+              controller.message == FileMintStrings.text(.moveChooseExactFolder, language: controller.language),
+              try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["source.png"] else {
+            throw ResourceError.failed
+        }
+        guard chmod(directory.path, 0o700) == 0 else { throw ResourceError.failed }
+        controller.run()
+        try await waitUntil { !controller.isRunning && !controller.isPreparing }
+        guard controller.result?.completed == 1, try Data(contentsOf: source) == image else { throw ResourceError.failed }
+        controller.cancel()
+        try await task.value
+        print("PASS metadata authorization cancellation, wrong directory and explicit retry")
+    }
+
+    private func metadataRetry(root: URL, first: URL, preferencesFile: URL) async throws {
+        let store = FileMintPreferencesStore(fileURL: preferencesFile)
+        let original = store.load()
+        var disabled = original
+        disabled.resourceTools.enabledTools.remove(.removeMetadata)
+        try store.save(disabled)
+        let controller = ResourceToolsController(preferencesFile: preferencesFile)
+        let panel = Task { try await controller.present(selection: [first], tool: .removeMetadata) }
+        try await waitUntil { controller.result?.failure == .disabled && !controller.isPreparing }
+        guard controller.canRetryMetadata else { throw ResourceError.failed }
+        try store.save(original)
+        controller.run()
+        try await waitUntil { controller.result?.completed == 1 && !controller.isPreparing }
+        guard !controller.canRetryMetadata else { throw ResourceError.failed }
+        controller.cancel()
+        try await panel.value
+
+        let invalid = root.appendingPathComponent("unsupported.jpg")
+        try Data([1, 2]).write(to: invalid, options: .withoutOverwriting)
+        let partial = Task { try await controller.present(selection: [first, invalid], tool: .removeMetadata) }
+        try await waitUntil { controller.result?.failure != nil && !controller.isPreparing }
+        guard controller.result?.completed == 1, !controller.canRetryMetadata else { throw ResourceError.failed }
+        controller.run()
+        guard !controller.isRunning, controller.result?.outputs.count == 1 else { throw ResourceError.failed }
+        controller.cancel()
+        try await partial.value
+        print("PASS metadata retry after zero outputs and no replay of partial jobs")
+
+        // A separate explicit app selection is independent of the Finder menu.
+        disabled.resourceTools.isEnabled = false
+        disabled.monitoredFolderURLs = []
+        try store.save(disabled)
+        let app = Task { try await controller.present(selection: [first], tool: .ocr, fromFinder: false) }
+        try await waitUntil { controller.inputs.count == 1 && !controller.isPreparing }
+        controller.run()
+        try await waitUntil { controller.result != nil && !controller.isRunning }
+        guard controller.result?.completed == 1, controller.hasText else { throw ResourceError.failed }
+        controller.saveText(in: root)
+        try await waitUntil { !controller.isSavingText }
+        let txt = try require(controller.result?.outputs.first)
+        guard try Data(contentsOf: txt) == Data(controller.text.utf8), store.load() == disabled else {
+            throw ResourceError.failed
+        }
+        controller.cancel()
+        try await app.value
+        try store.save(original)
+        print("PASS app-only OCR export with Finder disabled")
+    }
+
+    private func checkOCRSave(_ controller: ResourceToolsController, root: URL, preferencesFile: URL) async throws {
+        let store = FileMintPreferencesStore(fileURL: preferencesFile)
+        let original = store.load()
+        for action in 0..<3 {
+            var disabled = original
+            if action == 0 { disabled.resourceTools.isEnabled = false }
+            else if action == 1 { disabled.resourceTools.enabledTools.remove(.ocr) }
+            else { disabled.monitoredFolderURLs = [] }
+            try store.save(disabled)
+            controller.saveText(in: root)
+            try await waitUntil { !controller.isSavingText }
+            guard controller.message == ResourceError.disabled.message(controller.language),
+                  controller.result?.outputs.isEmpty == true else { throw ResourceError.failed }
+        }
+        try store.save(original)
+        controller.saveText(in: root)
+        try await waitUntil { !controller.isSavingText }
+        let output = try require(controller.result?.outputs.first)
+        guard try Data(contentsOf: output) == Data(controller.text.utf8) else { throw ResourceError.failed }
+        print("PASS OCR save revalidates Finder module, action and source scope")
     }
 
     private func cancelledPreviewThenMetadata(selection: [URL], preferencesFile: URL) async throws {

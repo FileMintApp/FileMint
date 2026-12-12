@@ -1,4 +1,5 @@
 @testable import FileMintCore
+import Darwin
 import Foundation
 import Testing
 
@@ -159,25 +160,46 @@ struct FocusedCreationTests {
     }
 
     @Test("template expansion preserves Unicode and never expands substituted filenames")
-    func templateExpansionIsSinglePass() {
+    func templateExpansionIsSinglePass() throws {
         var template = TemplateCatalog.builtInTemplates[0]
         template.content = "\u{FEFF}中文 👩🏽‍💻 e\u{301}\r\n{{fileName}}{{year}} / {{date}} / {{isoDate}} / {{unknown}} / {{year}\n尾 🌱"
-        let value = TemplateRenderer.render(template, context: .init(
+        let value = try TemplateRenderer.render(template, context: .init(
             fileName: "资料-{{year}}-{{fileName}}.md", createdAt: Date(timeIntervalSince1970: 1_704_067_200)))
         let expected = "\u{FEFF}中文 👩🏽‍💻 e\u{301}\r\n资料-{{year}}-{{fileName}}.md2024 / 2024-01-01 / 2024-01-01T00:00:00Z / {{unknown}} / {{year}\n尾 🌱"
         #expect(Data(value.utf8) == Data(expected.utf8))
     }
 
     @Test("large templates preserve every growing replacement and surrounding text")
-    func largeRepeatedTemplateTokens() {
+    func largeRepeatedTemplateTokens() throws {
         let count = 160_000
         let fileName = "A much longer file name to exercise string growth.txt"
         var template = TemplateCatalog.builtInTemplates[0]
         template.content = "开始\n" + String(repeating: "{{fileName}} ", count: count) + "\n结束"
-        let value = TemplateRenderer.render(template, context: .init(
+        let value = try TemplateRenderer.render(template, context: .init(
             fileName: fileName, createdAt: Date(timeIntervalSince1970: 1_704_067_200)))
         let expected = "开始\n" + String(repeating: fileName + " ", count: count) + "\n结束"
         #expect(value == expected)
+    }
+
+    @Test("template expansion limits the complete UTF-8 result and never publishes a truncated file")
+    func templateExpansionBudget() throws {
+        let folder = try workspace()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let fileName = String(repeating: "文", count: 83) + ".txt"
+        var template = TemplateCatalog.builtInTemplates[0]
+        template.suggestedFileName = fileName
+        template.content = String(repeating: "{{fileName}}", count: 140_000)
+        let excerpt = try TemplateRenderer.excerpt(template)
+        #expect(excerpt.utf8.count <= 4_096 && excerpt.hasPrefix(fileName))
+        #expect(String(repeating: fileName, count: 17).hasPrefix(excerpt))
+        #expect(throws: TemplateRenderError.tooLarge) {
+            try FileCreationService().createFile(.init(destinationDirectory: folder, template: template))
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+        let literal = try CreationContentResolver.text(template: template, fileName: fileName, mode: .verbatim, capturedAt: .now)
+        #expect(literal == template.content)
+        template.content = String(repeating: "a", count: 4_095) + "😀" + "{{year}}"
+        #expect(try TemplateRenderer.excerpt(template) == String(repeating: "a", count: 4_095))
     }
 
     @Test("pasted text is byte-for-byte literal, including placeholders and CRLF")
@@ -286,6 +308,64 @@ struct FocusedCreationTests {
         #expect(try String(contentsOf: target, encoding: .utf8) == "new entry")
         #expect(try String(contentsOf: original, encoding: .utf8) == "original")
         #expect(try Set(manager.contentsOfDirectory(atPath: folder.path)) == ["note.txt", "original.txt"])
+    }
+
+    @Test("replacement consent becomes stale on in-place edits", arguments: [true, false])
+    func editedReplacement(append: Bool) throws {
+        let folder = try workspace()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let target = folder.appendingPathComponent("note.txt")
+        try Data("before".utf8).write(to: target)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000)], ofItemAtPath: target.path)
+        var request = FileCreationRequest(destinationDirectory: folder, template: TemplateCatalog.builtInTemplates[0],
+                                          requestedFileName: target.lastPathComponent, collisionStrategy: .fail)
+        let service = FileCreationService()
+        do {
+            _ = try service.createFile(request)
+            Issue.record("Expected a collision")
+            return
+        } catch FileMintError.fileAlreadyExists(_, let confirmation?) {
+            request.replacement = confirmation
+        }
+        let editor = try FileHandle(forWritingTo: target)
+        if append { try editor.seekToEnd() }
+        try editor.write(contentsOf: Data("edited".utf8))
+        try editor.close()
+        request.collisionStrategy = .replace
+        do {
+            _ = try service.createFile(request)
+            Issue.record("An in-place edit must require renewed consent")
+        } catch FileMintError.replacementChanged {}
+        #expect(try Data(contentsOf: target) == Data((append ? "beforeedited" : "edited").utf8))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["note.txt"])
+    }
+
+    @Test("an edit through an open descriptor after claiming is restored exclusively")
+    func changedClaim() throws {
+        let folder = try workspace()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let staging = folder.appendingPathComponent("private")
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false)
+        let target = folder.appendingPathComponent("note.txt")
+        try Data("before".utf8).write(to: target)
+        try Data("draft".utf8).write(to: staging.appendingPathComponent("output"))
+        let editor = try FileHandle(forWritingTo: target)
+        defer { try? editor.close() }
+        let parent = open(folder.path, O_SEARCH), stage = open(staging.path, O_SEARCH)
+        defer { close(parent); close(stage) }
+        let version = try #require(try ReplacementVersion.at(target.lastPathComponent, in: parent))
+        do {
+            try PinnedCreationWriter.replace(version, at: target.lastPathComponent, parent: parent, stage: stage,
+                                              stageURL: staging) {
+                if try ReplacementVersion.at("previous", in: stage) != nil {
+                    try editor.seekToEnd()
+                    try editor.write(contentsOf: Data("-edited".utf8))
+                }
+            }
+            Issue.record("Changed claim was discarded")
+        } catch FileMintError.replacementChanged {}
+        #expect(try Data(contentsOf: target) == Data("before-edited".utf8))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: staging.path) == ["output"])
     }
 
     @Test("a name that changes during staging is preserved even after confirmation")

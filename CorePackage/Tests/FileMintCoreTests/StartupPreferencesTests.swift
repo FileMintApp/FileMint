@@ -4,6 +4,31 @@ import Testing
 
 @Suite("Startup preferences and localization")
 struct StartupPreferencesTests {
+    @Test("live preferences require a complete document and keep unrecognized bytes for recovery")
+    func liveDocumentRecognition() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("preferences.json")
+        let store = FileMintPreferencesStore(fileURL: file)
+        for json in ["{}", #"{"items":[]}"#, #"{"showMenuBar":false}"#, #"{"templates":[]}"#] {
+            let original = Data(json.utf8)
+            try original.write(to: file)
+            let loaded = store.loadWithStatus()
+            #expect(loaded.requiresRecovery && loaded.initialLoginItemChoice == nil)
+            #expect(loaded.preferences.finderFolderURLs.isEmpty)
+            #expect(throws: FileMintPreferencesStoreError.recoveryRequired) { try store.save(.default) }
+            #expect(throws: FileMintPreferencesStoreError.recoveryRequired) { try store.update { $0.showMenuBar = false } }
+            #expect(try Data(contentsOf: file) == original)
+        }
+        let legacy = Data(#"{"templates":[],"monitoredFolderURLs":[],"collisionStrategy":"increment","revealAfterCreation":false,"favoritesFirst":true}"#.utf8)
+        try legacy.write(to: file)
+        #expect(!store.loadWithStatus().requiresRecovery)
+        try store.update { $0.showMenuBar = false }
+        let restored = store.load()
+        #expect(!restored.showMenuBar && !restored.revealAfterCreation && restored.monitoredFolderURLs.isEmpty)
+    }
+
     @Test("settings import rejects unrelated documents, including inside a legacy wrapper")
     func importIdentification() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -253,6 +278,15 @@ struct StartupPreferencesTests {
         #expect(migrated.monitoredFolderURLs.first == home)
         #expect(migrated.monitoredFolderBookmarks == preferences.monitoredFolderBookmarks)
         #expect(migrated.language == .chinese && !migrated.showMenuBar)
+        old["folderScopeVersion"] = 1
+        #expect(try FileMintPreferencesStore.decode(JSONSerialization.data(withJSONObject: old)).monitoredFolderURLs.first == home)
+        for version in ["2", NSNull(), -1, 0, false, 3] as [Any] {
+            old["folderScopeVersion"] = version
+            let narrow = try FileMintPreferencesStore.decode(JSONSerialization.data(withJSONObject: old))
+            #expect(narrow.monitoredFolderURLs == preferences.monitoredFolderURLs)
+            #expect(try FileMintPreferencesStore.decode(JSONEncoder().encode(narrow)).monitoredFolderURLs == preferences.monitoredFolderURLs)
+        }
+        old.removeValue(forKey: "folderScopeVersion")
         migrated.monitoredFolderURLs.removeAll { $0 == home }
         let removed = try JSONDecoder().decode(FileMintPreferences.self, from: JSONEncoder().encode(migrated))
         #expect(removed.monitoredFolderURLs == preferences.monitoredFolderURLs)
@@ -315,6 +349,11 @@ struct StartupPreferencesTests {
     @Test("development and disk-image copies never become automatic login items")
     func installLocations() {
         let home = URL(fileURLWithPath: "/Users/example")
+        for path in ["/Applications/FileMint.app", "/Users/example/Applications/FileMint.app"] {
+            let url = URL(fileURLWithPath: path)
+            #expect(!LoginItemPolicy.isInstalled(url, userHome: home, isDevelopmentBuild: true))
+            #expect(LoginItemPolicy.isInstalled(url, userHome: home, isDevelopmentBuild: false))
+        }
         #expect(LoginItemPolicy.isInstalled(URL(fileURLWithPath: "/Applications/FileMint.app"), userHome: home))
         #expect(LoginItemPolicy.isInstalled(URL(fileURLWithPath: "/Users/example/Applications/FileMint.app"), userHome: home))
         #expect(!LoginItemPolicy.isInstalled(URL(fileURLWithPath: "/Volumes/FileMint/FileMint.app"), userHome: home))

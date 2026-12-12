@@ -116,6 +116,46 @@ struct OpenWithTests {
         #expect(preferences.applications[0].bundleIdentifier == "example.replacement")
     }
 
+    @Test("a different app at the same location gets its own directory mode")
+    func replacedTerminalMode() throws {
+        let path = URL(fileURLWithPath: "/Applications/Example.app")
+        var settings = OpenWithPreferences()
+        let terminal = OpenWithApplication(name: "Terminal", bundleIdentifier: "com.apple.Terminal",
+            url: path, bookmark: Data([1]), placement: .main, terminalOpenMode: .newWindow)
+        settings.add(terminal)
+        let editor = OpenWithApplication(name: "Editor", bundleIdentifier: "example.editor", url: path, bookmark: Data([2]))
+        settings.add(editor)
+        #expect(settings.applications.count == 1)
+        #expect(settings.applications[0].id == terminal.id && settings.applications[0].placement == .main)
+        #expect(settings.applications[0].terminalOpenMode == .applicationDefault)
+        // Also repair a previously persisted hidden mode.
+        settings.applications[0].terminalOpenMode = .newWindow
+        let repaired = try JSONDecoder().decode(OpenWithPreferences.self, from: JSONEncoder().encode(settings))
+        #expect(repaired.applications[0].terminalOpenMode == .applicationDefault)
+        settings.add(OpenWithApplication(name: "Otty", bundleIdentifier: "io.appmakes.otty", url: path, bookmark: Data([3])))
+        #expect(settings.applications[0].terminalOpenMode == .newTab)
+        var moved = settings.applications[0]
+        settings.applications[0].terminalOpenMode = .applicationDefault
+        moved.url = root.appendingPathComponent("Moved.app")
+        settings.add(moved)
+        #expect(settings.applications.count == 1 && settings.applications[0].terminalOpenMode == .applicationDefault)
+    }
+
+    @Test("an application moving onto another saved path keeps its own settings", arguments: [true, false])
+    func twoMatches(terminalFirst: Bool) throws {
+        let old = app("Old")
+        let terminal = OpenWithApplication(name: "Terminal", bundleIdentifier: "com.apple.Terminal",
+            url: root.appendingPathComponent("Terminal.app"), bookmark: Data([1]), placement: .main, terminalOpenMode: .newWindow)
+        var settings = OpenWithPreferences()
+        settings.applications = terminalFirst ? [terminal, old] : [old, terminal]
+        settings.add(OpenWithApplication(name: "Moved", bundleIdentifier: terminal.bundleIdentifier,
+            url: old.url, bookmark: Data([2])))
+        #expect(settings.applications.count == 1)
+        let moved = try #require(settings.applications.first)
+        #expect(moved.id == terminal.id && moved.placement == .main && moved.terminalOpenMode == .newWindow)
+        #expect(moved.url == old.url && moved.bookmark == Data([2]))
+    }
+
     @Test("malformed records are isolated and invalid placement safely defaults to submenu")
     func malformedRecords() throws {
         let first = app()

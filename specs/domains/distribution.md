@@ -208,6 +208,14 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   Missing required website jobs are failures, not evidence that no build is needed.
   A website deployment failure reports "published; website deployment failed"
   and resumes only unfinished work, preserving the published assets.
+  Record a successful release website deployment independently of main-push
+  catch-up. On resume, verify the saved deployment run and attempt without
+  requiring the old build artifact or dispatching the release site again.
+  Tap checks verify the exact site build attempt used for that deployment
+  even if the build was rerun later. Keep the current-attempt checks for source
+  CI, candidate verification, deployment and tap CI.
+  Each checksum file must exactly match the portable shasum output including
+  one final LF, with no leading or trailing bytes.
   Publication jobs use the existing GitHub identity and keep all Apple/Sparkle
   private keys local. Changes to updater, signing,
   packaging, installer permissions or appcast still receive applicable checks
@@ -240,6 +248,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   the same authored summary; do not maintain separate hard-coded app copy or
   introduce another release asset/feed. Formatting work does not choose a new
   version, retag a release or modify public releases.
+  Verify the draft body against the committed release section during candidate
+  checks and again before promotion, including after resume. Normalize CRLF and
+  allow a single optional final newline. Preserve all other text exactly.
 
 ## Homebrew distribution
 

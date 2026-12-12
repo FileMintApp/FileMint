@@ -84,7 +84,9 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
     private var layerAnimation: FileDrawerPreferences.Animation = .slide
     private var genieTransition: FileDrawerGenieTransition?
     private var draggingWidth = false
-    private var trackingMenus: Set<ObjectIdentifier> = []
+    private var trackingMenus: Set<ObjectIdentifier> = [] {
+        didSet { model.trackingNativeMenu = !trackingMenus.isEmpty }
+    }
 
     init(settings: PreferencesModel, favorites: FavoriteLocationsModel,
          placeHome: URL = DefaultFolders.resolvedUserHomeDirectory(fileManager: .default),

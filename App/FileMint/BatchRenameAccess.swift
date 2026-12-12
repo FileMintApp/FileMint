@@ -46,7 +46,11 @@ final class BatchRenameAccess {
                                                   allowRelocation: allowRelocation),
                       let held = try await retain(grant, identity: identity) else { throw BatchRenameError.invalidBookmark }
                 return held
-            } catch where FolderAccess.isPermissionError(error) {}
+            } catch where FolderAccess.isPermissionError(error) ||
+                (allowRelocation && Self.originalPathChanged(error)) {
+                // Recovery and undo can explicitly reselect the very same
+                // parent after a move. Ordinary click-time captures stay fixed.
+            }
         }
 
         guard let chosen = chooseDirectory(parent, language) else { return nil }
@@ -60,6 +64,12 @@ final class BatchRenameAccess {
         }
         shouldRememberParentGrant = true
         return held
+    }
+
+    private static func originalPathChanged(_ error: Error) -> Bool {
+        if error as? BatchRenameError == .parentChanged { return true }
+        let error = error as NSError
+        return error.domain == NSPOSIXErrorDomain && [Int(ENOENT), Int(ENOTDIR), Int(ELOOP)].contains(error.code)
     }
 
     private func restore(_ bookmark: Data, parent: URL, identity: BatchRenameIdentity,

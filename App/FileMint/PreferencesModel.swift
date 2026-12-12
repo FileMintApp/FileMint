@@ -22,12 +22,13 @@ final class PreferencesModel: ObservableObject {
     @Published var lastError: String?
     @Published var extensionEnabled = false
     @Published var loginItemState: LoginItemState = .notRegistered
-    @Published var loginItemError: String?
+    @Published private(set) var failedLoginItemChoice: Bool?
     @Published var isUpdatingLoginItem = false
     @Published var isChoosingOpenWithApp = false
     let directoryAccessChanged = PassthroughSubject<Void, Never>()
     private var directoryGrantObserver: AnyCancellable?
-    private let loginItemService = LoginItemService()
+    private let loginItemService: any LoginItemManaging
+    private var startupTask: Task<Void, Never>?
     private let store: FileMintPreferencesStore
     private let quickCreationTickets: QuickCreationTicketStore
     let documentTemplates: DocumentTemplateStore
@@ -137,7 +138,9 @@ final class PreferencesModel: ObservableObject {
 
     init(store: FileMintPreferencesStore = FileMintPreferencesStore(), documentTemplates: DocumentTemplateStore = DocumentTemplateStore(),
          quickCreationTickets: QuickCreationTicketStore = QuickCreationTicketStore(),
+         loginItemService: any LoginItemManaging = LoginItemService(),
          startupPreparation: (@MainActor () async -> Void)? = nil) {
+        self.loginItemService = loginItemService
         self.store = store
         self.quickCreationTickets = quickCreationTickets
         self.documentTemplates = documentTemplates
@@ -158,7 +161,7 @@ final class PreferencesModel: ObservableObject {
         applyAppearance()
         refreshStatus()
         templateRecoveryError = workflowText(.recoveryNeeded)
-        Task { await recoverTemplateTransactions(); await startupPreparation?(); isStartupReady = true }
+        startupTask = Task { await recoverTemplateTransactions(); await startupPreparation?(); isStartupReady = true }
         preferenceObserver = DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name(FileMintAppGroup.preferencesDidChangeNotification), object: nil, queue: .main
         ) { [weak self] _ in
@@ -185,7 +188,7 @@ final class PreferencesModel: ObservableObject {
         extensionEnabled = FinderIntegrationStatus.isEnabled
         loginItemState = loginItemService.state
         guard loginItemService.isInstalled, preferences.hasAttemptedLoginItemSetup,
-              !isUpdatingLoginItem, loginItemError == nil else { return }
+              !isUpdatingLoginItem, failedLoginItemChoice == nil else { return }
         let actual = loginItemState == .enabled || loginItemState == .requiresApproval
         if preferences.launchAtLogin != actual {
             preferences.launchAtLogin = actual
@@ -194,13 +197,15 @@ final class PreferencesModel: ObservableObject {
     }
 
     var loginItemHint: String? {
+        if LoginItemService.isDevelopmentBuild { return text(.loginDevelopmentBuild) }
         if !loginItemService.isInstalled { return text(.loginInstallFirst) }
-        if loginItemError != nil { return text(.loginRegistrationFailed) }
+        if let failedLoginItemChoice { return text(failedLoginItemChoice ? .loginRegistrationFailed : .loginRemovalFailed) }
         if loginItemState == .requiresApproval { return text(.loginNeedsApproval) }
         return nil
     }
 
     func prepareLoginItemIfNeeded() async {
+        await startupTask?.value
         guard loginItemService.isInstalled, let wantsEnabled = store.loadWithStatus().initialLoginItemChoice else { return }
         let state = loginItemService.state
         if LoginItemPolicy.shouldRegisterInitially(wantsEnabled: wantsEnabled,
@@ -209,30 +214,46 @@ final class PreferencesModel: ObservableObject {
         } else if !wantsEnabled && (state == .enabled || state == .requiresApproval) {
             await setLaunchAtLogin(false)
         } else {
-            preferences.hasAttemptedLoginItemSetup = true
+            guard markLoginItemSetupAttempted() else { return }
             refreshStatus()
-            save()
         }
     }
 
+    private func markLoginItemSetupAttempted() -> Bool {
+        guard !committedPreferences.hasAttemptedLoginItemSetup else { return true }
+        let previous = preferences
+        preferences.hasAttemptedLoginItemSetup = true
+        guard save() else { preferences = previous; return false }
+        return true
+    }
+
+    func retryLoginItemChange() async {
+        guard let failedLoginItemChoice else { return }
+        await setLaunchAtLogin(failedLoginItemChoice)
+    }
+
     func setLaunchAtLogin(_ enabled: Bool) async {
+        await startupTask?.value
         guard !isUpdatingLoginItem else { return }
         guard loginItemService.isInstalled else {
+            guard !LoginItemService.isDevelopmentBuild else { return }
+            let previous = preferences
             preferences.launchAtLogin = enabled
             preferences.hasAttemptedLoginItemSetup = !enabled
-            save()
+            if !save() { preferences = previous }
             return
         }
+        // A failed write must never leave a registration that looks unattempted on relaunch.
+        guard markLoginItemSetupAttempted() else { failedLoginItemChoice = enabled; return }
         isUpdatingLoginItem = true
-        preferences.hasAttemptedLoginItemSetup = true
+        defer { isUpdatingLoginItem = false }
         do {
             try await loginItemService.setEnabled(enabled)
-            loginItemError = nil
-        } catch { loginItemError = error.localizedDescription }
+            failedLoginItemChoice = nil
+        } catch { failedLoginItemChoice = enabled }
         loginItemState = loginItemService.state
         preferences.launchAtLogin = loginItemState == .enabled || loginItemState == .requiresApproval
-        save()
-        isUpdatingLoginItem = false
+        if preferences.launchAtLogin != committedPreferences.launchAtLogin { save() }
     }
 
     @discardableResult
@@ -337,7 +358,7 @@ final class PreferencesModel: ObservableObject {
         return true
     }
 
-    func openLoginSettings() { loginItemService.openSettings() }
+    func openLoginSettings() { LoginItemService.openSettings() }
 
     @discardableResult
     func save(recoveringInvalidFile: Bool = false, allowingTemplateMutation: Bool = false,
@@ -628,7 +649,7 @@ final class PreferencesModel: ObservableObject {
                 throw error
             }
             let previous = preferences
-            var template = FileTemplate(id: "document-\(reference.id.uuidString)", displayName: source.deletingPathExtension().lastPathComponent,
+            var template = FileTemplate(id: "document-\(UUID().uuidString)", displayName: source.deletingPathExtension().lastPathComponent,
                 suggestedFileName: source.lastPathComponent, group: "Custom", content: "",
                 rank: rank, fileExtension: reference.kind.rawValue)
             template.document = reference
@@ -781,8 +802,10 @@ final class PreferencesModel: ObservableObject {
             let launchAtLogin = preferences.launchAtLogin
             guard save(recoveringInvalidFile: true, allowingTemplateMutation: true,
                        acceptingUnavailableShortcut: true) else { preferences = previous; return }
-            Task { await setLaunchAtLogin(launchAtLogin) }
-            Task { await recoverTemplateTransactions() }
+            Task {
+                await recoverTemplateTransactions()
+                await setLaunchAtLogin(launchAtLogin)
+            }
         } catch { lastError = error.localizedDescription }
     }
 
@@ -984,7 +1007,8 @@ final class PreferencesModel: ObservableObject {
                     initialFollowUp: followUp, capturedAt: request.capturedAt, templateSnapshot: template,
                     documentTemplates: documentTemplates, fromFinder: true, finderVolumes: finderVolumes)
             } else {
-                showCreationFailure((error as? DocumentTemplateError).map { text($0.textKey) } ?? error.localizedDescription)
+                showCreationFailure((error as? DocumentTemplateError).map { text($0.textKey) }
+                    ?? (error as? TemplateRenderError)?.message(preferences.language) ?? error.localizedDescription)
             }
         }
     }
@@ -1144,12 +1168,17 @@ extension PreferencesModel {
         defer { if granted { target.stopAccessingSecurityScopedResource() } }
         let assets = documentTemplates, defaults = committedPreferences.defaultTemplateIDs
         do {
+            let destination = try TemplatePackageCodec.ExportDestination(target)
             try await Task.detached(priority: .userInitiated) {
                 let bytes = try TemplatePackageCodec.encode(templates: selected, defaults: defaults, assets: assets)
                 try Task.checkCancellation()
-                try TemplatePackageCodec.write(bytes, to: target)
+                try TemplatePackageCodec.write(bytes, to: destination)
             }.value
             lastError = nil
+        } catch FileMintError.replacementRecoveryRequired(let url) {
+            lastError = workflowText(.exportRecovery) + " " + url.path
+        } catch is FileMintError {
+            lastError = workflowText(.exportDestinationChanged)
         } catch { lastError = templateErrorText(error, fallback: .exportFailed) }
     }
     private func templateErrorText(_ error: Error, fallback: TemplateWorkflowText) -> String {

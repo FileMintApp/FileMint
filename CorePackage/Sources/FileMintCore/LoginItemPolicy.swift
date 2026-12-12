@@ -19,7 +19,8 @@ public enum LoginItemPolicy {
         installed && wantsEnabled && !attempted && (status == .notRegistered || status == .notFound)
     }
 
-    public static func isInstalled(_ appURL: URL, userHome: URL) -> Bool {
+    public static func isInstalled(_ appURL: URL, userHome: URL, isDevelopmentBuild: Bool = false) -> Bool {
+        guard !isDevelopmentBuild else { return false }
         let parent = appURL.standardizedFileURL.deletingLastPathComponent().path
         return parent == "/Applications" || parent == userHome.appendingPathComponent("Applications").path
     }

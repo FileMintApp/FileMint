@@ -66,6 +66,21 @@ struct FavoriteLocationsTests {
         #expect(catalog.items.count == 1)
     }
 
+    @Test("batch actions keep only visible selections after pin, group or availability changes")
+    func visibleSelection() {
+        let a = item(1), b = item(2, pinned: true), c = item(4, pinned: true)
+        let selected: Set<UUID> = [a.id, b.id]
+        let all = [a, b, c]
+        let unavailable: Set<UUID> = [b.id, c.id]
+        for rows in [all.filter(\.isPinned), all.filter({ $0.group == "工作" }),
+                     all.filter({ unavailable.contains($0.id) })] {
+            let batch = FavoriteLocationsPolicy.visibleSelection(selected, in: rows)
+            #expect(batch == [b.id])
+            #expect(FavoriteLocationsPolicy.visibleSelection(batch, in: all) == [b.id])
+        }
+        #expect(FavoriteLocationsPolicy.visibleSelection(selected, in: []).isEmpty)
+    }
+
     @Test("pinned ordering changes only when explicitly moved")
     func pinnedOrder() {
         var catalog = FavoriteLocationsCatalog(items: [item(1, pinned: true), item(2),
@@ -103,11 +118,20 @@ struct FavoriteLocationsTests {
     func tickets() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("favorite-tickets-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let store = FileOperationTicketStore(directory: folder)
-        let request = FileOperationRequest.favoriteAdd([root.appendingPathComponent("a.txt")])
+        let files = ["b.txt", "a.txt"].map { folder.appendingPathComponent($0) }
+        for file in files { try Data("original".utf8).write(to: file) }
+        let request = try FileOperationRequest.favoriteAdd(files)
         let now = Date(timeIntervalSince1970: 1_000)
         let ticket = try store.enqueue(request, now: now)
-        #expect(try store.consume(ticket, now: now) == request)
+        try Data("replacement".utf8).write(to: files[1], options: .atomic)
+        let decoded = try store.consume(ticket, now: now)
+        #expect(decoded == request)
+        guard case .favoriteAdd(let items) = decoded else { Issue.record("no favorite identity"); return }
+        #expect(items.map(\.source) == files.map(\.standardizedFileURL))
+        try items[0].validateIdentity()
+        #expect(throws: FileMoveError.sourceChanged) { try items[1].validateIdentity() }
         #expect(try store.consume(ticket, now: now) == nil)
         var registry = FileMenuActionRegistry()
         let id = UUID()

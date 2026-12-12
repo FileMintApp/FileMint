@@ -136,12 +136,14 @@ private final class DrawerMovie: NSObject, SCRecordingOutputDelegate {
 private final class DrawerLocationsMenuProbe: NSObject {
     let title: String
     private(set) var tracked = false
+    var onBegin: (() -> Void)?
 
     init(title: String) { self.title = title }
 
     @objc func began(_ notification: Notification) {
         guard let menu = notification.object as? NSMenu, menu.title == title else { return }
         tracked = true
+        onBegin?()
         // Dismiss in the menu's own event loop, including on hosts that consume the
         // preposted Escape before AppKit starts tracking the popup.
         let dismiss = Timer(timeInterval: 0.05, target: menu,
@@ -404,6 +406,40 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
               let collection = views(of: NSCollectionView.self, in: container).first else { return false }
         return Set(collection.visibleItems().compactMap { $0.view.toolTip }) == ["Download.txt", "Download Notes.txt"]
     }
+    func checkNativeSelectionMenu() async throws {
+        guard let list = views(of: NSCollectionView.self, in: container).first,
+              let index = model.visibleIndex(for: downloadNotes),
+              let cell = list.item(at: IndexPath(item: index, section: 0)) else { throw failure("Missing context menu row") }
+        let point = cell.view.convert(NSPoint(x: cell.view.bounds.midX, y: cell.view.bounds.midY), to: nil)
+        guard let event = NSEvent.mouseEvent(with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0,
+                                            windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1),
+              let menu = list.menu(for: event),
+              let add = menu.items.firstIndex(where: { $0.tag == FileDrawerAction.favorite.rawValue && $0.isEnabled }),
+              let session = menu.items[add].representedObject as? FileDrawerActionSession,
+              session.items.map(\.url) == [downloadNotes] else { throw failure("Menu did not capture the selected file") }
+        let originalFavorites = favorites.catalog
+        let probe = DrawerLocationsMenuProbe(title: menu.title)
+        var writeFailure: Error?
+        probe.onBegin = {
+            do { try Data("replacement".utf8).write(to: downloadNotes, options: .atomic) }
+            catch { writeFailure = error }
+        }
+        NotificationCenter.default.addObserver(probe, selector: #selector(DrawerLocationsMenuProbe.began(_:)),
+                                               name: NSMenu.didBeginTrackingNotification, object: menu)
+        defer { NotificationCenter.default.removeObserver(probe) }
+        menu.popUp(positioning: nil, at: list.convert(point, from: nil), in: list)
+        if let writeFailure { throw writeFailure }
+        try require(probe.tracked && model.selection == [downloadNotes], "Context menu lost its captured selection during tracking")
+        menu.performActionForItem(at: add)
+        try await wait("Stale native menu action did not retire the replaced row") {
+            model.selection.isEmpty && !model.busy && !model.isSearching
+        }
+        // Dispatch after the refresh too. An empty selection would otherwise favorite Downloads.
+        menu.performActionForItem(at: add)
+        try await Task.sleep(for: .milliseconds(250))
+        try require(favorites.catalog == originalFavorites && !favorites.isBusy, "A stale menu added a different favorite")
+    }
+    try await checkNativeSelectionMenu()
     try FileManager.default.removeItem(at: finishedDownload)
     try FileManager.default.removeItem(at: downloadNotes)
     try await wait("Automatic refresh kept deleted download rows or their selection") {
@@ -1587,7 +1623,10 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             owner.close()
         }
 
-        try await wait("The isolated settings host did not become key") { owner.isKeyWindow }
+        do { try await wait("The isolated settings host did not become key") { owner.isKeyWindow } }
+        catch {
+            throw failure("The isolated settings host did not become key (active=\(NSApp.isActive), visible=\(owner.isVisible), canKey=\(owner.canBecomeKey))")
+        }
         try await wait("Open File Drawer was not disabled while the module was off") {
             guard let button = axElement("drawer.open", in: host),
                   button.responds(to: NSSelectorFromString("isAccessibilityEnabled")) else { return false }

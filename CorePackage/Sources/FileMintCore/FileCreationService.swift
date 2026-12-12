@@ -8,7 +8,7 @@ public enum FileContentMode: Sendable {
 public struct FileReplacementTarget: Sendable {
     public let url: URL
     let directoryIdentity: CreationDirectoryIdentity
-    let entryIdentity: BatchRenameIdentity
+    let entryIdentity: ReplacementVersion
 }
 
 public struct FileCreationRequest: Sendable {
@@ -128,7 +128,7 @@ public final class FileCreationService {
             collision: request.collisionStrategy, kind: .text,
             contentDependsOnName: request.contentMode == .template && request.template.content.contains("{{fileName}}"),
             finderRoots: request.finderRoots, finderVolumes: request.finderVolumes, replacement: request.replacement) { candidate in
-                Data(CreationContentResolver.text(template: request.template, fileName: candidate,
+                Data(try CreationContentResolver.text(template: request.template, fileName: candidate,
                     mode: request.contentMode, capturedAt: capturedAt).utf8)
             }
     }

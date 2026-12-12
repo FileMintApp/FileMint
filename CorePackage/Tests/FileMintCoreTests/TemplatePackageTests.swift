@@ -150,6 +150,69 @@ struct TemplatePackageTests {
         let unresolved=try TemplateImportPlanner.plan(incoming,into:local)
         #expect(unresolved.preferences.templates.last?.afterCreation?.localApplicationID==nil)
     }
+    @Test func newSuffixDefaultsNeedOptInAndAnAcceptedTemplate() throws {
+        var first = text("first", name: "First")
+        first.fileExtension = "foo"
+        first.suggestedFileName = "First.foo"
+        var second = first
+        second.id = "second"; second.displayName = "Second"; second.rank = 20
+        let package = try TemplatePackageCodec.decode(TemplatePackageCodec.encode(
+            templates: [first, second], defaults: ["foo": second.id], assets: .init()))
+        let local = emptyPreferences()
+        let implicit = try TemplateImportPlanner.plan(package, into: local)
+        #expect(implicit.preferences.defaultTemplateIDs.isEmpty)
+        #expect(implicit.defaultChanges.first?.after == first.id)
+        let explicit = try TemplateImportPlanner.plan(package, into: local, adoptDefaults: true)
+        #expect(explicit.preferences.defaultTemplateIDs["foo"] == second.id)
+        let skipped = try TemplateImportPlanner.plan(package, into: local, choices: [second.id: .skip], adoptDefaults: true)
+        #expect(skipped.preferences.defaultTemplateIDs.isEmpty && skipped.defaultChanges.first?.after == first.id)
+    }
+
+    @Test func exportedLegacyOfficeIDAndDefaultArePortableAndStable() throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = DocumentTemplateStore(directory: root.appendingPathComponent("assets"))
+        let source = root.appendingPathComponent("Sample.docx")
+        try store.data(for: BuiltInDocumentTemplate.word.reference).write(to: source)
+        let asset = try store.importDocument(at: source)
+        var document = BuiltInDocumentTemplate.word.template
+        document.document = asset
+        document.id = "document-" + asset.id.uuidString
+        let defaults = ["docx": document.id]
+        let bytes = try TemplatePackageCodec.encode(templates: [document], defaults: defaults, assets: store)
+        #expect(bytes.range(of: Data(asset.id.uuidString.utf8)) == nil)
+        let decoded = try TemplatePackageCodec.decode(bytes)
+        let exported = try #require(decoded.templates.first)
+        #expect(exported.id != document.id && decoded.defaultTemplateIDs["docx"] == exported.id)
+        let repeated = try TemplatePackageCodec.encode(templates: [document], defaults: defaults, assets: store)
+        #expect(try TemplatePackageCodec.decode(repeated).templates.first?.id == exported.id)
+        var prefs = emptyPreferences()
+        prefs.templates = [document]
+        let skipped = try TemplateImportPlanner.plan(decoded, into: prefs)
+        #expect(skipped.acceptedCount == 0 && skipped.rows.first?.identical == true)
+        let fresh = try TemplateImportPlanner.plan(decoded, into: emptyPreferences(), adoptDefaults: true)
+        #expect(fresh.preferences.defaultTemplateIDs["docx"] == exported.id)
+        #expect(try TemplateImportPlanner.plan(decoded, into: fresh.preferences).acceptedCount == 0)
+    }
+
+    @Test func oversizedLiteralDefaultsAreRejectedBeforeRendering() throws {
+        let valid = String(repeating: "x", count: 251) + ".txt"
+        let invalid = "文" + valid
+        let saved = try TemplateCatalog.customTemplate(name: "Example", fileExtension: "txt",
+            content: "", in: [], suggestedFileName: valid)
+        #expect(saved.suggestedFileName == valid)
+        #expect(throws: FilenameRuleError.tooLong) {
+            try TemplateCatalog.customTemplate(name: "Example", fileExtension: "txt", content: "", in: [], suggestedFileName: invalid)
+        }
+        var template = text(content: String(repeating: "{{fileName}}", count: 512))
+        template.suggestedFileName = String(repeating: "x", count: 4092) + ".txt"
+        #expect(throws: FilenameRuleError.tooLong) { try template.resolvedFileName(capturedAt: .now) }
+        #expect(throws: TemplateRenderError.filenameTooLong) { try TemplateRenderer.excerpt(template) }
+        let manifest = String(decoding: sample, as: UTF8.self)
+            .replacingOccurrences(of: "Notes.txt", with: template.suggestedFileName)
+        #expect(throws: TemplatePackageError.invalid) { try TemplatePackageCodec.decode(archive(Data(manifest.utf8))) }
+    }
+
     @Test func recoveryRetainsUnrecordedStagingAndAllowsANewImport() throws {
         let root = try root()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -314,24 +377,53 @@ struct TemplatePackageTests {
         #expect(store.load().lastUpdateCheckAttempt == Date(timeIntervalSince1970: 5678))
     }
 
+    @Test func exportRechecksSavePanelTargetAfterEncoding() throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = root.appendingPathComponent("destination", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let target = directory.appendingPathComponent("Templates.filemint-templates")
+        let bytes = try TemplatePackageCodec.encode(templates: [text()], defaults: [:], assets: .init())
+        let empty = try TemplatePackageCodec.ExportDestination(target)
+        try Data("new".utf8).write(to: target)
+        #expect(throws: FileMintError.self) { try TemplatePackageCodec.write(bytes, to: empty) }
+        #expect(try Data(contentsOf: target) == Data("new".utf8))
+        let original = try TemplatePackageCodec.ExportDestination(target)
+        let file = try FileHandle(forWritingTo: target)
+        try file.write(contentsOf: Data("edited".utf8))
+        try file.close()
+        #expect(throws: FileMintError.self) { try TemplatePackageCodec.write(bytes, to: original) }
+        #expect(try Data(contentsOf: target) == Data("edited".utf8))
+        let edited = try TemplatePackageCodec.ExportDestination(target)
+        try Data("swapped".utf8).write(to: target, options: .atomic)
+        #expect(throws: FileMintError.self) { try TemplatePackageCodec.write(bytes, to: edited) }
+        #expect(try Data(contentsOf: target) == Data("swapped".utf8))
+        let another = directory.appendingPathComponent("New.filemint-templates")
+        let new = try TemplatePackageCodec.ExportDestination(another)
+        try FileManager.default.moveItem(at: directory, to: root.appendingPathComponent("old"))
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        #expect(throws: FileMintError.self) { try TemplatePackageCodec.write(bytes, to: new) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+    }
+
     @Test func exportPublishesExactBytesAndPreservesDestinationOnFailure() async throws {
         let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
         let target = root.appendingPathComponent("Templates.filemint-templates")
         let first = try TemplatePackageCodec.encode(templates: [text()], defaults: [:], assets: DocumentTemplateStore())
-        try TemplatePackageCodec.write(first, to: target)
+        try TemplatePackageCodec.write(first, to: .init(target))
         #expect(try Data(contentsOf: target) == first)
         let second = try TemplatePackageCodec.encode(templates: [text(content: "replacement")], defaults: [:], assets: DocumentTemplateStore())
-        try TemplatePackageCodec.write(second, to: target)
+        try TemplatePackageCodec.write(second, to: .init(target))
         #expect(try Data(contentsOf: target) == second)
         let cancelled = Task.detached {
             withUnsafeCurrentTask { $0?.cancel() }
-            try TemplatePackageCodec.write(first, to: target)
+            try TemplatePackageCodec.write(first, to: .init(target))
         }
         await #expect(throws: CancellationError.self) { try await cancelled.value }
         #expect(try Data(contentsOf: target) == second)
         let link = root.appendingPathComponent("link.filemint-templates")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
-        #expect(throws: TemplatePackageError.invalid) { try TemplatePackageCodec.write(first, to: link) }
+        #expect(throws: TemplatePackageError.invalid) { try TemplatePackageCodec.write(first, to: .init(link)) }
         #expect(try Data(contentsOf: target) == second)
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == ["Templates.filemint-templates", "link.filemint-templates"])
     }

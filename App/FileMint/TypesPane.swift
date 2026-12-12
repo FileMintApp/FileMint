@@ -231,7 +231,7 @@ struct TypesPane: View {
                 }
                 Group {
                     if template.document == nil {
-                        Button { preview = template } label: { TemplatePaperPreview(template: template) }
+                        Button { preview = template } label: { TemplatePaperPreview(template: template, language: language) }
                             .buttonStyle(.plain).accessibilityLabel(model.workflowText(.preview))
                     } else {
                         TemplatePreviewView(template: template, assets: model.documentTemplates, language: language)
@@ -452,10 +452,15 @@ private struct TemplateLibraryRow<Title: View, Reorder: View>: View {
 private struct TemplatePaperPreview: View {
     @Environment(\.fileMintPalette) private var palette
     let template: FileTemplate
+    let language: AppLanguage
+
+    private var excerpt: String {
+        do { return try TemplateRenderer.excerpt(template) }
+        catch { return error.message(language) }
+    }
 
     var body: some View {
-        let sample = CreationContentResolver.text(template: template, fileName: template.exampleFileName,
-            mode: .template, capturedAt: CreationContentResolver.exampleDate)
+        let sample = excerpt
         let lines = String(sample.prefix(840)).split(separator: "\n", maxSplits: 5, omittingEmptySubsequences: false).prefix(5)
         ZStack {
             Canvas { context, size in

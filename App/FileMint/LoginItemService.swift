@@ -3,10 +3,24 @@ import ServiceManagement
 import FileMintCore
 
 @MainActor
-struct LoginItemService {
+protocol LoginItemManaging {
+    var isInstalled: Bool { get }
+    var state: LoginItemState { get }
+    func setEnabled(_ enabled: Bool) async throws
+}
+
+@MainActor
+struct LoginItemService: LoginItemManaging {
+    #if DEBUG
+    static let isDevelopmentBuild = true
+    #else
+    static let isDevelopmentBuild = false
+    #endif
+
     var isInstalled: Bool {
         LoginItemPolicy.isInstalled(Bundle.main.bundleURL,
-            userHome: DefaultFolders.resolvedUserHomeDirectory(fileManager: .default))
+            userHome: DefaultFolders.resolvedUserHomeDirectory(fileManager: .default),
+            isDevelopmentBuild: Self.isDevelopmentBuild)
     }
 
     var state: LoginItemState {
@@ -29,5 +43,5 @@ struct LoginItemService {
         }
     }
 
-    func openSettings() { SMAppService.openSystemSettingsLoginItems() }
+    static func openSettings() { SMAppService.openSystemSettingsLoginItems() }
 }

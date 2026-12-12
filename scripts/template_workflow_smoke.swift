@@ -71,12 +71,12 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
     #if !TEMPLATE_RECEIVER
     struct CheckFailure:Error { let message:String }
     private func check(_ condition:Bool,_ message:String) throws { if !condition { throw CheckFailure(message:message) } }
-    private func wait(_ condition:() -> Bool) async throws {
+    private func wait(line: Int = #line, _ condition:() -> Bool) async throws {
         for _ in 0..<100 {
             if condition() { return }
             try await Task.sleep(for:.milliseconds(100))
         }
-        throw CheckFailure(message:"Timed out waiting for a fixture callback")
+        throw CheckFailure(message:"Timed out waiting for a fixture callback at line \(line)")
     }
     private func run() async throws {
         let root=FileManager.default.temporaryDirectory.appendingPathComponent("FileMint-template-qa-"+UUID().uuidString,isDirectory:true)
@@ -115,6 +115,7 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
         }
         try await testReviewRegressions(model: model, store: store, assets: assets)
         try await testFilenameRules(model: model, store: store, root: root, tickets: tickets)
+        try testOversizedDraft(model: model, root: root)
         try await testFinderDraftScope(model: model, root: root)
         try await testUnavailableDraftLocation(model: model, root: root)
         try check(!model.preferences.creationOpeningEnabled && !model.preferences.templatePreviewEnabled,"Feature gates were not off")
@@ -130,10 +131,13 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
         model.setCreationFeature(opening:true,preview:false)
         let bundled=TemplateCatalog.builtInTemplates.first { $0.document != nil }!
         let source=root.appendingPathComponent("source.docx"); try assets.data(for:bundled.document!).write(to:source)
-        let reference=try assets.importDocument(at:source)
-        var document=TemplateCatalog.copyDraft(bundled,copySuffix:"source")
-        document.document=reference
-        model.preferences.templates.append(document); try check(model.save(),"Save source template")
+        await model.importDocumentTemplate(from: source)
+        guard let document = model.preferences.templates.last, let reference = document.document,
+              reference.builtInResource == nil, !document.id.contains(reference.id.uuidString) else {
+            throw CheckFailure(message: "Single-document import must create independent template and asset IDs")
+        }
+        let packageBytes = try TemplatePackageCodec.encode(templates: [document], defaults: ["docx": document.id], assets: assets)
+        try check(packageBytes.range(of: Data(reference.id.uuidString.utf8)) == nil, "Export disclosed a managed asset ID")
         let copy=TemplateCatalog.copyDraft(document,copySuffix:"Copy")
         let action=TemplateCreationAction(.openWithDefaultApp)
         try await model.saveType(name:copy.displayName,suffix:copy.fileExtension,content:"",id:nil,suggestedFileName:copy.suggestedFileName,
@@ -223,6 +227,7 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
                   "Restoring the rule did not restore the project and rendered body")
         create.performClick(nil)
         try await wait { !controller.hasActiveDraft && model.pendingCreationCount == 0 }
+        try check(!controller.hasDraftContent, "A completed draft retained its body")
         try check(try Data(contentsOf: folder.appendingPathComponent(expected)) == Data(("# " + expected).utf8),
                   "Confirmed draft output did not match its preview")
         try check(store.load() == saved, "A one-time project change persisted")
@@ -238,13 +243,42 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
         print("PASS filename rules: quick ticket, missing and unsafe project, literal override, restore and confirmed bytes")
     }
 
+    private func testOversizedDraft(model: PreferencesModel, root: URL) throws {
+        var preferences = model.committedPreferences
+        var template = TemplateCatalog.builtInTemplates[0]
+        template.suggestedFileName = String(repeating: "a", count: 251) + ".txt"
+        template.content = String(repeating: "{{fileName}}", count: 140_000)
+        preferences.templates = [template]
+        let surface = TemplatePreviewSurface()
+        surface.show(template, assets: model.documentTemplates, language: .english, capturedAt: .now)
+        try check(surface.state == "invalid", "Oversized preview was reported as complete")
+        surface.close()
+        let controller = CustomFileSavePanelController.shared
+        controller.present(in: root, preferences: preferences, templateID: template.id)
+        guard let panel = controller.panel, let content = panel.contentView, let create = panel.defaultButtonCell else {
+            throw CheckFailure(message: "Missing creation panel for oversize template")
+        }
+        defer { panel.close() }
+        func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+        let hint = TemplateRenderError.tooLarge.message(preferences.language)
+        let labels = views(content).compactMap { $0 as? NSTextField }
+        try check(!create.isEnabled && labels.contains { $0.stringValue == hint && !$0.isHiddenOrHasHiddenAncestor },
+                  "Oversized draft needs a visible explanation and disabled Create")
+        guard let name = labels.first(where: { $0.accessibilityIdentifier() == "creation.filename" }) else {
+            throw CheckFailure(message: "Missing filename field")
+        }
+        name.stringValue = "ok.txt"
+        controller.controlTextDidChange(.init(name: NSControl.textDidChangeNotification, object: name))
+        try check(create.isEnabled, "Shortening the name did not restore a usable draft")
+    }
+
     private func testFinderDraftScope(model: PreferencesModel, root: URL) async throws {
         let original = model.committedPreferences
         let folder = root.appendingPathComponent("finder-draft", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         guard let route = CreationRoute.url(for: folder) else { throw CheckFailure(message: "Missing fixture route") }
         model.handle(url: route)
-        guard let panel = NSApp.windows.first(where: { $0.identifier?.rawValue == "io.github.daigua.filemint.custom-file" }),
+        guard let panel = CustomFileSavePanelController.shared.panel, panel.isVisible,
               let create = panel.defaultButtonCell else { throw CheckFailure(message: "Finder draft did not open") }
         defer { panel.close() }
         model.preferences.monitoredFolderURLs = []
@@ -266,7 +300,7 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
         access.prepare(using: { try ExternalDraftDirectoryAccess.resolveDirectory(unavailable) }, didChange: {})
         try await wait { !access.isChecking }
         try check(access.error == .destinationUnavailable, "Missing fixture directory was classified as a permission denial")
-        let seed = try ExternalDraftRequest(destination: .directory(unavailable.path))
+        let seed = try ExternalDraftRequest(content: .verbatim("External draft"), destination: .directory(unavailable.path))
             .resolve(preferences: model.committedPreferences, capturedAt: .now)
         let controller = CustomFileSavePanelController.shared
         let id = UUID()
@@ -283,6 +317,9 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
                   "An unavailable target requested persistent write authorization")
         picker.cancel(nil)
         try await wait { panel.attachedSheet == nil }
+        try check(controller.hasDraftContent, "A cancelled picker discarded the external draft")
+        controller.closeExternalSession(id)
+        try check(!controller.hasDraftContent, "A cancelled external session retained its body")
     }
 
     private func testCopiedCompoundSuffix(model: PreferencesModel, store: FileMintPreferencesStore, root: URL) async throws {
@@ -440,7 +477,7 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
         let controller = CustomFileSavePanelController.shared
         controller.present(in: root, preferences: preferences, templateID: preferences.templates[0].id,
                            documentTemplates: assets)
-        let panel = NSApp.windows.first { $0.identifier?.rawValue == "io.github.daigua.filemint.custom-file" }
+        let panel = controller.panel
         defer { panel?.close(); model.preferences = original; _ = model.save() }
         func button(in view: NSView?) -> NSButton? {
             guard let view else { return nil }

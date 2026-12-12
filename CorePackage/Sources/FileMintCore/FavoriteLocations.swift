@@ -200,6 +200,11 @@ public enum FavoriteLocationError: Error, LocalizedError, Equatable, Sendable {
 }
 
 public enum FavoriteLocationsPolicy {
+    public static func visibleSelection(_ selected: Set<UUID>, in rows: [FavoriteLocation]) -> Set<UUID> {
+        guard !selected.isEmpty else { return [] }
+        return selected.intersection(rows.lazy.map(\.id))
+    }
+
     public static func canAdd(_ selection: [URL], isItemMenu: Bool,
                               preferences: FileMintPreferences) -> Bool {
         isItemMenu && preferences.favoriteLocations.showAddInFinder &&
@@ -253,10 +258,7 @@ public struct FavoriteLocationsStore: Sendable {
         guard Self.isValid(catalog) else { throw FavoriteLocationError.tooLarge }
         let data = try JSONEncoder().encode(catalog)
         guard data.count <= Self.maximumBytes else { throw FavoriteLocationError.tooLarge }
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
-            withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        try data.write(to: file, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        try PrivateStoreFile.write(data, to: file)
     }
 
     /// User-triggered recovery retains the original bytes under a new name.

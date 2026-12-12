@@ -91,12 +91,29 @@ public struct PendingFileMove: Codable, Equatable, Sendable {
 }
 
 public struct PendingFileMoveStore: Sendable {
+    public static let maximumBytes = 8 * 1_024 * 1_024
     public let file: URL
     public init(file: URL = FileMintStorage.directory.appendingPathComponent("pending-move.json")) { self.file = file }
 
     public func load() throws -> PendingFileMove? {
-        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
-        return try JSONDecoder().decode(PendingFileMove?.self, from: Data(contentsOf: file))
+        guard file.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
+        var before = stat()
+        guard lstat(file.path, &before) == 0 else {
+            if errno == ENOENT { return nil }
+            throw renamePOSIXError()
+        }
+        guard before.st_mode & S_IFMT == S_IFREG, before.st_size > 0,
+              before.st_size <= Self.maximumBytes else { throw CocoaError(.fileReadCorruptFile) }
+        let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw renamePOSIXError() }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var opened = stat()
+        guard fstat(fd, &opened) == 0, opened.st_mode & S_IFMT == S_IFREG,
+              opened.st_dev == before.st_dev, opened.st_ino == before.st_ino, opened.st_size == before.st_size,
+              let data = try handle.read(upToCount: Int(opened.st_size) + 1),
+              data.count == opened.st_size else { throw CocoaError(.fileReadCorruptFile) }
+        return try JSONDecoder().decode(PendingFileMove?.self, from: data)
     }
 
     public func replaceSelection(_ pending: PendingFileMove) throws {
@@ -107,14 +124,23 @@ public struct PendingFileMoveStore: Sendable {
     }
 
     public func save(_ pending: PendingFileMove?) throws {
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
-                                               attributes: [.posixPermissions: 0o700])
-        try JSONEncoder().encode(pending).write(to: file, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        let data = try JSONEncoder().encode(pending)
+        guard data.count <= Self.maximumBytes else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(EFBIG)) }
+        try PrivateStoreFile.write(data, to: file)
     }
 }
 
 public enum FileMovePolicy {
+    /// A Finder menu without a possible destination should never touch the move record.
+    public static func menuMove(destination: URL?, preferences: FileMintPreferences,
+                                mounted: [FinderExternalVolume], load: () throws -> PendingFileMove?)
+        -> (destination: URL, pending: PendingFileMove)? {
+        guard preferences.fileTools.allows(.move), let destination, let pending = try? load(),
+              (pending.finderVolumes ?? []).allSatisfy(mounted.contains),
+              isEnabled(preferences.withFinderVolumes(pending.finderVolumes ?? []), pending: pending) else { return nil }
+        return (destination, pending)
+    }
+
     public static func isEnabled(_ preferences: FileMintPreferences, pending: PendingFileMove) -> Bool {
         FileToolsPolicy.availableTools(selection: pending.items.map(\.source), isItemMenu: true,
                                        preferences: preferences).contains(.move)

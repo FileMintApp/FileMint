@@ -49,7 +49,7 @@ struct FileCreationHarnessTests {
         )
         let date = Date(timeIntervalSince1970: 1_704_067_200)
 
-        let rendered = TemplateRenderer.render(
+        let rendered = try TemplateRenderer.render(
             template,
             context: TemplateContext(fileName: "Note.md", createdAt: date)
         )

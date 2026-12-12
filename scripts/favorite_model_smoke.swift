@@ -43,6 +43,24 @@ struct FavoriteModelSmoke {
         } catch FavoriteLocationError.invalidSelection {}
         try require(model.catalog.items.count == 1000 && !model.isBusy, "revoked add changed the catalog")
 
+        let second = root.appendingPathComponent("second.txt")
+        try Data("old".utf8).write(to: second)
+        let urls = [selected, second]
+        for duringCommit in [false, true] {
+            let expected = try urls.map(FileMoveItem.capture)
+            let before = try Data(contentsOf: store.file)
+            if !duringCommit { try Data("new".utf8).write(to: second, options: .atomic) }
+            do {
+                _ = try await model.add(urls, expected: expected) {
+                    if duringCommit { try? Data("newer".utf8).write(to: second, options: .atomic) }
+                    return true
+                }
+                throw SmokeFailure(message: "replaced favorite was accepted")
+            } catch FavoriteLocationError.replaced {}
+            try require(try Data(contentsOf: store.file) == before && model.catalog.items.count == 1000 && !model.isBusy,
+                        "replaced selection changed part of the catalog")
+        }
+
         let corrupt = Data("{broken".utf8)
         try corrupt.write(to: store.file)
         do {

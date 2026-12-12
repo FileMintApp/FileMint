@@ -10,22 +10,93 @@ public struct TemplateContext: Sendable {
     }
 }
 
+public enum TemplateRenderError: Error, LocalizedError, Sendable {
+    case filenameTooLong, tooLarge
+
+    public var errorDescription: String? { message(.english) }
+    public func message(_ language: AppLanguage) -> String {
+        switch self {
+        case .filenameTooLong: return FilenameRuleError.tooLong.message(language)
+        case .tooLarge:
+            return language.resolved() == .chinese
+                ? "展开后的内容超过 32 MiB，请缩短文件名或编辑模板内容。"
+                : "Expanded content exceeds 32 MiB. Shorten the filename or edit the template."
+        }
+    }
+}
+
 public enum TemplateRenderer {
+    public static let maximumBytes = 32 * 1024 * 1024
     private static let tokenPattern = try! NSRegularExpression(pattern: #"\{\{(fileName|date|isoDate|year)\}\}"#)
 
-    public static func render(_ template: FileTemplate, context: TemplateContext) -> String {
-        guard template.content.contains("{{") else { return template.content }
-        let source = template.content as NSString
-        let matches = tokenPattern.matches(in: template.content, range: NSRange(location: 0, length: source.length))
-        guard !matches.isEmpty else { return template.content }
-        return substitute(in: source, matches: matches) { token in
-            switch token {
-            case "fileName": context.fileName
-            case "date": formattedDate(context.createdAt)
-            case "isoDate": isoDate(context.createdAt)
-            default: year(context.createdAt)
+    public static func render(_ template: FileTemplate, context: TemplateContext) throws(TemplateRenderError) -> String {
+        try expand(template.content, context: context, excerpt: false)
+    }
+
+    public static func excerpt(_ template: FileTemplate) throws(TemplateRenderError) -> String {
+        let context = TemplateContext(fileName: template.exampleFileName, createdAt: CreationContentResolver.exampleDate)
+        return try expand(template.content, context: context, excerpt: true)
+    }
+
+    /// Stop enumeration at the budget. Never construct an array of all matches
+    /// or the full expanded text for a short inspector excerpt.
+    private static func expand(_ content: String, context: TemplateContext, excerpt: Bool) throws(TemplateRenderError) -> String {
+        guard context.fileName.utf8.count <= FilenamePolicy.maximumDefaultNameBytes else { throw .filenameTooLong }
+        let limit = excerpt ? 4_096 : maximumBytes
+        if content.utf8.count <= limit, !content.contains("{{") { return content }
+        let source = content as NSString
+        var output = "", consumed = 0, remaining = limit
+        var replacements: [String: String] = [:]
+        func append(_ value: String) -> Bool {
+            if value.utf8.count <= remaining {
+                output.append(value)
+                remaining -= value.utf8.count
+                return true
             }
+            if excerpt {
+                for scalar in value.unicodeScalars {
+                    guard scalar.utf8.count <= remaining else { break }
+                    output.unicodeScalars.append(scalar)
+                    remaining -= scalar.utf8.count
+                }
+            }
+            return false
         }
+        func literal(until end: Int) -> Bool {
+            guard end > consumed else { return true }
+            // A UTF-16 unit needs at least one UTF-8 byte. Bound any slice
+            // before bridging a potentially large literal to Swift.
+            let count = end - consumed
+            var length = min(count, remaining)
+            if length < count {
+                guard excerpt, length > 0 else { return false }
+                if (0xD800...0xDBFF).contains(source.character(at: consumed + length - 1)) { length -= 1 }
+            }
+            return append(source.substring(with: NSRange(location: consumed, length: length))) && length == count
+        }
+        var stopped = false
+        tokenPattern.enumerateMatches(in: content, range: NSRange(location: 0, length: source.length)) { match, _, stop in
+            guard let match else { return }
+            let token = source.substring(with: match.range(at: 1))
+            if replacements[token] == nil {
+                replacements[token] = switch token {
+                case "fileName": context.fileName
+                case "date": formattedDate(context.createdAt)
+                case "isoDate": isoDate(context.createdAt)
+                default: year(context.createdAt)
+                }
+            }
+            guard literal(until: match.range.location), append(replacements[token]!) else {
+                stopped = true
+                stop.pointee = true
+                return
+            }
+            consumed = NSMaxRange(match.range)
+        }
+        if stopped || !literal(until: source.length) {
+            guard excerpt else { throw .tooLarge }
+        }
+        return output
     }
 
     static func substitute(in source: NSString, matches: [NSTextCheckingResult],

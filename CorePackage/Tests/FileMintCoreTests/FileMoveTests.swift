@@ -1,4 +1,5 @@
 @testable import FileMintCore
+import Darwin
 import Foundation
 import Testing
 
@@ -108,6 +109,86 @@ struct FileMoveTests {
             #expect(try String(contentsOf: target.appendingPathComponent("first"), encoding: .utf8) == "one")
             #expect(try String(contentsOf: second, encoding: .utf8) == "two")
             #expect(try store.load()?.items.map(\.source) == [second])
+        }
+    }
+
+    @Test("a same-path destination replacement cannot split a move batch")
+    func replacedDestinationBetweenItems() throws {
+        try workspace { root, source, target, store in
+            let old = root.appendingPathComponent("original-destination", isDirectory: true)
+            let first = source.appendingPathComponent("a"), second = source.appendingPathComponent("b")
+            try Data([1]).write(to: first)
+            try Data([2]).write(to: second)
+            let pending = try PendingFileMove.capture(selection: [first, second])
+            try store.save(pending)
+            var service = FileMoveService()
+            service.checkpoint = { step in
+                guard step == .published else { return }
+                try FileManager.default.moveItem(at: target, to: old)
+                try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+            }
+            #expect(throws: FileMoveError.invalidDestination) {
+                try service.perform(batchID: pending.id, to: target, store: store) { _ in true }
+            }
+            #expect(try Data(contentsOf: old.appendingPathComponent("a")) == Data([1]))
+            #expect(try Data(contentsOf: second) == Data([2]))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: target.path).isEmpty)
+            let remaining = try #require(try store.load())
+            #expect(remaining.items.map(\.source) == [second])
+            #expect(remaining.progress == nil)
+            try FileMoveService().perform(batchID: remaining.id, to: target, store: store) { _ in true }
+            #expect(try Data(contentsOf: target.appendingPathComponent("b")) == Data([2]))
+            #expect(try store.load() == nil)
+        }
+    }
+
+    @Test("a destination replaced after claiming the source is rejected before publication")
+    func replacedDestinationDuringTransfer() throws {
+        try workspace { root, source, target, store in
+            let old = root.appendingPathComponent("old", isDirectory: true)
+            let first = source.appendingPathComponent("a")
+            try Data([1]).write(to: first)
+            let pending = try PendingFileMove.capture(selection: [first])
+            try store.save(pending)
+            var service = FileMoveService()
+            service.checkpoint = { step in
+                guard step == .claimed else { return }
+                try FileManager.default.moveItem(at: target, to: old)
+                try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+            }
+            #expect(throws: FileMoveError.invalidDestination) {
+                try service.perform(batchID: pending.id, to: target, store: store) { _ in true }
+            }
+            #expect(try Data(contentsOf: first) == Data([1]))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: old.path).isEmpty)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: target.path).isEmpty)
+            #expect(try store.load() == pending)
+        }
+    }
+
+    @Test("move checks authority before accessing a destination and needs only search and write there")
+    func destinationAccess() throws {
+        try workspace { root, source, target, store in
+            let file = source.appendingPathComponent("note"), missing = root.appendingPathComponent("missing")
+            let empty = PendingFileMove(items: [])
+            try store.save(empty)
+            #expect(throws: FileMoveError.invalidDestination) {
+                try FileMoveService().perform(batchID: empty.id, to: target, store: store) { _ in true }
+            }
+            try Data([9]).write(to: file)
+            let pending = try PendingFileMove.capture(selection: [file])
+            try store.save(pending)
+            #expect(throws: FileMoveError.staleRequest) {
+                try FileMoveService().perform(batchID: UUID(), to: missing, store: store) { _ in true }
+            }
+            #expect(throws: FileMoveError.disabled) {
+                try FileMoveService().perform(batchID: pending.id, to: missing, store: store) { _ in false }
+            }
+            try #require(chmod(target.path, 0o300) == 0)
+            defer { _ = chmod(target.path, 0o700) }
+            try FileMoveService().perform(batchID: pending.id, to: target, store: store) { _ in true }
+            #expect(try Data(contentsOf: target.appendingPathComponent("note")) == Data([9]))
+            #expect(try store.load() == nil)
         }
     }
 
@@ -417,6 +498,65 @@ struct FileMoveTests {
                                                     (1, true, true, true), (1, true, false, false)] {
             #expect(FileMovePolicy.destination(target: root, isContainer: false, selectionCount: count,
                 targetIsDirectory: directory, targetIsPackage: package, isItemMenu: itemMenu, preferences: preferences) == nil)
+        }
+    }
+
+    @Test("irrelevant Finder menus never open the pending move file")
+    func menuSkipsUnneededReads() throws {
+        try workspace { root, source, target, _ in
+            let file = source.appendingPathComponent("note")
+            try Data().write(to: file)
+            let pending = try PendingFileMove.capture(selection: [file])
+            var preferences = FileMintPreferences.default
+            preferences.monitoredFolderURLs = [root]
+            var reads = 0
+            func menu(_ directory: URL?) -> PendingFileMove? {
+                FileMovePolicy.menuMove(destination: directory, preferences: preferences, mounted: []) {
+                    reads += 1
+                    return pending
+                }?.pending
+            }
+            #expect(menu(target) == nil)
+            preferences.fileTools.isEnabled = true
+            preferences.fileTools.move = false
+            #expect(menu(target) == nil)
+            preferences.fileTools.move = true
+            #expect(menu(nil) == nil)
+            #expect(reads == 0)
+            #expect(menu(target) == pending)
+            #expect(reads == 1)
+        }
+    }
+
+    @Test("oversized, invalid, nonregular and redirected move records stay untouched")
+    func invalidPendingRecord() throws {
+        try workspace { root, source, _, store in
+            let original = source.appendingPathComponent("original")
+            try Data([1]).write(to: original)
+            let pending = try PendingFileMove.capture(selection: [original])
+            try store.save(pending)
+            let valid = root.appendingPathComponent("valid")
+            try FileManager.default.moveItem(at: store.file, to: valid)
+            func reject() throws {
+                #expect(throws: (any Error).self) { try store.load() }
+                #expect(throws: (any Error).self) { try store.replaceSelection(pending) }
+            }
+            try FileManager.default.createSymbolicLink(at: store.file, withDestinationURL: valid)
+            try reject()
+            #expect(try FileManager.default.destinationOfSymbolicLink(atPath: store.file.path) == valid.path)
+            #expect(try PendingFileMoveStore(file: valid).load() == pending)
+            try FileManager.default.removeItem(at: store.file)
+            try FileManager.default.createDirectory(at: store.file, withIntermediateDirectories: false)
+            try reject()
+            try FileManager.default.removeItem(at: store.file)
+            try #require(mkfifo(store.file.path, 0o600) == 0)
+            try reject()
+            try FileManager.default.removeItem(at: store.file)
+            for bytes in [Data("{".utf8), Data("null".utf8) + Data(repeating: 32, count: PendingFileMoveStore.maximumBytes)] {
+                try bytes.write(to: store.file)
+                try reject()
+                #expect(try Data(contentsOf: store.file) == bytes)
+            }
         }
     }
 

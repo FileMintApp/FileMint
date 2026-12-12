@@ -30,14 +30,20 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
     private var grantedFolders: [URL] = []
     private var generation = UUID()
     private let preferencesFile: URL?
+    private let requestWriteAccess: @MainActor (URL, AppLanguage) -> URL?
     private let preview: @Sendable (ImageInput) throws -> ImagePreview
     private var fromFinder = true
     private var finderVolumes: [FinderExternalVolume] = []
     private var previewOrder: [URL] = []
 
     init(preferencesFile: URL? = nil,
+         requestWriteAccess: @escaping @MainActor (URL, AppLanguage) -> URL? = { directory, language in
+             let picker = FolderAccess.directoryWritePanel(for: directory, language: language)
+             return picker.runModal() == .OK ? picker.url : nil
+         },
          preview: @escaping @Sendable (ImageInput) throws -> ImagePreview = ImageProcessor.previewInfo) {
         self.preferencesFile = preferencesFile
+        self.requestWriteAccess = requestWriteAccess
         self.preview = preview
         super.init()
     }
@@ -51,6 +57,11 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
         }.joined(separator: "\n\n")
     }
     var hasText: Bool { editedText.map { !$0.isEmpty } ?? (result?.texts.contains(where: { !$0.isEmpty }) == true) }
+    var canRetryMetadata: Bool {
+        guard tool == .removeMetadata, !inputs.isEmpty, !isRunning, !isPreparing else { return false }
+        guard let result else { return true } // The initial output authorization did not finish.
+        return result.completed == 0 && result.outputs.isEmpty && (result.failure != nil || result.cancelled)
+    }
     var formats: [ImageOutputFormat] {
         let candidates = tool == .icons ? ImageOutputFormat.icons : ImageOutputFormat.conversions
         return candidates.filter { ImageProcessor.writableFormats.contains($0) }
@@ -223,8 +234,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
             scopes += remembered.start(for: directory, folder: true, mode: .write, roots: roots)
             do { try FolderAccess.checkDirectory(directory, mode: W_OK); continue }
             catch where FolderAccess.isPermissionError(error) {}
-            let picker = FolderAccess.directoryWritePanel(for: directory, language: language)
-            guard picker.runModal() == .OK, let chosen = picker.url else { return nil }
+            guard let chosen = requestWriteAccess(directory, language) else { return nil }
             defer { chosen.stopAccessingSecurityScopedResource() }
             guard chosen.resolvingSymlinksInPath().standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else {
                 message = FileMintStrings.text(.moveChooseExactFolder, language: language)
@@ -242,6 +252,7 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
     }
 
     func run() {
+        if canRetryMetadata { result = nil }
         guard !isRunning, !isPreparing, result == nil, !inputs.isEmpty else { return }
         if !finderVolumes.isEmpty,
            FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: finderVolumes).finderFolderURLs.isEmpty {
@@ -309,8 +320,15 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
     }
 
     func saveText() {
-        guard hasText, !isRunning else { return }
+        guard tool == .ocr, hasText, !isRunning else { return }
         guard chooseDestination(), let destination else { return }
+        saveText(in: destination)
+    }
+
+    func saveText(in destination: URL) {
+        guard tool == .ocr, hasText, !isRunning else { return }
+        let selection = inputs.map(\.url)
+        let permitted = inputPolicy(for: selection)
         let text = text
         isRunning = true
         isSavingText = true
@@ -318,11 +336,11 @@ final class ResourceToolsController: NSObject, ObservableObject, NSWindowDelegat
             defer { isRunning = false; isSavingText = false }
             do {
                 let url = try await Task.detached(priority: .utility) {
-                    try ImageProcessor.saveText(text, in: destination)
+                    try ImageProcessor.saveText(text, in: destination) { permitted(selection) }
                 }.value
                 result?.outputs.append(url)
                 message = ResourceText.saved.text(language)
-            } catch { message = ResourceError.accessDenied.message(language) }
+            } catch { message = ((error as? ResourceError) ?? .accessDenied).message(language) }
         }
     }
 

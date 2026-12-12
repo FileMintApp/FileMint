@@ -189,7 +189,9 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
         try replacementCache.remember(parent: captured.parent, identity: captured.parentIdentity, bookmark: bookmark)
         let displaced = directory.appendingPathComponent("original-parent", isDirectory: true)
         try FileManager.default.moveItem(at: captured.parent, to: displaced)
+        try await checkReselectParent(captured, displaced: displaced)
         try FileManager.default.createDirectory(at: captured.parent, withIntermediateDirectories: false)
+        try await checkReselectParent(captured, displaced: displaced)
         for name in ["a.txt", "b.txt"] { try Data("replacement".utf8).write(to: captured.parent.appendingPathComponent(name)) }
         let replacement = try BatchRenameSelection.capture(selection: ["a.txt", "b.txt"].map { captured.parent.appendingPathComponent($0) })
         let replaced = BatchRenameAccess(store: replacementCache, chooseDirectory: { _, _ in pickerCount += 1; return nil })
@@ -206,6 +208,23 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
             throw RenameSmokeFailure(message: "A replaced captured parent needs a new selection")
         } catch BatchRenameError.parentChanged {
             try require(pickerCount == 2, "A replaced captured parent triggered an authorization prompt")
+        }
+    }
+
+    private func checkReselectParent(_ captured: BatchRenameSelection, displaced: URL) async throws {
+        let wrong = displaced.deletingLastPathComponent()
+        for choice: URL? in [nil, wrong, displaced] {
+            var prompts = 0
+            let access = BatchRenameAccess(chooseDirectory: { _, _ in prompts += 1; return choice })
+            defer { access.release() }
+            do {
+                let grant = try await access.authorize(parent: captured.parent, identity: captured.parentIdentity,
+                    bookmark: Data([255]), allowRelocation: true, language: .english)
+                try require(choice != wrong && grant?.0.path == choice?.path, "Recovery reused a different folder or ignored cancellation")
+            } catch BatchRenameError.parentChanged {
+                try require(choice == wrong, "Recovery rejected the relocated parent before it could be reselected")
+            }
+            try require(prompts == 1, "Recovery did not offer to reselect the original parent")
         }
     }
 
@@ -628,6 +647,7 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
             gate.release()
             try await waitUntil { !controller.isChecking && controller.canSubmit }
             try require(controller.rows.allSatisfy { $0.target.hasPrefix("Current_") }, "Obsolete preview replaced the latest revision")
+            try await checkUnicodePreview(controller)
             let panel = try unwrap(NSApp.windows.first { $0.identifier?.rawValue == "batchRenamePanel" && $0.isVisible }, "Missing rename panel")
             try require(panel.isKeyWindow && NSApp.isActive, "Rename panel did not take focus")
             panel.appearance = NSAppearance(named: appearance)
@@ -662,6 +682,32 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
             activeController = nil
         }
         try await maximumPreview(root: root)
+    }
+
+    private func checkUnicodePreview(_ controller: BatchRenameController) async throws {
+        // Build two differently spelled intermediate names without depending
+        // on filesystem normalization of the fixture's original URLs.
+        var added: [UUID] = []
+        for (search, replacement) in [("First", "café-A"), ("Folder", "cafe\u{301}-B"), ("é", "X")] {
+            controller.addRule(.replace)
+            var rule = try unwrap(controller.rules.last, "Missing literal replacement rule")
+            added.append(rule.id)
+            rule.text = search
+            rule.replacement = replacement
+            controller.updateRule(rule)
+        }
+        try await waitUntil { !controller.isChecking && controller.canSubmit }
+        try require(controller.rows.filter { $0.target.contains("cafX") }.map(\.original) == ["First.txt"],
+                    "Composed literal did not match the first filename")
+        var edited = try unwrap(controller.rules.last, "Missing composed search draft")
+        edited.text = "e\u{301}"
+        controller.updateRule(edited)
+        try require(!controller.canSubmit, "A byte-distinct edit kept the previous plan executable")
+        try await waitUntil { !controller.isChecking && controller.canSubmit }
+        try require(controller.rows.filter { $0.target.contains("cafX") }.map(\.original) == ["Folder"],
+                    "Decomposed search reused the composed preview")
+        for id in added { controller.removeRule(id) }
+        try await waitUntil { !controller.isChecking && controller.canSubmit }
     }
 
     private func maximumPreview(root: URL) async throws {

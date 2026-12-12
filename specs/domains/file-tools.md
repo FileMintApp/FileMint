@@ -252,6 +252,10 @@ Load for: Optional Finder file/folder actions, batch rename, selection snapshots
   Multiple items append a localized count. No filenames in the title. This is
   offered for a background directory or one selected ordinary directory, never
   a regular file, application/package, toolbar or ambiguous multiple selection.
+  Read pending state only for an enabled move tool and a possible destination.
+  Accept a regular, non-symlink record of at most 8 MiB, allowing for a 1 MiB
+  selection ticket plus legacy bookmarks and recovery metadata. Preserve unreadable,
+  oversized or malformed records and suppress the destination command.
 - The destination and batch ID are captured with the menu. Execution checks the
   latest switches, folder scope and batch ID. An old menu cannot move a newer
   batch. A bare URL cannot prepare or execute a move: use private single-use
@@ -273,6 +277,9 @@ Load for: Optional Finder file/folder actions, batch rename, selection snapshots
   through symbolic-link parents). Never overwrite or merge existing targets.
   Symbolic links are moved as links, not their targets. Cross-volume operations
   use the native file manager; a reported failure is not treated as success.
+  Pin the authorized destination directory for each execution of the batch.
+  Recheck it before each claim and publication. If its path changes, stop and
+  retain unfinished items for an explicit retry.
 - Before a move or permanent deletion becomes irreversible, claim the source
   entry into a private sibling staging location and verify that the claimed entry
   is still the captured filesystem object. Restore an unexpected replacement
@@ -364,8 +371,9 @@ Load for: Optional Finder file/folder actions, batch rename, selection snapshots
 - Preserve the source name, adding ` 2`, ` 3`, etc. before a file extension (after
   the whole name for folders/packages) on collision. Never overwrite any existing
   Desktop item, including dangling links or an item created concurrently. Write
-  to an owned staging directory and publish by an exclusive rename; remove only
-  that staging directory. No folder traversal or content reads.
+  to an owned staging directory and publish by an exclusive rename. Clean up
+  only the captured temporary alias and the verified empty staging directory.
+  Preserve unknown entries and replacement directories. No folder traversal or content reads.
 - Serialize with existing file operations, run filesystem work off the main
   thread and hold the app's busy/restart guard. On failure, stop and show created
   and remaining counts; keep successful aliases and original resources intact.

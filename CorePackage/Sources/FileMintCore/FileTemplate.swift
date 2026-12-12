@@ -229,6 +229,7 @@ extension TemplateCatalog {
             let trimmed = requestedName.trimmingCharacters(in: .whitespacesAndNewlines)
             filename = FilenamePolicy.fileName(trimmed.isEmpty ? "Untitled.\(suffix)" : trimmed,
                 applyingFileExtension: suffix, replacingFileExtension: previous)!
+            guard filename.utf8.count <= FilenamePolicy.maximumDefaultNameBytes else { throw FilenameRuleError.tooLong }
         }
         var template = FileTemplate(id: id ?? "custom-\(UUID().uuidString)", displayName: name,
                             suggestedFileName: filename, group: existing?.group ?? "Custom", content: content,

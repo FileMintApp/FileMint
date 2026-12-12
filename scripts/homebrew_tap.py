@@ -184,7 +184,12 @@ class TapGitHub:
 
 def verified_run(gh, run_id, attempt, workflow, commit, branch, request=None):
     run_id, attempt = positive(run_id, "workflow run ID"), positive(attempt, "verified attempt")
-    record = gh.api(f"actions/runs/{run_id}")
+    # The exact site build used by a completed deployment can outlive a
+    # subsequent rebuild. Its artifact is no longer required for tap checks.
+    endpoint = f"actions/runs/{run_id}"
+    if workflow == publication.WORKFLOWS["site"]:
+        endpoint += f"/attempts/{attempt}"
+    record = gh.api(endpoint)
     if (not isinstance(record, dict) or record.get("id") != run_id
             or not publication.matching_run(record, workflow, commit, branch, request)
             or record.get("status") != "completed" or record.get("conclusion") != "success"

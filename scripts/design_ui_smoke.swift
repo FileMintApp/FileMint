@@ -1234,7 +1234,9 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         for _ in 0..<50 where !window.isKeyWindow { try await Task.sleep(for: .milliseconds(20)) }
-        guard window.isKeyWindow else { throw failure("Settings window did not become key") }
+        guard window.isKeyWindow else {
+            throw failure("Settings window did not become key (active=\(NSApp.isActive), visible=\(window.isVisible), canKey=\(window.canBecomeKey))")
+        }
         let field = try await clickSetting("favorites.search", in: view)
         // The accessibility frame can refer to the inner editor. Include the padding
         // and measure from the neutral outline, independently of the backing scale.

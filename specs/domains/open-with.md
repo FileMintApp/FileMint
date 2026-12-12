@@ -22,6 +22,8 @@ Load for: Configured applications, their Finder menu placement and opening selec
   Choosing an existing app refreshes its location/bookmark
   while preserving its stable ID, order and placement. Malformed entries must not
   discard valid neighbors.
+  Keep terminal mode for the same bundle identifier. When a different app
+  replaces it at the same path, use the new app's default mode.
 - Each row shows the native app icon, name, location, menu-position picker and
   remove action, with a visible drag handle and keyboard-accessible reorder
   controls. New entries default to Submenu / 二级菜单; Main menu / 一级菜单 is

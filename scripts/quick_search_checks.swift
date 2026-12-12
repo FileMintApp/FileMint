@@ -13,12 +13,70 @@ enum QuickSearchChecks {
         guard try condition() else { throw Failure(message: label) }
     }
 
+    @MainActor
+    private final class LoginService: LoginItemManaging {
+        let isInstalled = true
+        var state = LoginItemState.notRegistered
+        var failNext = false
+        var requests: [Bool] = []
+        var paused = false
+        var resume = false
+        func setEnabled(_ enabled: Bool) async throws {
+            requests.append(enabled)
+            if failNext { failNext = false; throw Failure(message: "injected login change failure") }
+            state = enabled ? .enabled : .notRegistered
+        }
+    }
+
+    private static func checkLoginSetup(in root: URL) async throws {
+        let folder = root.appendingPathComponent("login-setup")
+        let store = FileMintPreferencesStore(fileURL: folder.appendingPathComponent("preferences.json"))
+        let templates = DocumentTemplateStore(directory: folder.appendingPathComponent("assets"))
+        let service = LoginService()
+        let initial = PreferencesModel(store: store, documentTemplates: templates, loginItemService: service, startupPreparation: {
+            service.paused = true
+            while !service.resume { await Task.yield() }
+        })
+        let setup = Task { await initial.prepareLoginItemIfNeeded() }
+        for _ in 0..<100 where !service.paused { try await Task.sleep(for: .milliseconds(10)) }
+        let ranEarly = !service.paused || !service.requests.isEmpty
+        service.resume = true
+        await setup.value
+        try check(!ranEarly && initial.isStartupReady && service.requests == [true] &&
+                  store.load().hasAttemptedLoginItemSetup, "Login setup raced startup recovery or lost its marker")
+        service.state = .notRegistered
+        let next = PreferencesModel(store: store, documentTemplates: templates, loginItemService: service)
+        await next.prepareLoginItemIfNeeded()
+        try check(service.requests == [true] && !store.load().launchAtLogin,
+                  "Relaunch restored a login item removed in system settings")
+        for choice in [true, false] {
+            service.failNext = true
+            await next.setLaunchAtLogin(choice)
+            try check(next.failedLoginItemChoice == choice && store.load().launchAtLogin != choice,
+                      "Login failure lost the requested state")
+            await next.retryLoginItemChange()
+            try check(next.failedLoginItemChoice == nil && service.requests.suffix(2) == [choice, choice] &&
+                      store.load().launchAtLogin == choice, "Login retry changed the wrong setting")
+        }
+        let blocked = FileMintPreferencesStore(fileURL: folder.appendingPathComponent("invalid/preferences.json"))
+        let unavailable = PreferencesModel(store: blocked, documentTemplates: templates, loginItemService: service, startupPreparation: {
+            // Change the storage parent after recovery. No registration may precede its durable marker.
+            try? Data("blocked".utf8).write(to: folder.appendingPathComponent("invalid"))
+        })
+        let requests = service.requests
+        await unavailable.setLaunchAtLogin(true)
+        try check(service.requests == requests && unavailable.lastError != nil &&
+                  !unavailable.committedPreferences.hasAttemptedLoginItemSetup, "Failed marker write changed login items")
+        print("PASS login setup: recovery wait, once-only registration, failed saves and retry direction")
+    }
+
     static func cleanup() {
         model?.stopGlobalShortcuts(); search?.close(); window?.close()
         model = nil; search = nil; window = nil
     }
 
     static func run(root: URL, interactive: Bool, drawerOnly: Bool = false) async throws {
+        if !interactive && !drawerOnly { try await checkLoginSetup(in: root) }
         let store = FileMintPreferencesStore(fileURL: root.appendingPathComponent("preferences.json"))
         var preferences = FileMintPreferences.default
         preferences.language = .chinese; preferences.launchAtLogin = false
@@ -122,7 +180,7 @@ enum QuickSearchChecks {
         }
         let draft = CustomFileSavePanelController.shared
         draft.present(in: root, preferences: model.committedPreferences, initialText: "unsaved sentinel")
-        guard let draftWindow = NSApp.windows.first(where: { $0.identifier?.rawValue == "io.github.daigua.filemint.custom-file" }) else {
+        guard let draftWindow = draft.panel else {
             throw Failure(message: "creation draft not opened")
         }
         let views = descendants(draftWindow.contentView!)
@@ -144,7 +202,7 @@ enum QuickSearchChecks {
                 if readyTurns == 2 { break }
             } else { readyTurns = 0 }
         }
-        try check(readyTurns == 2, "existing draft did not finish activating")
+        try check(readyTurns == 2, "existing draft did not finish activating (active=\(NSApp.isActive), visible=\(draftWindow.isVisible), key=\(draftWindow.isKeyWindow), responder=\((draftWindow.firstResponder as? NSView)?.window === draftWindow))")
         // An old-result regression may request New File. Keep an existing draft
         // so the failure focuses this isolated fixture instead of opening a picker.
         try await checkImmediateSearchSubmission(search: search, model: model, favorites: favorites)

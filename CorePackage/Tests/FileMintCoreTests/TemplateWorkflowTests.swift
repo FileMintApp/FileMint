@@ -126,7 +126,7 @@ struct TemplateWorkflowTests {
         let time = Date(timeIntervalSince1970: 1_767_225_599) // 2025-12-31 23:59:59 UTC
         let template = FileTemplate(id: "test", displayName: "Test", suggestedFileName: "{{year}}.txt", group: "Custom",
             content: "\u{FEFF}{{fileName}}\r\n{{date}} {{isoDate}} {{year}}\n汉字", rank: 10)
-        let preview = CreationContentResolver.text(template: template, fileName: "{{year}}.txt", mode: .template, capturedAt: time)
+        let preview = try CreationContentResolver.text(template: template, fileName: "{{year}}.txt", mode: .template, capturedAt: time)
         #expect(preview == "\u{FEFF}{{year}}.txt\r\n2025-12-31 2025-12-31T23:59:59Z 2025\n汉字")
         let request = FileCreationRequest(destinationDirectory: root, template: template, capturedAt: time)
         let one = try FileCreationService().createFile(request, now: .distantFuture)

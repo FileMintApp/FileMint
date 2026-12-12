@@ -149,6 +149,35 @@ struct FileDrawerFilesTests {
         }
     }
 
+    @Test("a last-moment replacement is restored before a drawer move or rename can publish it",
+          arguments: [false, true])
+    func replacedDuringClaim(move: Bool) throws {
+        try workspace { root, drawer in
+            _ = try drawer.createFolder(named: "output")
+            let source = root.appendingPathComponent("before.txt")
+            try Data([1]).write(to: source)
+            let rows = try drawer.list()
+            let entry = try #require(rows.first { $0.name == "before.txt" })
+            let output = try drawer.child(#require(rows.first { $0.name == "output" }))
+            let saved = root.appendingPathComponent("original.txt")
+            func replaceSource() throws {
+                try FileManager.default.moveItem(at: source, to: saved)
+                try Data([2]).write(to: source, options: .withoutOverwriting)
+            }
+            #expect(throws: FileMoveError.sourceChanged) {
+                if move {
+                    try drawer.transfer(entry, to: output, move: true, beforeClaim: replaceSource)
+                } else {
+                    try drawer.rename(entry, to: "after.txt", beforeClaim: replaceSource)
+                }
+            }
+            #expect(try Data(contentsOf: saved) == Data([1]))
+            #expect(try Data(contentsOf: source) == Data([2]))
+            #expect(try output.list(showHidden: true).isEmpty)
+            #expect(try Set(drawer.list(showHidden: true).map(\.name)) == ["before.txt", "original.txt", "output"])
+        }
+    }
+
     @Test func trashReceiptAndRestore() throws {
         try workspace { root, drawer in
             let trashURL = try drawer.createFolder(named: "system-trash-fixture")

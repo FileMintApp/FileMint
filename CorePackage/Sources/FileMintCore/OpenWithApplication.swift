@@ -87,7 +87,8 @@ public struct OpenWithApplication: Codable, Equatable, Identifiable, Sendable {
         url = try values.decode(URL.self, forKey: .url)
         bookmark = try values.decode(Data.self, forKey: .bookmark)
         placement = (try? values.decode(OpenWithMenuPlacement.self, forKey: .placement)) ?? .submenu
-        terminalOpenMode = (try? values.decode(TerminalOpenMode.self, forKey: .terminalOpenMode)) ?? .applicationDefault
+        terminalOpenMode = TerminalAdapter(bundleIdentifier: bundleIdentifier) == nil ? .applicationDefault
+            : (try? values.decode(TerminalOpenMode.self, forKey: .terminalOpenMode)) ?? .applicationDefault
     }
 
     public var reference: OpenWithApplicationReference {
@@ -130,13 +131,19 @@ public struct OpenWithPreferences: Codable, Equatable, Sendable {
     /// resetting placement. A changed location invalidates old menu snapshots.
     public mutating func add(_ application: OpenWithApplication) {
         guard let app = OpenWithPolicy.normalized([application]).first else { return }
+        // When an existing app moves onto another saved path, its own row
+        // keeps its identity, placement and mode regardless of list order.
+        if applications.contains(where: { $0.bundleIdentifier == app.bundleIdentifier }) {
+            applications.removeAll { $0.bundleIdentifier != app.bundleIdentifier && $0.url.standardizedFileURL == app.url }
+        }
         if let index = applications.firstIndex(where: {
-            $0.bundleIdentifier == app.bundleIdentifier || $0.url.standardizedFileURL == app.url.standardizedFileURL
+            $0.bundleIdentifier == app.bundleIdentifier || $0.url.standardizedFileURL == app.url
         }) {
             let previous = applications[index]
             applications[index] = OpenWithApplication(id: previous.id, name: app.name,
                 bundleIdentifier: app.bundleIdentifier, url: app.url, bookmark: app.bookmark,
-                placement: previous.placement, terminalOpenMode: previous.terminalOpenMode)
+                placement: previous.placement,
+                terminalOpenMode: previous.bundleIdentifier == app.bundleIdentifier ? previous.terminalOpenMode : app.terminalOpenMode)
         } else { applications.append(app) }
         applications = OpenWithPolicy.normalized(applications)
     }

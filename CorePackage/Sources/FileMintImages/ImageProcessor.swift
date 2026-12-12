@@ -108,10 +108,12 @@ public enum ImageProcessor {
         return result
     }
 
-    public static func saveText(_ text: String, in directory: URL, stem: String = "Recognized Text") throws -> URL {
+    public static func saveText(_ text: String, in directory: URL, stem: String = "Recognized Text",
+                                canContinue: @Sendable () -> Bool = { true }) throws -> URL {
         guard text.utf8.count <= 4_194_304 else { throw ResourceError.textTooLarge }
-        return try ImageOutput.publish(in: directory, stem: stem, suffix: "txt", inputs: [], canContinue: { true }) {
-            try Data(text.utf8).write(to: $0, options: .withoutOverwriting)
+        guard canContinue() else { throw ResourceError.disabled }
+        return try ImageOutput.publishStaged(in: directory, stem: stem, suffix: "txt", inputs: [], canContinue: canContinue) { stage in
+            try stage.writeFile(stage.output) { _, handle in try handle.write(contentsOf: Data(text.utf8)) }
         }
     }
 
@@ -125,19 +127,25 @@ public enum ImageProcessor {
         let edge: Int? = tool == .resize ? options.longestEdge : tool == .icons ? 1024 : nil
         let image = try input.decode(longestEdge: edge)
         let stem = input.url.deletingPathExtension().lastPathComponent + "-" + tool.rawValue
-        return try ImageOutput.publish(in: directory, stem: stem,
-            suffix: format == .pngSet ? "icons" : format.suffix, inputs: [input], canContinue: canContinue) { url in
-                if tool == .icons { try icons(image, format: format, to: url) }
-                else { try ImageOutput.encode(image, format: format, quality: options.quality, to: url) }
+        return try ImageOutput.publishStaged(in: directory, stem: stem,
+            suffix: format == .pngSet ? "icons" : format.suffix, inputs: [input], canContinue: canContinue) { stage in
+                if tool == .icons, format == .pngSet {
+                    try stage.createIconDirectory()
+                    try icons(image, format: format, to: stage.output, pngStage: stage)
+                } else {
+                    try stage.writeFile(stage.output) { url, _ in
+                        if tool == .icons { try icons(image, format: format, to: url) }
+                        else { try ImageOutput.encode(image, format: format, quality: options.quality, to: url) }
+                    }
+                }
             }
     }
 
-    private static func icons(_ image: CGImage, format: ImageOutputFormat, to url: URL) throws {
+    private static func icons(_ image: CGImage, format: ImageOutputFormat, to url: URL,
+                              pngStage: ImageOutput.Stage? = nil) throws {
         let sizes = format.iconSizes
         var destination: CGImageDestination?
-        if format == .pngSet {
-            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
-        } else {
+        if format != .pngSet {
             destination = CGImageDestinationCreateWithURL(url as CFURL, format.identifier as CFString, sizes.count, nil)
             guard destination != nil else { throw ResourceError.unsupportedOutput }
         }
@@ -154,8 +162,11 @@ public enum ImageProcessor {
                     let dpi = format == .icns && (size == 64 || size == 1024) ? 144 : 72
                     CGImageDestinationAddImage(destination, icon,
                         [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi] as CFDictionary)
-                }
-                else { try ImageOutput.encode(icon, format: .png, quality: 1, to: url.appendingPathComponent("icon_\(size)x\(size).png")) }
+                } else if let pngStage {
+                    try pngStage.writeFile(url.appendingPathComponent("icon_\(size)x\(size).png")) { file, _ in
+                        try ImageOutput.encode(icon, format: .png, quality: 1, to: file)
+                    }
+                } else { throw ResourceError.encodingFailed }
             }
         }
         if let destination, !CGImageDestinationFinalize(destination) { throw ResourceError.encodingFailed }

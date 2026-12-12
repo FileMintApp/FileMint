@@ -48,7 +48,8 @@ Load for Core behavior and JSON Harness changes. Use the
   trimming or implicit skip is performed. Contains does not prove exact content.
 - Fixture and expected output names must be single nonblank filenames, without
   `.`, `..`, path separators or control characters. Fixture names are unique;
-  filesystem alias collisions are setup errors. Invalid names are not sanitized.
+  the expected output cannot name a fixture. Filesystem alias collisions are
+  setup errors. Invalid names are not sanitized.
   `requestedFileName` remains arbitrary test input for the product's sanitization.
 - JSON cases exercise built-in templates with increment collisions and a fixed
   UTC date. Other creation modes and expected product errors use Swift tests;
@@ -60,7 +61,8 @@ Each run owns a unique private temporary directory, with separate case directori
 Never remove a pre-existing fixed directory. Prepare fixtures with exclusive writes
 and check the actual prepared bytes. Setup failure prevents that case's product call.
 After creation check the output is a regular file inside the case, its name/content,
-unchanged fixture bytes, and the exact set of directory entries. Never read output
+unchanged fixture bytes, and exactly one new entry with the independently
+expected name, even if the writer returns an existing fixture. Never read output
 outside the case or through a symlink. Checks inspect only Harness-owned directories.
 
 Retain every case result, including failed assertions and setup errors, and continue

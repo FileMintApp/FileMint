@@ -115,15 +115,15 @@ final class FinderSync: FIFinderSync {
             ? FIFinderSyncController.default().selectedItemURLs() ?? [] : []
         // Use the clicked folder for item menus, not a later Finder selection.
         let moveTarget = isContainer ? target : (selection.count == 1 ? selection.first : nil)
-        let moveValues = isContainer ? nil : try? moveTarget?.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        let moveValues = isContainer || !preferences.fileTools.allows(.move) ? nil
+            : try? moveTarget?.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
         var moveHereItem: NSMenuItem?
-        if let pending = try? PendingFileMoveStore().load(),
-           (pending.finderVolumes ?? []).allSatisfy(volumes.contains),
-           FileMovePolicy.isEnabled(preferences.withFinderVolumes(pending.finderVolumes ?? []), pending: pending),
-           let destination = FileMovePolicy.destination(target: moveTarget, isContainer: isContainer,
-               selectionCount: selection.count, targetIsDirectory: moveValues?.isDirectory == true,
-               targetIsPackage: moveValues?.isPackage == true,
-               isItemMenu: menuKind == .contextualMenuForItems, preferences: preferences) {
+        let moveDestination = FileMovePolicy.destination(target: moveTarget, isContainer: isContainer,
+            selectionCount: selection.count, targetIsDirectory: moveValues?.isDirectory == true,
+            targetIsPackage: moveValues?.isPackage == true,
+            isItemMenu: menuKind == .contextualMenuForItems, preferences: preferences)
+        if let (destination, pending) = FileMovePolicy.menuMove(destination: moveDestination, preferences: preferences,
+                                                              mounted: volumes, load: PendingFileMoveStore().load) {
             let title = pending.items.count == 1 ? text(.moveSelectedHere)
                 : String(format: text(.moveSelectedHereCount), pending.items.count)
             let item = NSMenuItem(title: title, action: #selector(moveSelectedHere(_:)), keyEquivalent: "")
@@ -258,7 +258,9 @@ final class FinderSync: FIFinderSync {
             case .add:
                 guard FavoriteLocationsPolicy.canAdd(selection, isItemMenu: true,
                     preferences: FileMintPreferencesStore().load(finderVolumes: action.finderVolumes)) else { return }
-                FinderActions.shared.perform(.favoriteAdd(selection), finderVolumes: action.finderVolumes, errorTitle: .favoriteLocations)
+                FinderActions.shared.perform(finderVolumes: action.finderVolumes, errorTitle: .favoriteLocations) {
+                    try .favoriteAdd(selection)
+                }
             case .locate(let id):
                 FinderActions.shared.perform(.favoriteLocate(id), finderVolumes: action.finderVolumes, activate: true, errorTitle: .favoriteLocations)
             case .search:

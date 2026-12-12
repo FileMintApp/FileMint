@@ -35,6 +35,16 @@ struct BatchRenameRuleDraft: Identifiable, Equatable, Sendable {
 
     init(kind: Kind) { id = UUID(); self.kind = kind }
 
+    // The rule engine matches literal UTF-8. Canonically equivalent spellings
+    // can therefore select different rows and must invalidate the old preview.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.kind == rhs.kind && lhs.before == rhs.before && lhs.unified == rhs.unified
+            && lhs.text.utf8.elementsEqual(rhs.text.utf8) && lhs.replacement.utf8.elementsEqual(rhs.replacement.utf8)
+            && lhs.start.utf8.elementsEqual(rhs.start.utf8) && lhs.step.utf8.elementsEqual(rhs.step.utf8)
+            && lhs.width.utf8.elementsEqual(rhs.width.utf8) && lhs.separator.utf8.elementsEqual(rhs.separator.utf8)
+            && lhs.unifiedText.utf8.elementsEqual(rhs.unifiedText.utf8)
+    }
+
     func rule(index: Int) throws -> BatchRenameRule {
         switch kind {
         case .replace: return .replace(search: text, replacement: replacement)

@@ -45,6 +45,10 @@ public struct HarnessSuite: Sendable {
                     throw HarnessDiagnostic(code: "fixtureName", path: filePath, message: "Duplicate fixture filename")
                 }
             }
+            guard !names.contains(item.expect.fileName) else {
+                throw HarnessDiagnostic(code: "fixtureName", path: path + ".expect.fileName",
+                                        message: "Expected output must be distinct from every fixture")
+            }
         }
         return HarnessSuite(cases: document.cases)
     }

@@ -8,6 +8,7 @@ final class CustomFileSavePanelController: NSObject {
 
     var hasActiveDraft: Bool { panel != nil || directoryPicker != nil || isCreating }
     var hasActiveWrite: Bool { isCreating }
+    var hasDraftContent: Bool { !draft.content.isEmpty }
 
     private var createButton: NSButton?
     private var cancelButton: NSButton?
@@ -26,6 +27,7 @@ final class CustomFileSavePanelController: NSObject {
     private var restoreRuleButton: NSButton?
     private var projectOverrides: [String: String] = [:]
     private var filenameError: FilenameRuleError?
+    private var renderError: TemplateRenderError?
     private var destinationPopUpButton: NSPopUpButton?
     private var formatComboBox: NSComboBox?
     private var contentTextView: NSTextView?
@@ -855,6 +857,7 @@ final class CustomFileSavePanelController: NSObject {
     @objc private func createRequestedFile(_ sender: Any?) {
         guard !isCreating, panel?.attachedSheet == nil, directoryPicker == nil else { return }
         guard (panel?.firstResponder as? NSTextView)?.hasMarkedText() != true else { return }
+        guard renderError == nil else { return }
         guard filenameError == nil else {
             panel?.makeFirstResponder(!hasEditedFileName && selectedTemplate?.usesProject == true ? projectField : fileNameField)
             return
@@ -1076,7 +1079,7 @@ final class CustomFileSavePanelController: NSObject {
     }
 
     private func updateCreateAvailability() {
-        createButton?.isEnabled = !isCreating && filenameError == nil && externalPresentation?.directory.isChecking != true
+        createButton?.isEnabled = !isCreating && filenameError == nil && renderError == nil && externalPresentation?.directory.isChecking != true
     }
 
     @objc private func restoreFilenameRule() {
@@ -1162,13 +1165,21 @@ final class CustomFileSavePanelController: NSObject {
         } else { clearDocumentPreview(); textScrollView?.isHidden = false }
         var displayTemplate = selectedTemplate ?? FileTemplate(id: "draft", displayName: "", suggestedFileName: "", group: "", content: "", rank: 0)
         displayTemplate.content = draft.content
+        renderError = nil
         let value: String
         if document { value = FileMintStrings.text(.documentTemplateHint, language: language) }
         else if filenameError != nil { value = draft.content }
         else {
-            value = CreationContentResolver.text(template: displayTemplate, fileName: resolvedFileName() ?? displayTemplate.suggestedFileName,
-                mode: draft.hasEditedContent ? .verbatim : .template, capturedAt: draft.capturedAt)
+            do {
+                value = try CreationContentResolver.text(template: displayTemplate, fileName: resolvedFileName() ?? displayTemplate.suggestedFileName,
+                    mode: draft.hasEditedContent ? .verbatim : .template, capturedAt: draft.capturedAt)
+            } catch {
+                renderError = error
+                contentHint?.stringValue = error.message(language)
+                value = draft.content
+            }
         }
+        updateCreateAvailability()
         updateActionControls()
         guard let contentTextView, contentTextView.string != value else {
             return
@@ -1237,6 +1248,7 @@ final class CustomFileSavePanelController: NSObject {
         let alert = NSAlert()
         alert.messageText = FileMintStrings.text(.createFileErrorTitle, language: language)
         alert.informativeText = (error as? DocumentTemplateError).map { FileMintStrings.text($0.textKey, language: language) }
+            ?? (error as? TemplateRenderError)?.message(language)
             ?? (error as? ExternalInvocationError)?.message(language)
             ?? (error as? FileInfoError)?.text.text(language)
             ?? error.localizedDescription
@@ -1373,6 +1385,7 @@ extension CustomFileSavePanelController: NSTextViewDelegate {
         }
         pendingFollowUp = nil
         draft.updateContent(textView.string)
+        if renderError != nil { updateContentField() }
     }
 }
 
@@ -1397,8 +1410,16 @@ extension CustomFileSavePanelController: NSWindowDelegate {
         panel = nil
         contentStack = nil
         fileNameField = nil
+        draft = CustomFileDraft(templates: [])
+        appliedExtension = "txt"
+        destinationSource = .app
+        finderVolumes = []
+        finderDirectoryIdentity = nil
+        usesRequestFallback = false
+        hasEditedFileName = false
         projectOverrides.removeAll()
         filenameError = nil
+        renderError = nil
         ruleRow = nil
         projectField = nil
         projectLabel = nil

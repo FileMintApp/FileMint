@@ -3,6 +3,7 @@ import CoreGraphics
 import CoreText
 import CoreVideo
 import ImageIO
+import os
 import Testing
 import FileMintCore
 @testable import FileMintImages
@@ -424,6 +425,78 @@ struct ImageProcessorTests {
             }
             #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["keep.png"])
             #expect(try Data(contentsOf: sentinel) == Data("keep".utf8))
+        }
+    }
+
+    @Test("OCR save checks current policy before staging and again at publication")
+    func ocrSavePolicy() throws {
+        try workspace { root in
+            for allowedCalls in [0, 1] {
+                let count = OSAllocatedUnfairLock(initialState: 0)
+                #expect(throws: ResourceError.disabled) {
+                    try ImageProcessor.saveText("edited", in: root) {
+                        count.withLock { $0 += 1; return $0 <= allowedCalls }
+                    }
+                }
+                #expect(count.withLock { $0 } == allowedCalls + 1)
+                let remaining = try FileManager.default.contentsOfDirectory(atPath: root.path)
+                #expect(remaining.isEmpty)
+            }
+        }
+    }
+
+    @Test("failed exports never recursively erase unrelated files in staging")
+    func foreignStagingEntries() throws {
+        try workspace { root in
+            var sentinel: URL?
+            #expect(throws: ResourceError.encodingFailed) {
+                try ImageOutput.publishStaged(in: root, stem: "icons", suffix: "icons", inputs: [], canContinue: { true }) { stage in
+                    try stage.createIconDirectory()
+                    let first = stage.output.appendingPathComponent("icon_16x16.png")
+                    try stage.writeFile(first) { _, handle in try handle.write(contentsOf: Data([1])) }
+                    let other = stage.output.appendingPathComponent("other")
+                    try Data([2]).write(to: other)
+                    sentinel = other
+                }
+            }
+            let other = try #require(sentinel)
+            #expect(try Data(contentsOf: other) == Data([2]))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: other.deletingLastPathComponent().path) == ["other"])
+        }
+    }
+
+    @Test("failed writers cannot claim a different file that appeared at the staged name")
+    func replacedDuringFailure() throws {
+        try workspace { root in
+            var sentinel: URL?
+            #expect(throws: ResourceError.encodingFailed) {
+                try ImageOutput.publish(in: root, stem: "failed", suffix: "png", inputs: [], canContinue: { true }) { output in
+                    try Data([9]).write(to: output, options: .atomic)
+                    sentinel = output
+                    throw ResourceError.encodingFailed
+                }
+            }
+            let kept = try #require(sentinel)
+            #expect(try Data(contentsOf: kept) == Data([9]))
+        }
+    }
+
+    @Test("a staged image replaced at the policy checkpoint is neither published nor removed")
+    func replacedStagedImage() throws {
+        try workspace { root in
+            let saved = OSAllocatedUnfairLock<URL?>(initialState: nil)
+            #expect(throws: FileMoveError.sourceChanged) {
+                try ImageOutput.publish(in: root, stem: "test", suffix: "png", inputs: [], canContinue: {
+                    guard let file = saved.withLock({ $0 }) else { return false }
+                    return (try? Data([2]).write(to: file, options: .atomic)) != nil
+                }) { file in
+                    try Data([1]).write(to: file)
+                    saved.withLock { $0 = file }
+                }
+            }
+            let file = try #require(saved.withLock { $0 })
+            #expect(try Data(contentsOf: file) == Data([2]))
+            #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("test.png").path))
         }
     }
 

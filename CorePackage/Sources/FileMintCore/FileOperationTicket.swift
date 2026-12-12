@@ -13,13 +13,18 @@ public enum FileOperationRequest: Codable, Equatable, Sendable {
     case resource(tool: ResourceTool, items: [FileMoveItem])
     case openWith(application: OpenWithApplicationReference, selection: [URL])
     case openDirectory(application: OpenWithApplicationReference, directory: URL, mode: TerminalOpenMode)
-    case favoriteAdd([URL])
+    case favoriteAdd(items: [FileMoveItem])
     case favoriteLocate(UUID)
     case favoriteSearch
     case perform(batchID: UUID, destination: URL)
 
     public static func prepare(_ selection: [URL]) throws -> Self {
         .prepare(items: try PendingFileMove.capture(selection: selection).items)
+    }
+
+    public static func favoriteAdd(_ selection: [URL]) throws -> Self {
+        guard (1...100).contains(selection.count) else { throw FavoriteLocationError.invalidSelection }
+        return .favoriteAdd(items: try selection.map(FileMoveItem.capture))
     }
 
     public static func resource(tool: ResourceTool, selection: [URL]) throws -> Self {

@@ -22,6 +22,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - Use macOS 13+ SMAppService.mainApp for login registration. Request the default
   once after the app has been placed in /Applications or ~/Applications and
   launched. Do not register development builds or a mounted DMG as login items.
+  Wait for startup recovery and persist the first-attempt marker before changing
+  the system registration. A failed save stops the request. Retry repeats the
+  failed enable or disable choice.
 - Display actual service status: active, off, awaiting system approval, unavailable
   or failed. A stored preference alone is never proof of successful registration.
 - Respect changes in macOS Login Items; do not silently re-register after the
@@ -109,6 +112,8 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - Limit the persisted settings document to 32 MiB. A missing file initializes
   defaults; a present corrupt or oversized file leaves Finder scope empty and is
   preserved for explicit recovery instead of being overwritten during startup.
+  Live JSON must identify a full settings document by the same five required
+  fields as import. Optional fields retain their individual migration rules.
 - Import recognizes the five fields present in every full FileMint backup since
   the original encoder: templates, monitored folder URLs, collision strategy,
   reveal after creation and favorites first. Accept both JSON and the legacy

@@ -13,7 +13,7 @@ import time
 from urllib.parse import urlencode
 import uuid
 
-from release_metadata import project_release_values
+from release_metadata import extract_release_notes, project_release_values
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "FileMintApp/FileMint"
@@ -169,6 +169,10 @@ def resolve_tag(gh, tag):
     raise PublicationError("Cannot resolve the release tag to a commit")
 
 
+def committed_notes(commit, version):
+    return extract_release_notes(command(["git", "show", f"{commit}:docs/RELEASE_NOTES.md"]), version)
+
+
 def check_release(gh, release_id, tag, commit, snapshot, draft):
     release = gh.api(f"releases/{positive_id(release_id)}")
     if (release.get("id") != release_id or release.get("draft") is not draft
@@ -176,6 +180,12 @@ def check_release(gh, release_id, tag, commit, snapshot, draft):
         raise PublicationError("Release state or candidate asset IDs changed; retain it and investigate")
     if resolve_tag(gh, tag) != commit:
         raise PublicationError("Remote tag no longer points at the verified source")
+    if draft:
+        # A long-running publisher may outlive a change to its local checkout.
+        expected = committed_notes(commit, tag[1:])
+        body = release.get("body")
+        if not isinstance(body, str) or body.replace("\r\n", "\n") not in (expected, expected.removesuffix("\n")):
+            raise PublicationError("Draft release notes differ from the committed version section")
     return release
 
 
@@ -454,6 +464,32 @@ class Publication:
             raise PublicationError("Candidate must exceed the current stable version and build")
         return bool(command(["git", "diff", "--name-only", base, self.commit, "--", *SITE_INPUTS]))
 
+    def deployment_completed(self):
+        """A successfully deployed site no longer needs its expiring build artifact."""
+        record = self.state["requests"].get("deploy")
+        if record is None:
+            return False
+        # Discover a dispatched request whose response was lost, without sending
+        # another one. Failed deployments may still need a fresh build artifact.
+        if not record["run_id"]:
+            self.dispatch("deploy", {})
+            return True
+        run_id = positive_id(record["run_id"])
+        run = self.gh.api(f"actions/runs/{run_id}")
+        if (run.get("id") != run_id or record["ref"] != "main"
+                or not matching_run(run, WORKFLOWS["deploy"], record["commit"], "main", record["title"])):
+            raise PublicationError("Saved deployment run identity changed")
+        attempt = positive_id(run["run_attempt"])
+        succeeded = run.get("status") == "completed" and run.get("conclusion") == "success"
+        if "verified_attempt" in record:
+            if not succeeded or attempt != record["verified_attempt"]:
+                raise PublicationError("Verified deployment attempt changed")
+            return True
+        if succeeded:
+            record["verified_attempt"] = attempt
+            self.save()
+        return succeeded
+
     def homebrew(self):
         if not self.state.get("homebrew_requested"):
             return
@@ -524,7 +560,7 @@ class Publication:
                 zip_feed = upload / "appcast-zip.xml"
                 zip_feed.write_bytes(self.manifest_path.with_name(f"FileMint-{self.version}.appcast-zip.xml").read_bytes())
                 notes = upload / "release-notes.md"
-                notes.write_text(command(["python3", "scripts/release_metadata.py", "notes", "--version", self.version]) + "\n")
+                notes.write_text(committed_notes(self.commit, self.version), encoding="utf-8")
                 paths = [self.manifest_path.with_name(f"FileMint-{self.version}.dmg"),
                          self.manifest_path.with_name(f"FileMint-{self.version}.dmg.sha256"), feed,
                          self.manifest_path.with_name(f"FileMint-{self.version}.zip"),
@@ -591,7 +627,9 @@ class Publication:
             self.save()
             print(f"Release workflow already complete: {self.tag}", flush=True)
             return
-        if self.state["website_required"]:
+        if not self.state["website_required"]:
+            print("Website inputs unchanged; deployment is not applicable.", flush=True)
+        elif not self.deployment_completed():
             site = self.state["requests"]["site"]
             self.dispatch("site", {"tag": self.tag, "commit": self.commit})
             artifact = site_artifact(self.gh, site["run_id"])
@@ -609,8 +647,6 @@ class Publication:
                                      "build_request_id": site["request_id"],
                                      "artifact_id": str(self.state["site_artifact"]["id"])}
             self.dispatch("deploy", inputs)
-        else:
-            print("Website inputs unchanged; deployment is not applicable.", flush=True)
         # A newer main-push build may already have deferred to this release.
         # Give it another opportunity after the release site is in place.
         if ("catchup" in self.state["requests"]

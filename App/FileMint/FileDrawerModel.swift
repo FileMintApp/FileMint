@@ -728,9 +728,13 @@ final class FileDrawerModel: ObservableObject {
         directoryNeedsRefresh = false
     }
 
+    var trackingNativeMenu = false {
+        didSet { if !trackingNativeMenu { scheduleDirectoryRefresh() } }
+    }
+
     private var canRefreshDirectory: Bool {
         presented && !busy && !isSearching && !writing && !interacting && !dragging && !rootChangePending &&
-            draftWindow == nil && actionPalette == nil && pathMenu == nil
+            !trackingNativeMenu && draftWindow == nil && actionPalette == nil && pathMenu == nil
     }
 
     private func notifyInteractionEnded() {
@@ -1050,17 +1054,24 @@ struct FileDrawerActionSession: Identifiable, Sendable {
     let id = UUID()
     let location: FileDrawerLocation
     let items: [FileDrawerEntry]
+    let version: Int
 }
 
 extension FileDrawerModel {
     func toggleActionPalette() {
         if actionPalette != nil { closeActionPalette(); return }
-        guard presented, !busy, !interacting, !dragging, !isSearching, pathMenu == nil,
-              draftWindow?.isVisible != true, window?.attachedSheet == nil, let location else { return }
-        let items = selectedEntries
-        guard items.count == selection.count else { return }
+        guard let session = captureActionSession() else { return }
         if manualPreview != nil { closePreview() }
-        actionPalette = FileDrawerActionSession(location: location, items: items)
+        actionPalette = session
+    }
+
+    func captureActionSession() -> FileDrawerActionSession? {
+        guard presented, !busy, !interacting, !dragging, !isSearching, pathMenu == nil,
+              actionPalette == nil, draftWindow?.isVisible != true, window?.attachedSheet == nil,
+              let location else { return nil }
+        let items = selectedEntries
+        guard items.count == selection.count else { return nil }
+        return FileDrawerActionSession(location: location, items: items, version: resultsVersion)
     }
 
     func closeActionPalette() { closeActionPalette(returningToSearch: false) }
@@ -1078,9 +1089,41 @@ extension FileDrawerModel {
     }
 
     func performPaletteAction(_ action: FileDrawerAction, session id: UUID) {
-        guard let session = actionPalette, session.id == id, actionValidation == nil, applicationList == nil,
-              moveDestinationList == nil,
-              action.enabled(self), location?.folder === session.location.folder else { return }
+        guard let session = actionPalette, session.id == id, applicationList == nil,
+              moveDestinationList == nil else { return }
+        validateAction(action, session: session) {
+            switch action {
+            case .openWith:
+                self.showApplications(for: session)
+            case .moveTo:
+                let selected = Set(session.items.map(\.url))
+                self.moveDestinationList = .init(folders: self.entries.filter { $0.canEnterDirectory && !selected.contains($0.url) })
+            case .findInFolder:
+                self.closeActionPalette(returningToSearch: true)
+            default:
+                self.closeActionPalette()
+                action.run(self)
+            }
+        }
+    }
+
+    func performContextAction(_ action: FileDrawerAction, session: FileDrawerActionSession, find: (() -> Void)?) {
+        guard actionPalette == nil else { return }
+        validateAction(action, session: session) {
+            if action == .findInFolder { find?() }
+            else { action.run(self) }
+        }
+    }
+
+    private func validateAction(_ action: FileDrawerAction, session: FileDrawerActionSession,
+                                perform: @escaping @MainActor () -> Void) {
+        let paletteID = actionPalette?.id
+        func current() -> Bool {
+            presented && paletteID == actionPalette?.id && session.version == resultsVersion &&
+                location?.folder === session.location.folder && action.enabled(self) &&
+                session.items.elementsEqual(selectedEntries, by: { $0.isSameItem(as: $1) })
+        }
+        guard actionValidation == nil, current() else { return }
         let validation = Task.detached(priority: .userInitiated) {
             if session.items.isEmpty { try session.location.folder.validate() }
             for entry in session.items {
@@ -1091,21 +1134,11 @@ extension FileDrawerModel {
         actionValidation = validation
         Task {
             let result = await validation.result
-            guard actionPalette?.id == id else { return }
+            guard !validation.isCancelled else { return }
             actionValidation = nil
-            guard presented, location?.folder === session.location.folder, action.enabled(self),
-                  session.items.elementsEqual(selectedEntries, by: { $0.isSameItem(as: $1) }) else { return }
+            guard current() else { return }
             switch result {
-            case .success where action == .openWith:
-                showApplications(for: session)
-            case .success where action == .moveTo:
-                let selected = Set(session.items.map(\.url))
-                moveDestinationList = .init(folders: entries.filter { $0.canEnterDirectory && !selected.contains($0.url) })
-            case .success where action == .findInFolder:
-                closeActionPalette(returningToSearch: true)
-            case .success:
-                closeActionPalette()
-                action.run(self)
+            case .success: perform()
             case .failure(let error):
                 closeActionPalette()
                 refresh()

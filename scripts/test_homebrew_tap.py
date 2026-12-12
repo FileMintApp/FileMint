@@ -255,6 +255,7 @@ class FakeGitHub:
         self.release = release
         self.latest = copy.deepcopy(release)
         self.runs = runs
+        self.attempts = {}
         self.tag_commit = COMMIT
         self.events = []
 
@@ -271,6 +272,9 @@ class FakeGitHub:
         if path == f"git/ref/tags/{TAG}":
             return {"object": {"type": "commit", "sha": self.tag_commit}}
         if path.startswith("actions/runs/"):
+            if "/attempts/" in path:
+                run_id, attempt = int(path.split("/")[2]), int(path.split("/")[-1])
+                return copy.deepcopy(self.attempts.get((run_id, attempt), self.runs[run_id]))
             return copy.deepcopy(self.runs[int(path.split("/")[2])])
         raise AssertionError(f"Unexpected API request: {endpoint}")
 
@@ -447,6 +451,16 @@ class ReleaseEvidenceTests(EvidenceFixture):
             with self.assertRaises(EVIDENCE_ERROR):
                 self.validate(require_complete=True)
             self.gh.runs[run_id]["conclusion"] = "success"
+        # Rebuilding the same site after its deployment cannot change the
+        # already-deployed attempt or force a second release deployment.
+        self.gh.attempts[3, 1] = copy.deepcopy(self.gh.runs[3])
+        self.gh.runs[3].update(run_attempt=2, conclusion="failure")
+        receipt = self.validate(require_complete=True)
+        self.assertEqual(receipt["runs"]["site"], {"id": 3, "attempt": 1})
+        self.assertIn(("GET", "actions/runs/3/attempts/1", None), self.gh.events)
+        self.gh.attempts[3, 1]["head_sha"] = "1" * 40
+        with self.assertRaises(EVIDENCE_ERROR):
+            self.validate(require_complete=True)
 
     def test_release_evidence_failure_never_opens_tap_for_mutation(self):
         self.gh.runs[2]["conclusion"] = "failure"
