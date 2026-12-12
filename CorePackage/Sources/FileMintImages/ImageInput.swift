@@ -52,6 +52,11 @@ public struct ImageInput: Sendable {
         guard let data = try handle.read(upToCount: ResourceToolsPolicy.maximumInputBytes + 1),
               data.count == length else { throw ResourceError.sourceChanged }
         try validate()
+        return try Self.validatedSource(data)
+    }
+
+    static func validatedSource(_ data: Data) throws -> CGImageSource {
+        guard !data.isEmpty, data.count <= ResourceToolsPolicy.maximumInputBytes else { throw ResourceError.inputTooLarge }
         guard let source = CGImageSourceCreateWithData(data as CFData,
             [kCGImageSourceShouldCache: false] as CFDictionary) else { throw ResourceError.unsupportedImage }
         let allowed: Set<String> = ["public.jpeg", "public.png", "public.heic", "public.heif", "public.tiff", "com.microsoft.bmp", "com.compuserve.gif"]
@@ -92,6 +97,11 @@ public struct ImageInput: Sendable {
     func decode(longestEdge: Int? = nil) throws -> CGImage {
         let source = try source()
         return try Self.decode(source, longestEdge: longestEdge)
+    }
+
+    static func decodeForRecognition(_ source: CGImageSource) throws -> CGImage {
+        let size = try dimensions(source).fittingForOCR()
+        return try decode(source, longestEdge: max(size.width, size.height))
     }
 
     static func decode(_ source: CGImageSource, longestEdge: Int?) throws -> CGImage {

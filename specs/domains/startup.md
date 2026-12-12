@@ -276,6 +276,12 @@ The optional [File Drawer](file-drawer.md) owns its settings, main-app menu comm
 
 ## File information lifecycle
 
+- Scan QR Code defaults off for new, missing or invalid settings. Preserve its
+  switch, submenu/main position and icon independently. Quick Search QR aliases
+  lead to File & Folder Tools. Only Finder starts a scan. Consume busy requests
+  without queueing them. An active scan shares the read cancellation and
+  quit/restart guard. Its idle result window holds no grants or busy state.
+
 - Copy File Contents also defaults off independently on new/malformed/old settings,
   preserves its submenu/main placement and holds the shared operation guard until
   reading and clipboard publication or cancellation cleanup finish. Its compact

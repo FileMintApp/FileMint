@@ -355,7 +355,8 @@ enum QuickSearchSettingsCatalog {
             case .creation: ["creation", "collision", "preview", "新建", "创建", "重名", "预览"]
             case .folders: ["folders", "finder", "menu locations", "目录", "菜单范围", "扩展"]
             case .fileAccess: ["permission", "authorization", "folder access", "授权", "权限", "目录授权", "读写"]
-            case .fileTools: ["rename", "checksum", "hash", "move", "file info", "重命名", "校验", "移动", "文件信息"]
+            case .fileTools: ["rename", "checksum", "hash", "move", "file info", "scan qr code", "qrcode",
+                              "重命名", "校验", "移动", "文件信息", "扫描二维码", "扫码"]
             case .resourceTools: ["images", "ocr", "compress", "convert", "图片", "压缩", "转换", "文字识别"]
             case .openWith: ["open with", "terminal", "应用", "终端"]
             case .fileDrawer: ["drawer", "preview", "file drawer settings", "文件抽屉", "文件抽屉设置", "预览"]

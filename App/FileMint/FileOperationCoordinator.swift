@@ -42,10 +42,12 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
     private let fileInfoReader: FileInfoController.Reader
     private(set) lazy var contentCopyController = FileContentCopyController(preferencesFile: preferencesFile,
         pasteboard: contentPasteboard, reader: contentReader)
+    private(set) lazy var qrCodeController = QRCodeScanController(preferencesFile: preferencesFile,
+        pasteboard: contentPasteboard)
     private let contentReader: FileContentCopyController.Reader
     private let contentPasteboard: NSPasteboard
-    private var contentCopyTask: Task<Void, Never>?
-    var isReadingFiles: Bool { contentCopyTask != nil || fileInfoController.isWorking }
+    private var fileReadTask: Task<Void, Never>?
+    var isReadingFiles: Bool { fileReadTask != nil || fileInfoController.isWorking }
     private var access: [URL] = []
     private let store: PendingFileMoveStore
     private let tickets: FileOperationTicketStore
@@ -132,28 +134,43 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             }
             return
         }
-        if FileOperationTicketStore.isCopyContentsURL(url) || contentCopyTask != nil {
-            let accepted = FileOperationTicketStore.isCopyContentsURL(url) && !isBusy && queue.isEmpty
+        let isScan = FileOperationTicketStore.isScanQRCodeURL(url)
+        let isCopy = FileOperationTicketStore.isCopyContentsURL(url)
+        if isScan || isCopy || fileReadTask != nil {
+            let accepted = (isCopy || isScan) && !isBusy && queue.isEmpty
             if accepted { operationIsBusy = true }
             immediateIntakes += 1
             let requestIntake = consumeTicket(url)
             let intake = Task {
                 defer {
                     immediateIntakes -= 1
-                    if accepted { operationIsBusy = false; contentCopyTask = nil }
+                    if accepted { operationIsBusy = false; fileReadTask = nil }
                     consumeQueue()
                 }
                 do {
                     let ticket = try await requestIntake.value
-                    guard accepted else { contentCopyController.showBusy(); return }
+                    guard accepted else { showReadBusy(forScan: isScan); return }
                     guard !Task.isCancelled else { return }
-                    guard case .copyContents(let selection, let changeCount) = ticket?.request else {
-                        contentCopyController.showInvalidRequest(); return
+                    guard let ticket else { throw FileInfoError.invalidSelection }
+                    let volumes = ticket.finderVolumes ?? []
+                    switch ticket.request {
+                    case .copyContents(let selection, let changeCount):
+                        await contentCopyController.copy(selection, expectedChangeCount: changeCount, finderVolumes: volumes)
+                    case .scanQRCode(let files):
+                        guard NSApp.modalWindow == nil, NSApp.windows.allSatisfy({ $0.attachedSheet == nil }) else {
+                            showReadBusy(forScan: true); return
+                        }
+                        await qrCodeController.scan(files, finderVolumes: volumes)
+                    default: throw FileInfoError.invalidSelection
                     }
-                    await contentCopyController.copy(selection, expectedChangeCount: changeCount, finderVolumes: ticket?.finderVolumes ?? [])
-                } catch { contentCopyController.showInvalidRequest() }
+                } catch {
+                    if isScan {
+                        FavoriteFeedbackController.show(ResourceError.invalidSelection.message(currentPreferences.language),
+                                                        symbol: "exclamationmark.circle")
+                    } else { contentCopyController.showInvalidRequest() }
+                }
             }
-            if accepted { contentCopyTask = intake }
+            if accepted { fileReadTask = intake }
             return
         }
         if FileOperationTicketStore.isFileInfoURL(url) || fileInfoController.isWorking {
@@ -213,6 +230,12 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         consumeQueue()
     }
 
+    private func showReadBusy(forScan: Bool = false) {
+        if forScan || qrCodeController.isScanning {
+            FavoriteFeedbackController.show(FileInfoText.busy.text(currentPreferences.language), symbol: "exclamationmark.circle")
+        } else { contentCopyController.showBusy() }
+    }
+
     private func consumeTicket(_ url: URL) -> Task<FileOperationTicket?, Error> {
         let tickets = self.tickets
         // Task scheduling and an earlier operation must not age an inbound
@@ -226,7 +249,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
     /// Recovery and undo share ownership with moves, native authorization and
     /// other panels. Passive discovery never reserves this guard.
     func batchRenameAction(_ action: BatchRenamePanelAction) {
-        if contentCopyTask != nil { contentCopyController.showBusy(); return }
+        if fileReadTask != nil { showReadBusy(); return }
         if fileInfoController.isWorking { fileInfoController.showBusy(); return }
         guard !isBusy && queue.isEmpty else {
             renameOperations.showBusy()
@@ -243,7 +266,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
     /// This app-local entry cannot be constructed from a URL or ticket. The
     /// system picker provides the authority; Finder preferences are unchanged.
     func chooseImages(for tool: ResourceTool) {
-        if contentCopyTask != nil { contentCopyController.showBusy(); return }
+        if fileReadTask != nil { showReadBusy(); return }
         if fileInfoController.isWorking { fileInfoController.showBusy(); return }
         guard !isBusy else {
             if !resourceController.focusExistingPanel() {
@@ -273,8 +296,9 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
     }
 
     func cancelActiveReadsAndWait() async {
-        let intake = contentCopyTask
+        let intake = fileReadTask
         intake?.cancel()
+        if qrCodeController.isScanning { qrCodeController.close() }
         await contentCopyController.cancelAndWait()
         await intake?.value
         await fileInfoController.cancelAndWait()
@@ -303,6 +327,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
                         case .fileInfo: operationTitle = .fileInfo
                         case .defaultApplication: operationTitle = .changeDefaultApplication
                         case .copyContents: operationTitle = .copyFileContents
+                        case .scanQRCode: operationTitle = .scanQRCode
                         case .toggleHiddenFiles: operationTitle = .fileVisibility
                         case .permanentDelete: operationTitle = .permanentDelete
                         case .airDrop: operationTitle = .airDrop
@@ -326,7 +351,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         if !finderVolumes.isEmpty, currentPreferences.finderFolderURLs.isEmpty { throw FileMoveError.staleRequest }
 
         switch ticket.request {
-        case .batchRename, .fileInfo, .defaultApplication, .copyContents, .toggleHiddenFiles:
+        case .batchRename, .fileInfo, .defaultApplication, .copyContents, .scanQRCode, .toggleHiddenFiles:
             // These payloads are valid only on their immediate-intake routes.
             throw FileMoveError.staleRequest
         case .favoriteAdd(let items):

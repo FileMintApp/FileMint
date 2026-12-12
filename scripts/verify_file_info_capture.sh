@@ -19,6 +19,7 @@ root = pathlib.Path(sys.argv[1])
 items = root / 'items'
 (items / 'folder').mkdir(parents=True)
 (items / 'file.txt').write_bytes(b'abc')
+(items / 'image.png').write_bytes(b'metadata only')
 (items / 'folder' / 'keep').write_bytes(b'preserve')
 (items / 'link').symlink_to('file.txt')
 (root / 'capture.sb').write_text('(version 1)\n(allow default)\n'
@@ -33,9 +34,10 @@ python3 - "$FILE_INFO_WORK" <<'PY'
 import pathlib, sys
 items = pathlib.Path(sys.argv[1]) / 'items'
 assert (items / 'file.txt').read_bytes() == b'abc'
+assert (items / 'image.png').read_bytes() == b'metadata only'
 assert (items / 'folder' / 'keep').read_bytes() == b'preserve'
 assert (items / 'link').readlink() == pathlib.Path('file.txt')
-assert set(p.name for p in items.iterdir()) == {'file.txt', 'folder', 'link'}
+assert set(p.name for p in items.iterdir()) == {'file.txt', 'image.png', 'folder', 'link'}
 assert set(p.name for p in (items / 'folder').iterdir()) == {'keep'}
 print('PASS file information metadata fixture preserved')
 PY

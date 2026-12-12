@@ -45,6 +45,7 @@ macOS 13 runtime behavior require their corresponding environments.
 
 The same restricted fixture verifies that Copy File Contents can build a menu
 candidate without opening content and fails when a content read is denied. A
+QR image also has to be eligible and capturable with content reads denied. A
 file-only profile permits the selected file while denying parent directory reads
 and access to an ungranted file. Copy and checksum must still succeed for the
 selected file. The signed `file-info` fixture checks file and folder authorization

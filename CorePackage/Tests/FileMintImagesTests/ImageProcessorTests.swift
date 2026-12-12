@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import CoreImage.CIFilterBuiltins
 import CoreText
 import CoreVideo
 import ImageIO
@@ -344,6 +345,88 @@ struct ImageProcessorTests {
         }
     }
 
+    @Test("QR scanning reads separate literal UTF-8 payloads from an oriented image without writing",
+          arguments: ["public.png", "public.jpeg"])
+    func qrCodes(_ type: String) throws {
+        try workspace { root in
+            let file = root.appendingPathComponent(type == "public.png" ? "codes.png" : "codes.jpg")
+            let values = ["https://example.invalid/qr?a=1&b=2", "  文件薄荷\n第二行  "]
+            let canvas = try ImageOutput.context(width: 900, height: 450, white: true)
+            canvas.interpolationQuality = .none
+            let renderer = CIContext(options: [.useSoftwareRenderer: true])
+            for (index, value) in values.enumerated() {
+                let generator = CIFilter.qrCodeGenerator()
+                generator.message = Data(value.utf8)
+                let code = try #require(generator.outputImage)
+                let pixels = try #require(renderer.createCGImage(code, from: code.extent))
+                let edge = pixels.width * 10
+                canvas.draw(pixels, in: CGRect(x: index * 450 + (450 - edge) / 2, y: (450 - edge) / 2,
+                                               width: edge, height: edge))
+            }
+            let destination = try #require(CGImageDestinationCreateWithURL(file as CFURL, type as CFString, 1, nil))
+            // A left rotation puts the right-hand code above the left-hand one.
+            CGImageDestinationAddImage(destination, try #require(canvas.makeImage()), [kCGImagePropertyOrientation: 8] as CFDictionary)
+            try #require(CGImageDestinationFinalize(destination))
+            let original = try Data(contentsOf: file)
+            let captured = try FileInfoSelection.capture([file])
+            let decoded = try QRCodeScanner.scan(captured, in: [root])
+            #expect(decoded == [values[1], values[0]])
+            #expect(try Data(contentsOf: file) == original)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == [file.lastPathComponent])
+        }
+    }
+
+    @Test("QR scanning reads dark modules on transparency and ignores other barcode formats")
+    func qrCodeTransparencyAndType() throws {
+        try workspace { root in
+            let generator = CIFilter.qrCodeGenerator()
+            generator.message = Data("transparent QR".utf8)
+            let colors = CIFilter.falseColor()
+            colors.inputImage = generator.outputImage
+            colors.color0 = .black
+            colors.color1 = CIColor(red: 0, green: 0, blue: 0, alpha: 0)
+            let qr = try #require(colors.outputImage).transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+            let barcode = CIFilter.code128BarcodeGenerator()
+            barcode.message = Data("1234567890".utf8)
+            let bars = try #require(barcode.outputImage).transformed(by: CGAffineTransform(scaleX: 4, y: 4))
+            let renderer = CIContext(options: [.useSoftwareRenderer: true])
+            for (name, image, expected) in [("qr", qr, ["transparent QR"]), ("bars", bars, [])] {
+                let url = root.appendingPathComponent("\(name).png")
+                try renderer.writePNGRepresentation(of: image, to: url, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+                if name == "qr" {
+                    let rgba = try pixels(decode(url))
+                    let alpha = stride(from: 3, to: rgba.count, by: 4).map { rgba[$0] }
+                    try #require(alpha.contains(0) && alpha.contains(255), "Fixture needs both transparent and opaque pixels")
+                }
+                let file = try FileInfoSelection.capture([url])
+                let actual = try QRCodeScanner.scan(file, in: [root])
+                #expect(actual == expected.map(Optional.some), "QR-only scan of \(name)")
+            }
+        }
+    }
+
+    @Test("QR scans distinguish empty images, bad data, replacement, scope loss and cancellation")
+    func qrCodeFailures() throws {
+        try workspace { root in
+            let file = root.appendingPathComponent("blank.png")
+            try fixture(file, width: 600, height: 400, color: CGColor(gray: 1, alpha: 1))
+            let captured = try FileInfoSelection.capture([file])
+            #expect(try QRCodeScanner.scan(captured, in: [root]).isEmpty)
+            #expect(throws: FileInfoError.disabled) { try QRCodeScanner.scan(captured, in: []) }
+            let token = FileDigestCancellation()
+            token.cancel()
+            #expect(throws: FileInfoError.cancelled) { try QRCodeScanner.scan(captured, in: [root], cancellation: token) }
+            try Data("not an image".utf8).write(to: file, options: .atomic)
+            #expect(throws: FileInfoError.changed) { try QRCodeScanner.scan(captured, in: [root]) }
+            let invalid = try FileInfoSelection.capture([file])
+            #expect(throws: ResourceError.unsupportedImage) { try QRCodeScanner.scan(invalid, in: [root]) }
+            let animated = root.appendingPathComponent("animated.gif")
+            try fixture(animated, frames: 2)
+            let frames = try FileInfoSelection.capture([animated])
+            #expect(throws: ResourceError.multipleFrames) { try QRCodeScanner.scan(frames, in: [root]) }
+        }
+    }
+
     @Test("OCR recognizes a synthetic image and TXT export does not overwrite")
     func ocr() throws {
         try workspace { root in
@@ -522,6 +605,8 @@ struct ImageProcessorTests {
             defer { try? handle.close() }
             try handle.truncate(atOffset: UInt64(ResourceToolsPolicy.maximumInputBytes) + 1)
             #expect(throws: ResourceError.inputTooLarge) { try ImageProcessor.capture([file]) }
+            let captured = try FileInfoSelection.capture([file])
+            #expect(throws: ResourceError.inputTooLarge) { try QRCodeScanner.scan(captured, in: [root]) }
         }
     }
 }

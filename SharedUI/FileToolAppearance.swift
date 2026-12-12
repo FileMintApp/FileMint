@@ -77,6 +77,7 @@ enum FileToolAppearance {
         case .copyNames: (.systemBlue, .systemCyan)
         case .copyPaths: (.systemIndigo, .systemBlue)
         case .copyContents: (.systemBlue, .systemTeal)
+        case .scanQRCode: (.systemTeal, .systemBlue)
         case .permanentDelete: (.systemOrange, .systemRed)
         case .airDrop: (.systemPurple, .systemIndigo)
         case .desktopAlias: (.systemBlue, .systemTeal)

@@ -1,13 +1,14 @@
 import Foundation
 
 public enum FileTool: String, Codable, CaseIterable, Sendable {
-    case copyNames, copyPaths, copyContents, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo, defaultApplication, fileVisibility
+    case copyNames, copyPaths, copyContents, scanQRCode, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo, defaultApplication, fileVisibility
 
     public var title: FileMintTextKey {
         switch self {
         case .copyNames: .copyItemNames
         case .copyPaths: .copyItemPaths
         case .copyContents: .copyFileContents
+        case .scanQRCode: .scanQRCode
         case .move: .moveItems
         case .permanentDelete: .permanentDelete
         case .airDrop: .airDrop
@@ -33,6 +34,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
     public var copyNames = true
     public var copyPaths = true
     public var copyContents = false
+    public var scanQRCode = false
     public var move = true
     public var permanentDelete = false
     public var airDrop = false
@@ -48,7 +50,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case isEnabled, copyNames, copyPaths, copyContents, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo
+        case isEnabled, copyNames, copyPaths, copyContents, scanQRCode, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo
         case mainMenuTools, moveHereInMainMenu, deleteConfirmation, fileVisibility, defaultApplication
     }
 
@@ -58,6 +60,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
         copyNames = (try? values.decode(Bool.self, forKey: .copyNames)) ?? true
         copyPaths = (try? values.decode(Bool.self, forKey: .copyPaths)) ?? true
         copyContents = (try? values.decode(Bool.self, forKey: .copyContents)) ?? false
+        scanQRCode = (try? values.decode(Bool.self, forKey: .scanQRCode)) ?? false
         move = (try? values.decode(Bool.self, forKey: .move)) ?? true
         permanentDelete = (try? values.decode(Bool.self, forKey: .permanentDelete)) ?? false
         airDrop = (try? values.decode(Bool.self, forKey: .airDrop)) ?? false
@@ -78,6 +81,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
         case .copyNames: copyNames = enabled
         case .copyPaths: copyPaths = enabled
         case .copyContents: copyContents = enabled
+        case .scanQRCode: scanQRCode = enabled
         case .move: move = enabled
         case .permanentDelete: permanentDelete = enabled
         case .airDrop: airDrop = enabled
@@ -94,6 +98,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
         case .copyNames: return copyNames
         case .copyPaths: return copyPaths
         case .copyContents: return copyContents
+        case .scanQRCode: return scanQRCode
         case .move: return move
         case .permanentDelete: return permanentDelete
         case .airDrop: return airDrop
@@ -162,6 +167,7 @@ public enum FileToolsPolicy {
                 && ($0 != .fileInfo || FileDigestService.supportsMenuSelection(selection))
                 && ($0 != .defaultApplication || DefaultApplicationSelection.supportsMenuSelection(selection))
                 && ($0 != .copyContents || FileContentCopyPolicy.supportsMenuSelection(selection))
+                && ($0 != .scanQRCode || QRCodeScanPolicy.supportsMenuSelection(selection))
         }
     }
 

@@ -174,7 +174,7 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   remain readable with menu selection. Each file-tool action has a matching
   colored SF Symbol in settings and Finder, at both main-menu and submenu levels:
   names use blue `doc.on.doc`, paths indigo `link`, file contents blue/teal
-  `doc.text`, move teal `folder`, permanent
+  `doc.text`, QR scanning teal/blue `qrcode.viewfinder`, move teal `folder`, permanent
   deletion orange `trash`, AirDrop purple `airplayaudio`, and desktop aliases blue
   `arrowshape.turn.up.right`. The temporary move
   destination retains its mint/teal icon in either location. Default icons use

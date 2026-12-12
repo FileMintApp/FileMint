@@ -108,6 +108,7 @@ struct FileToolsSettingsView: View {
         case .copyNames: .copyNamesSettingsHint
         case .copyPaths: .copyPathsSettingsHint
         case .copyContents: .copyContentsSettingsHint
+        case .scanQRCode: .scanQRCodeHint
         case .move: .moveSettingsHint
         case .permanentDelete: .deleteSettingsHint
         case .airDrop: .airDropHint

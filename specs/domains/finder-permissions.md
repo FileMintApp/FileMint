@@ -191,7 +191,7 @@ confirmation and never needs write access to the selected file.
   its direct parent. Explain the choice and that FileMint remembers read access.
   Verify the current scope and captured item and parent identities before saving
   an explicitly chosen grant. Cancellation preserves the previous grants.
-- Copy File Contents, File Info and Change Default App share general read-only bookmarks across
+- Copy File Contents, File Info, Scan QR Code and Change Default App share general read-only bookmarks across
   Finder windows and app relaunches. Store at most 1,024 grants and 4 MiB, publish
   atomically with 0600 file permissions, and preserve corrupt or redirected
   storage. A file grant covers the exact file. A directory grant covers its

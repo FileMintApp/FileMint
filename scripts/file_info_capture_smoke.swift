@@ -24,6 +24,15 @@ import Foundation
         preferences.monitoredFolderURLs = [root]
         preferences.fileTools.isEnabled = true; preferences.fileTools.fileInfo = true
         preferences.fileTools.copyContents = true
+        preferences.fileTools.scanQRCode = true
+        let image = root.appendingPathComponent("image.png")
+        precondition(FileToolsPolicy.availableTools(selection: [image], isItemMenu: true,
+            preferences: preferences).contains(.scanQRCode))
+        let captured = try QRCodeScanPolicy.capture([image])
+        // Foundation can normalize an existing /private/tmp item to /tmp.
+        precondition(captured.map(\.source) == [image.standardizedFileURL])
+        try captured[0].validate(in: [root])
+        print("PASS QR menu and click capture with content and directory reads denied")
         precondition(FileToolsPolicy.availableTools(selection: [root.appendingPathComponent("file.txt")],
             isItemMenu: true, preferences: preferences).contains(.fileInfo))
         for name in ["folder", "link", "missing"] {

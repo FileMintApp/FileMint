@@ -211,6 +211,9 @@ preferences. A synchronized read gate verifies the busy guard survives until the
 real descriptor is cleaned up. Cache renders cover minimum-size light/dark views;
 they are not live keyboard, VoiceOver, installed Finder or external-folder grant
 evidence. The fixture requests no production preference or directory access.
+The same fixture passes synthetic images through Scan QR Code tickets, the
+production Vision scanner and result panel. It checks explicit copy on a private
+pasteboard, empty and invalid inputs, switch revocation and read cleanup.
 
 `bash scripts/build_batch_rename_harness.sh` builds the sandboxed batch-rename
 fixture using the production Core service, controller and SwiftUI view. Launch

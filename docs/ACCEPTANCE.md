@@ -3,6 +3,23 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## Scan QR Code — 2026-12-12
+
+On arm64 macOS 27.2.1 with Xcode 27.2, the primary checkout based on
+`416e450` passed offline verification after the temporary-directory fixture
+was corrected. The signed sandboxed File Info fixture in `run.8guhtrix`
+exercised QR tickets, real Vision recognition, the Chinese/light and English/dark
+result views, explicit copy on a named pasteboard, Escape, cancellation and
+scope revocation between images. The batch kept the first completed result
+and stopped when its folder was removed.
+
+In `run.zaa5xm_y`, file tools icon checks, batch rename, Open With and file
+information passed. Quick Search matched the QR settings aliases and passed
+its local interactions. The subsequent global shortcut test failed because
+Control-Option-K was already registered (−9878). The installed Finder callback,
+external picker grants across launches and macOS 13 were not exercised.
+See [task evidence](tasks/scan-qr-code.md#evidence) for scope and logs.
+
 ## Inset focus outlines — 2026-12-12
 
 In the primary checkout based on `bc86ddd` on arm64 macOS 27.2.1 with Xcode

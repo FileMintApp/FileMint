@@ -1,4 +1,6 @@
 import AppKit
+import Combine
+import CoreImage.CIFilterBuiltins
 import FileMintCore
 
 private enum SmokeFailure: Error { case failed(String) }
@@ -86,7 +88,7 @@ final class FileInfoSmoke: NSObject, NSApplicationDelegate {
         try check(all.split(separator: "\n").count == 4 && !all.hasSuffix("\n") && !all.contains(source.path), "Copy contains only digests")
         model.copyResult(.sha512, to: board)
         try check(board.string(forType: .string)?.count == 128, "SHA-512 copies continuous text")
-        try render(model, name: "zh-light-all")
+        try render(model.panel, name: "zh-light-all")
         model.select(.sha256)
         try check(model.result == nil, "Selection invalidates completed results")
         model.copyResult(to: board)
@@ -164,7 +166,7 @@ final class FileInfoSmoke: NSObject, NSApplicationDelegate {
         try store.save(preferences)
         try await model.present(selection)
         model.select(.md5)
-        try render(model, name: "en-dark-legacy", dark: true)
+        try render(model.panel, name: "en-dark-legacy", dark: true)
         preferences.fileTools.fileInfo = false; try store.save(preferences)
         model.calculate()
         try await wait("revoked policy") { !model.isWorking }
@@ -174,13 +176,108 @@ final class FileInfoSmoke: NSObject, NSApplicationDelegate {
         try check(model.panel!.performKeyEquivalent(with: escape) && model.panel == nil, "Escape closes and clears the panel")
         try check(try Data(contentsOf: source) == original, "Read-only source is preserved")
         try check(NSApp.windows.allSatisfy { !$0.isVisible }, "No settings window opened")
+        try await checkQRScan(in: root, board: board)
         try await runFileContentCopyChecks(in: root)
     }
 
-    private func render(_ model: FileInfoController, name: String, dark: Bool = false) throws {
-        guard let panel = model.panel, let view = panel.contentView else { throw SmokeFailure.failed("Missing native panel") }
+    private func checkQRScan(in root: URL, board: NSPasteboard) async throws {
+        let source = root.appendingPathComponent("二维码示例.png")
+        let blank = root.appendingPathComponent("No code.png")
+        let invalid = root.appendingPathComponent("Invalid.jpg")
+        let payload = "  FileMint 扫码\nhttps://example.invalid/qr?a=1&b=2  "
+        let generator = CIFilter.qrCodeGenerator()
+        generator.message = Data(payload.utf8)
+        guard let code = generator.outputImage else { throw SmokeFailure.failed("QR fixture generation") }
+        let pixels = code.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+        let white = CIImage(color: .white).cropped(to: pixels.extent.insetBy(dx: -60, dy: -60))
+        let renderer = CIContext(options: [.useSoftwareRenderer: true])
+        for (image, url) in [(pixels.composited(over: white), source), (white, blank)] {
+            try renderer.writePNGRepresentation(of: image, to: url, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+        }
+        try Data("bad image".utf8).write(to: invalid)
+        let original = try Data(contentsOf: source)
+        let prefsURL = root.appendingPathComponent("scan-settings.json")
+        let store = FileMintPreferencesStore(fileURL: prefsURL)
+        var prefs = FileMintPreferences.default
+        prefs.monitoredFolderURLs = [root]
+        prefs.fileTools.isEnabled = true
+        prefs.fileTools.scanQRCode = true
+        prefs.language = .chinese
+        try store.save(prefs)
+        let tickets = FileOperationTicketStore(directory: root.appendingPathComponent("scan-tickets"))
+        let coordinator = FileOperationCoordinator(tickets: tickets, preferencesFile: prefsURL, contentPasteboard: board)
+        let model = coordinator.qrCodeController
+        let files = try QRCodeScanPolicy.capture([source, blank, invalid])
+        let change = board.changeCount
+        coordinator.enqueue(try tickets.enqueue(.scanQRCode([files[0]])))
+        try check(coordinator.isBusy && coordinator.isReadingFiles, "QR admission owns the read guard")
+        try await wait("single QR scan") { !coordinator.isBusy }
+        try check(model.panel?.isVisible == true && model.title == "扫描二维码" && !coordinator.isReadingFiles,
+                  "QR result visible without holding the operation guard")
+        try check(model.results.count == 1 && model.results[0].codes == [payload] && board.changeCount == change,
+                  "Single QR preserves literal text without automatic copy")
+        try render(model.panel, name: "scan-qr-zh", size: NSSize(width: 510, height: 230))
+        model.copy(image: 0, code: 0)
+        try check(board.string(forType: .string) == payload && model.copied?.image == 0, "Explicit QR copy is exact")
+        guard let panel = model.panel, let escape = NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+            characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)
+        else { throw SmokeFailure.failed("QR panel missing") }
+        if !panel.performKeyEquivalent(with: escape) { panel.sendEvent(escape) }
+        try await wait("Escape closes QR results") { model.panel == nil }
+        try check(model.panel == nil && model.results.isEmpty && model.copied == nil, "Closing clears QR content")
+
+        prefs.language = .english
+        try store.save(prefs)
+        let afterCopy = board.changeCount
+        coordinator.enqueue(try tickets.enqueue(.scanQRCode(files)))
+        try await wait("batch QR scan") { !coordinator.isBusy }
+        try check(model.results.map(\.name) == files.map { $0.source.lastPathComponent } &&
+                  model.results[0].codes == [payload] && model.results[1].codes.isEmpty &&
+                  model.results[1].error == nil && model.results[2].error != nil, "No code is distinct from file failure")
+        try render(model.panel, name: "scan-qr-en-dark", dark: true, size: NSSize(width: 510, height: 410))
+        model.copy(image: 1, code: 0)
+        try check(board.changeCount == afterCopy, "No-code row cannot copy")
+        model.close()
+
+        // Revoke the folder at a deterministic item boundary, while the same
+        // request still owns the coordinator. No second row may be published.
+        var revoked = prefs
+        revoked.monitoredFolderURLs = []
+        let scopeChange = model.$results.first(where: { $0.count == 1 }).sink { _ in
+            try? store.save(revoked)
+        }
+        coordinator.enqueue(try tickets.enqueue(.scanQRCode(files)))
+        try await wait("scope revoked during QR batch") { !coordinator.isBusy }
+        scopeChange.cancel()
+        try check(store.load() == revoked && model.results.count == 1 && model.results[0].codes == [payload] &&
+                  model.message == ResourceError.disabled.message(.english), "QR batch stopped when Finder scope changed")
+        model.close()
+
+        let stale = try tickets.enqueue(.scanQRCode(files))
+        prefs.fileTools.scanQRCode = false
+        try store.save(prefs)
+        coordinator.enqueue(stale)
+        try await wait("revoked QR ticket") { !coordinator.isBusy }
+        try check(model.results.isEmpty && model.message == ResourceError.disabled.message(.english),
+                  "Disabled action rejects a captured scan")
+        model.close()
+        prefs.fileTools.scanQRCode = true
+        try store.save(prefs)
+        let cancelled = try tickets.enqueue(.scanQRCode(files))
+        coordinator.enqueue(cancelled)
+        await coordinator.cancelActiveReadsAndWait()
+        try check(!coordinator.isBusy && model.panel == nil && model.results.isEmpty, "QR quit waits for cleanup")
+        try check(try tickets.consume(cancelled) == nil && board.changeCount == afterCopy &&
+                  Data(contentsOf: source) == original && store.load() == prefs, "Cancelled QR preserves source and preferences")
+        print("PASS QR scan: Finder ticket, result panel, explicit private copy, empty/error, revocation, cancellation")
+    }
+
+    private func render(_ panel: NSPanel?, name: String, dark: Bool = false,
+                        size: NSSize = NSSize(width: 520, height: 480)) throws {
+        guard let panel, let view = panel.contentView else { throw SmokeFailure.failed("Missing native panel") }
         panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        panel.setContentSize(NSSize(width: 520, height: 480))
+        panel.setContentSize(size)
         view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
         guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { throw SmokeFailure.failed("Missing native render") }
         view.cacheDisplay(in: view.bounds, to: bitmap)

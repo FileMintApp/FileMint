@@ -56,7 +56,7 @@ public struct MenuIconCustomization: Codable, Equatable, Sendable {
 
 public enum MenuIconSlot: String, CaseIterable, Sendable {
     case newFile, customNewFile, clipboardText, clipboardImage
-    case fileTools, moveHere, copyNames, copyPaths, copyContents, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo, defaultApplication, fileVisibility
+    case fileTools, moveHere, copyNames, copyPaths, copyContents, scanQRCode, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo, defaultApplication, fileVisibility
     case resourceTools, convert, compress, resize, icons, stitch, ocr, removeMetadata
     case openWith, favoriteLocations
 
@@ -70,6 +70,7 @@ public enum MenuIconSlot: String, CaseIterable, Sendable {
         case .copyNames: "doc.on.doc"
         case .copyPaths: "link"
         case .copyContents: "doc.text"
+        case .scanQRCode: "qrcode.viewfinder"
         case .move: "folder"
         case .permanentDelete: "trash"
         case .airDrop: "airplayaudio"
@@ -98,6 +99,7 @@ extension FileTool {
         case .copyNames: .copyNames
         case .copyPaths: .copyPaths
         case .copyContents: .copyContents
+        case .scanQRCode: .scanQRCode
         case .move: .move
         case .permanentDelete: .permanentDelete
         case .airDrop: .airDrop

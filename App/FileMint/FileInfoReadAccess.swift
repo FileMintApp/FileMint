@@ -1,7 +1,7 @@
 import AppKit
 import FileMintCore
 
-/// Copy and File Info use the same saved read-only grants, held per operation.
+/// File tools share saved read-only grants, held only during each operation.
 @MainActor
 final class FileInfoReadAccess {
     private let remembered: RememberedFileAccess

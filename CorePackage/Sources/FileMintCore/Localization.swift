@@ -88,6 +88,7 @@ public enum FileMintTextKey: String, CaseIterable, Sendable {
     case copyNamesSettingsHint
     case copyPathsSettingsHint
     case copyContentsSettingsHint
+    case scanQRCode, scanQRCodeHint
     case moveSettingsHint
     case deleteSettingsHint
     case showInMainMenu
@@ -426,6 +427,8 @@ public enum FileMintStrings {
         .copyItemNames: ("Copy File / Folder Names", "拷贝文件（夹）名称"),
         .copyItemPaths: ("Copy File / Folder Paths", "拷贝文件（夹）路径"),
         .copyFileContents: ("Copy File Contents", "拷贝文件内容"),
+        .scanQRCode: ("Scan QR Code", "扫描二维码"),
+        .scanQRCodeHint: ("Scan selected images locally and copy individual results. Links never open automatically.", "在本机识别所选图片中的二维码，可逐条拷贝结果，不会自动打开链接。"),
         .copyItemsHint: ("Names include extensions. Multiple selected items are copied one per line. An empty tools menu is hidden.", "名称包含后缀。多选时每个项目占一行；没有启用的子功能时隐藏工具菜单。"),
         .fileToolsErrorTitle: ("File & Folder Tools", "文件（夹）工具"),
         .clipboardWriteFailed: ("Could not write to the clipboard. Please try again.", "无法写入剪贴板，请重试。"),

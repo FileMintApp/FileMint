@@ -177,8 +177,8 @@ public enum FileDigestService {
 
     /// Content consumers share the descriptor/identity checks with checksums.
     /// The limit is enforced before allocation and again on every read.
-    static func readContents(_ selection: FileInfoSelection, maximumBytes: Int,
-                             cancellation: FileDigestCancellation) throws -> (Data, FileInfoMetadata) {
+    package static func readContents(_ selection: FileInfoSelection, maximumBytes: Int,
+                                     cancellation: FileDigestCancellation) throws -> (Data, FileInfoMetadata) {
         var data = Data()
         let metadata = try coordinatedRead(selection, maximumBytes: maximumBytes, cancellation: cancellation,
             progress: { _ in }) { data.append(contentsOf: $0) }

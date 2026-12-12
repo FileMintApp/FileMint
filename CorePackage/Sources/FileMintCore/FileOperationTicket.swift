@@ -9,6 +9,7 @@ public enum FileOperationRequest: Codable, Equatable, Sendable {
     case fileInfo(FileInfoSelection)
     case defaultApplication(DefaultApplicationSelection)
     case copyContents(selection: FileInfoSelection, pasteboardChangeCount: Int)
+    case scanQRCode([FileInfoSelection])
     case toggleHiddenFiles(directory: URL)
     case resource(tool: ResourceTool, items: [FileMoveItem])
     case openWith(application: OpenWithApplicationReference, selection: [URL])
@@ -38,6 +39,7 @@ public enum FileOperationRequest: Codable, Equatable, Sendable {
         case .fileInfo: "file-info"
         case .defaultApplication: "default-application"
         case .copyContents: "copy-contents"
+        case .scanQRCode: "scan-qr-code"
         case .toggleHiddenFiles: "toggle-hidden-files"
         default: "move"
         }
@@ -109,13 +111,17 @@ public struct FileOperationTicketStore: Sendable {
         ticketID(url, expectedHost: "copy-contents") != nil
     }
 
+    public static func isScanQRCodeURL(_ url: URL) -> Bool {
+        ticketID(url, expectedHost: "scan-qr-code") != nil
+    }
+
     public static func isToggleHiddenFilesURL(_ url: URL) -> Bool {
         ticketID(url, expectedHost: "toggle-hidden-files") != nil
     }
 
     public static func handlesRoute(_ url: URL) -> Bool {
         url.scheme == "filemint" && ["move", "rename", "file-info", "default-application",
-                                     "copy-contents", "toggle-hidden-files"].contains(url.host ?? "")
+                                     "copy-contents", "scan-qr-code", "toggle-hidden-files"].contains(url.host ?? "")
     }
 
     public func consume(_ url: URL, now: Date = Date()) throws -> FileOperationRequest? {

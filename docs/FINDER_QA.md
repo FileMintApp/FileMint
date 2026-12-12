@@ -158,6 +158,15 @@ remain successful; size feedback must not prevent publication.
 
 ## File and folder tools
 
+For Scan QR Code, leave Resource Tools off. Enable the File & Folder Tools
+child and right-click synthetic PNG/JPEG fixtures in scope. Check each menu
+position and confirm there is no action for a background, a link or a mixed
+image/text selection. A single click must show the result panel without a Run
+step. Verify multiple codes, an empty image, a corrupt file, long URLs and
+literal multiline text. Check that links stay inert, the clipboard changes only
+after Copy, and Close clears results. Test a read-only file grant, cancellation
+and saved access after relaunch separately on the installed build.
+
 For Change Default App, enable the child in File & Folder Tools. Check that the
 command appears once at the chosen menu level for one supported file in a
 configured folder and is absent for a link, unknown type, mixed selection and

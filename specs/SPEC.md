@@ -16,7 +16,7 @@ Each rule has one owning contract. Select by behavior and affected paths. Open o
 | Names, clipboard images, collisions, drafts, URLs/tickets; `FilenamePolicy`, `ClipboardImage*`, `CustomFileDraft`, `FileCreationService`, `CreationRoute`, `QuickCreationTicket`, `SharedUI/CustomFileSavePanelController`, `PlainTextEditor` | [Creation](domains/creation.md) |
 | Presets/custom types, order, restoration, text/Office templates; `FileTemplate`, `DocumentTemplate*`, type editing in `ContentView` / `PreferencesModel` | [Templates](domains/templates.md) |
 | Finder menus, targets, folder scope/bookmarks, permission guidance, extension cleanup; `FinderSyncExtension/`, `SharedUI/FolderAccess`, `FileAccessPane`, `FolderScope`, `FileMenuAction` | [Finder and permissions](domains/finder-permissions.md) |
-| File info, default app, rename, hiding, moves, clipboard; `FileTools`, `DefaultApplication*`, `*FileMove*`, `BatchRename*` | [File tools](domains/file-tools.md) |
+| File info, QR scanning, default app, rename, hiding, moves, clipboard; `FileTools`, `QRCodeScan*`, `DefaultApplication*`, `*FileMove*`, `BatchRename*` | [File tools](domains/file-tools.md) |
 | Edge drawer, on-demand directory browsing, drawer file operations and Quick Look; `FileDrawer*` | [File drawer](domains/file-drawer.md) |
 | Favorites, favorite search, Finder add/locate; `FavoriteLocation*` | [Favorite locations](domains/favorite-locations.md) |
 | Configured apps, opening selections and app menu placement; `OpenWith*` | [Open with App](domains/open-with.md) |

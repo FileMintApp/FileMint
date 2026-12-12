@@ -200,9 +200,7 @@ public enum ImageProcessor {
     }
 
     private static func recognize(_ input: ImageInput) throws -> String {
-        let source = try input.source()
-        let size = try ImageInput.dimensions(source).fittingForOCR()
-        let image = try ImageInput.decode(source, longestEdge: max(size.width, size.height))
+        let image = try ImageInput.decodeForRecognition(input.source())
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.preferBackgroundProcessing = true

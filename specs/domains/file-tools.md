@@ -45,6 +45,29 @@ Load for: Optional Finder file/folder actions, batch rename, selection snapshots
 - Chinese product copy uses 拷贝 consistently, including 文件（夹）名称 and
   文件（夹）路径; English uses Copy.
 
+## Scan QR Code
+
+- Scan QR Code / 扫描二维码 is a File & Folder Tools child, independent of
+  Resource Tools. Offer it once at the configured menu level for 1–100 distinct
+  local image files in scope. Use the [image input formats and limits](resource-tools.md#entry-and-privacy).
+  Exclude mixed selections, folders, links, aliases, packages and non-item menus.
+  Menu construction checks names and ordinary-file metadata only.
+- The Finder click starts the scan. Capture each file and real parent in a
+  private single-use 60-second ticket, keeping Finder order. Use the
+  [file information read boundary](finder-permissions.md#file-information-authorization)
+  with current switches, resolved scope and identity checks before reading
+  and before showing results. Never require write access or a second Run.
+- The app processes one image at a time off the main thread. Validate image
+  bytes, apply orientation and use the OCR working-size limits before local
+  Vision QR recognition. Support dark codes on transparent backgrounds.
+  Show each code separately in visual order, grouped
+  by source. Distinguish no code, undecodable content and file/scan errors.
+  Keep at most 1 MiB of decoded text per image and 4 MiB per batch.
+- Treat payloads as inert, selectable text. Only an explicit copy action writes
+  the chosen payload to the clipboard. Never follow links, execute data, modify
+  inputs, persist results, log contents or request camera/screen access.
+  Closing clears results and cancels outstanding work.
+
 ## Toggle hidden files in Finder
 
 - Toggle Hidden Files / 切换隐藏文件显示 is an opt-in File & Folder Tools child.

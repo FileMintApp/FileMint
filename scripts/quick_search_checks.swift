@@ -143,6 +143,11 @@ enum QuickSearchChecks {
         try await checkSearchInput()
 
         let destinations = QuickSearchSettingsCatalog.entries(language: .chinese)
+        for query in ["二维码", "扫码", "Scan QR Code", "qrcode"] {
+            try check(QuickSearchCatalog.search(query, preferences: model.committedPreferences,
+                        favorites: favorites.catalog, settings: destinations, scope: .settings)
+                        .map(\.id) == [.settings("fileTools")], "QR search goes to File & Folder Tools")
+        }
         try check(QuickSearchCatalog.search("外观", preferences: model.committedPreferences,
                     favorites: favorites.catalog, settings: destinations).contains { $0.id == .settings("general") },
                   "settings keyword lookup")

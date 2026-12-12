@@ -329,6 +329,12 @@ final class FinderSync: FIFinderSync {
                 FinderActions.shared.copyContents(selection, finderVolumes: action.finderVolumes)
                 return
             }
+            if tool == .scanQRCode {
+                FinderActions.shared.perform(finderVolumes: action.finderVolumes, activate: true, errorTitle: .scanQRCode) {
+                    .scanQRCode(try QRCodeScanPolicy.capture(selection))
+                }
+                return
+            }
             if tool == .airDrop {
                 FinderActions.shared.perform(.airDrop(selection), finderVolumes: action.finderVolumes)
                 return
@@ -563,7 +569,7 @@ private final class FinderActions {
         } else if title == .moveFailed, let error = error as? FileMoveError {
             alert.informativeText = FileMintStrings.text(error == .invalidSelection ? .moveInvalidSelection : .moveSourceChanged,
                                                          language: language)
-        } else if title == .resourceTools, error is FileMoveError {
+        } else if title == .scanQRCode || (title == .resourceTools && error is FileMoveError) {
             alert.informativeText = ResourceError.invalidSelection.message(language)
         } else if title == .fileInfo {
             alert.informativeText = ((error as? FileInfoError)?.text ?? .readFailed).text(language)
