@@ -221,7 +221,7 @@ struct LauncherGeneratorView: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    field(label("Command name", "命令名称")) { TextField(label("Command name", "命令名称"), text: $state.config.title).textFieldStyle(.roundedBorder) }
+                    field(label("Command name", "命令名称")) { TextField(label("Command name", "命令名称"), text: $state.config.title) }
                     Picker(label("Use with", "使用方式"), selection: $state.config.tool) {
                         Text("Raycast").tag(IntegrationTool.raycast)
                         Text(label("General URL", "通用链接")).tag(IntegrationTool.url)
@@ -268,7 +268,7 @@ struct LauncherGeneratorView: View {
                                 Text(label("Fixed name", "固定名称")).tag(IntegrationNameMode.fixed)
                                 Text(label("Template default", "沿用模板默认名称")).tag(IntegrationNameMode.automatic)
                             }.labelsHidden()
-                            if state.config.nameMode == .fixed { TextField(label("Filename", "文件名"), text: $state.config.fileName).textFieldStyle(.roundedBorder) }
+                            if state.config.nameMode == .fixed { TextField(label("Filename", "文件名"), text: $state.config.fileName) }
                             error("filename")
                         }
                         DisclosureGroup(label("Initial content and advanced options", "初始内容与自定义选项"), isExpanded: $state.config.advanced) {
@@ -280,7 +280,7 @@ struct LauncherGeneratorView: View {
                                 }.labelsHidden().accessibilityIdentifier("launcher.contentMode")
                                 if state.config.bodyMode == .text {
                                     PlainTextEditor(text: $state.config.text, label: label("Initial content", "初始内容"))
-                                        .frame(minHeight: 105)
+                                        .frame(minHeight: 105).clipShape(RoundedRectangle(cornerRadius: 7))
                                     Text(label("Text is included in the link and exported script.", "文本会包含在链接及导出文件中。"))
                                         .font(.system(size: 11)).foregroundStyle(.secondary)
                                 }

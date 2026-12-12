@@ -143,16 +143,7 @@ final class FileDrawerSearchOutlineView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let focused = isSearchFocused
-        let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        let width: CGFloat = focused ? (highContrast ? 2 : 1.5) : (highContrast ? 1 : 0.7)
-        let inset = width / 2
-        let outline = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset),
-                                   xRadius: 6 - inset, yRadius: 6 - inset)
-        outline.lineWidth = width
-        let neutral = highContrast ? FileMintStyle.mutedNS : FileMintStyle.lineNS
-        (focused ? accentColor : neutral).setStroke()
-        outline.stroke()
+        FileMintStyle.drawFieldOutline(in: bounds, radius: 6, accent: isSearchFocused ? accentColor : nil)
     }
 }
 
@@ -659,6 +650,7 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
             return
         }
         let input = NSTextField(string: model.renameDraft)
+        MintFocusOutline.install(on: input)
         input.font = name.font
         input.alignment = name.alignment
         input.usesSingleLineMode = true

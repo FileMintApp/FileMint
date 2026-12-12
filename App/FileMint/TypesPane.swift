@@ -94,7 +94,7 @@ struct TypesPane: View {
         }
         .sheet(item: $model.packageReview) { review in TemplateImportReviewView(review: review).environmentObject(model) }
         .sheet(isPresented: $exporting) { TemplateExportSelectionView(selectedID: selection).environmentObject(model) }
-        .sheet(item: $editor) { TypeEditor(draft: $0).environmentObject(model) }
+        .sheet(item: $editor) { TypeEditor(draft: $0).environmentObject(model).fileMintTheme() }
         .sheet(item: $preview) { template in
             VStack(alignment: .leading, spacing: 12) {
                 Text(model.templateDisplayName(for: template)).font(.title2)
@@ -653,7 +653,6 @@ private struct TypeEditor: View {
                         HStack(alignment: .top, spacing: 12) {
                             PlainTextEditor(text: $draft.content, label: model.text(.initialContent))
                                 .frame(height: 145).clipShape(RoundedRectangle(cornerRadius: 7))
-                                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
                             if model.preferences.templatePreviewEnabled, let template = preview.template {
                                 TemplatePreviewView(template: template, assets: model.documentTemplates, language: model.preferences.language)
                                     .frame(height: 145)
@@ -681,7 +680,7 @@ private struct TypeEditor: View {
                     .disabled(!draft.action.isValid || preview.error != nil)
             }
         }.disabled(isSaving).padding(26).frame(width: model.preferences.templatePreviewEnabled && !draft.isDocument ? 680 : 470).background(FileMintStyle.background)
-             .textFieldStyle(.roundedBorder).onAppear { nameFocused = true; model.hasTemplateModalWork = true }
+            .onAppear { nameFocused = true; model.hasTemplateModalWork = true }
             .onDisappear { model.hasTemplateModalWork = false }
     }
 

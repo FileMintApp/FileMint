@@ -413,6 +413,7 @@ final class CustomFileSavePanelController: NSObject {
         nameField.setAccessibilityLabel(FileMintStrings.text(.fileName, language: language))
         nameField.font = .systemFont(ofSize: 15)
         nameField.bezelStyle = .roundedBezel
+        MintFocusOutline.install(on: nameField)
         nameField.textColor = FileMintStyle.inkNS
         nameField.translatesAutoresizingMaskIntoConstraints = false
         nameField.delegate = self
@@ -428,6 +429,7 @@ final class CustomFileSavePanelController: NSObject {
         comboBox.controlSize = .small
         comboBox.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         comboBox.isEditable = true
+        MintFocusOutline.install(on: comboBox)
         comboBox.completes = false
         comboBox.setAccessibilityLabel(FileMintStrings.text(.fileFormat, language: language))
         comboBox.usesDataSource = true
@@ -469,6 +471,7 @@ final class CustomFileSavePanelController: NSObject {
         actions.isHidden = !openingEnabled; actionRow = actions
         let project = NSTextField(string: "")
         project.bezelStyle = .roundedBezel
+        MintFocusOutline.install(on: project)
         project.delegate = self
         project.font = .systemFont(ofSize: 13)
         project.setAccessibilityLabel(actionText(.projectName))
@@ -578,6 +581,7 @@ final class CustomFileSavePanelController: NSObject {
         textView.autoresizingMask = [.width]
         textView.textContainer?.widthTracksTextView = true
         scrollView.documentView = textView
+        MintFocusOutline.install(on: scrollView, radius: 7)
         contentTextView = textView
         textScrollView = scrollView
         let contentBox = NSView()
@@ -623,6 +627,7 @@ final class CustomFileSavePanelController: NSObject {
             action: #selector(cancelPanel(_:))
         )
         self.cancelButton = cancelButton
+        cancelButton.focusRingType = .none
         cancelButton.bezelStyle = .rounded
         cancelButton.keyEquivalent = "\u{1b}"
         let createButton = CreationFooterButton(
@@ -631,6 +636,7 @@ final class CustomFileSavePanelController: NSObject {
             action: #selector(createRequestedFile(_:))
         )
         self.createButton = createButton
+        createButton.focusRingType = .none
         createButton.bezelStyle = .rounded
         createButton.keyEquivalent = "\r"
         let buttonStack = NSStackView(views: [cancelButton, createButton])
@@ -1493,11 +1499,10 @@ private final class CreationFooterButton: CreationButton {
         let fill = colors?.fill ?? FileMintStyle.surfaceNS
         fill.withAlphaComponent(isEnabled ? (isHighlighted ? 0.76 : 1) : 0.45).setFill()
         shape.fill()
-        let focused = window?.firstResponder === self
+        let focused = isEnabled && window?.isKeyWindow == true && window?.firstResponder === self
         if focused || colors == nil {
-            (focused ? bezelColor ?? NSColor.keyboardFocusIndicatorColor : FileMintStyle.lineNS).setStroke()
-            shape.lineWidth = focused ? 1.5 : 0.7
-            shape.stroke()
+            let accent = colors?.text ?? FileMintTheme.shared.palette.accentNS
+            FileMintStyle.drawFieldOutline(in: bounds, radius: 6, accent: focused ? accent : nil)
         }
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 12, weight: .medium),

@@ -97,7 +97,7 @@ struct MenuIconControl: View {
         .popover(isPresented: $editing, arrowEdge: .trailing) {
             MenuIconEditor(customization: $customization, defaultSymbol: target.symbol,
                 defaultColors: target.colors, allowedRestrictedName: target.allowedRestrictedName,
-                language: language, style: style)
+                language: language, style: style).fileMintTheme()
         }
     }
 }
@@ -160,14 +160,14 @@ private struct MenuIconEditor: View {
                     else { Image(systemName: "questionmark.square.dashed").frame(width: 32, height: 32) }
                 }.accessibilityHidden(true)
                 TextField(MenuIconText.symbolName(language), text: $symbolName)
-                    .textFieldStyle(.roundedBorder).accessibilityIdentifier("menuIcon.symbolName")
+                    .accessibilityIdentifier("menuIcon.symbolName")
             }
             if preview == nil {
                 Text(isRestricted ? MenuIconText.restricted(language) : MenuIconText.unavailable(language))
                     .font(.caption).foregroundStyle(.red)
             }
             TextField(MenuIconText.search(language), text: $search)
-                .textFieldStyle(.roundedBorder).accessibilityIdentifier("menuIcon.catalogSearch")
+                .accessibilityIdentifier("menuIcon.catalogSearch")
                 .onChange(of: search) { _ in visibleCount = 88 }
             HStack {
                 Text(MenuIconText.catalog(language)).font(.caption).foregroundStyle(.secondary)

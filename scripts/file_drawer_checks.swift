@@ -1574,7 +1574,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             await $0.hasSavedDirectoryWriteAccess(at: folder)
         }
         let host = NSHostingView(rootView: FileDrawerSettingsPane(openDrawer: controller.show,
-            checkDiskRootAccess: checkFixtureGrant).environmentObject(settings))
+            checkDiskRootAccess: checkFixtureGrant).environmentObject(settings).fileMintTheme())
         host.sizingOptions = []
         owner.contentView = host
         // Activation at fixture startup is asynchronous. Establish the settings
@@ -1696,17 +1696,25 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             model.directory == focusFolder && !model.busy
         }
         model.query = "txt"
+        // The list can finish filtering while the controls are still behind
+        // the opening animation. Exercise the field after the live handoff.
         try await wait("The shortcut focus fixture did not show the filtered list") {
-            guard let content = opened.contentView else { return false }
+            guard let content = opened.contentView, opened.isKeyWindow,
+                  views(of: FileDrawerGenieTransition.self, in: content).isEmpty,
+                  views(of: NSTextField.self, in: content).contains(where: {
+                      $0.accessibilityIdentifier() == "drawer.filter" && $0.isEnabled && !$0.isHiddenOrHasHiddenAncestor
+                  }) else { return false }
             return !model.isSearching && model.visibleEntries.count == 2 &&
                 views(of: NSCollectionView.self, in: content).first?.numberOfItems(inSection: 0) == 2
         }
         guard let content = opened.contentView, let list = views(of: NSCollectionView.self, in: content).first,
               let filter = views(of: NSTextField.self, in: content).first(where: { $0.accessibilityIdentifier() == "drawer.filter" }),
-              let outline = views(of: FileDrawerSearchOutlineView.self, in: content).first,
-              opened.makeFirstResponder(filter), opened.firstResponder === filter.currentEditor(),
-              outline.isSearchFocused else {
-            throw failure("Could not leave the filter as the drawer's last responder")
+              let outline = views(of: FileDrawerSearchOutlineView.self, in: content).first else {
+            throw failure("Missing live drawer list, filter or outline")
+        }
+        try require(opened.makeFirstResponder(filter), "Drawer rejected the live filter as first responder")
+        try await wait("Could not leave the filter as the drawer's last responder") {
+            opened.firstResponder === filter.currentEditor() && outline.isSearchFocused
         }
         model.selectFirstSearchResult()
         try require(model.selection == [firstFile], "The refocus fixture had no selection to preserve")
@@ -2299,7 +2307,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         let host = NSHostingView(rootView: VStack {
             FileDrawerDimensionControls(axis: .horizontal)
             FileDrawerDimensionControls(axis: .vertical)
-        }.padding().environmentObject(settings))
+        }.padding().environmentObject(settings).fileMintTheme())
         host.sizingOptions = []
         owner.contentView = host
         NSApp.activate(ignoringOtherApps: true)

@@ -121,6 +121,7 @@ private struct AccentColorSetting: View {
         }
         .sheet(isPresented: $editing) {
             AccentColorEditor(initialColor: model.preferences.customAccentRGB.map(FileMintStyle.srgbColor) ?? palette.accentNS)
+                .fileMintTheme()
         }
     }
 }
@@ -156,7 +157,7 @@ private struct AccentColorEditor: View {
             HStack(spacing: 12) {
                 ColorPicker(model.text(.accentColor), selection: pickerColor, supportsOpacity: false)
                     .accessibilityIdentifier("accentEditor.color")
-                TextField("#RRGGBB", text: $hex).textFieldStyle(.roundedBorder)
+                TextField("#RRGGBB", text: $hex)
                     .font(.system(.body, design: .monospaced)).frame(width: 100)
                     .accessibilityLabel(model.text(.accentHexCode))
                     .accessibilityIdentifier("accentEditor.rgb")

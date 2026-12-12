@@ -24,6 +24,11 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   The footer keeps its split New File action and real Finder status visible,
   with a distinct symbol and text for each extension state.
   The prototype's sample content, wallpaper and preview navigation are review artifacts.
+- FileMint text inputs and custom focus indicators draw a single thin outline
+  inside the control, including at scroll edges. Match the File Drawer search
+  bar's 1.5-point accent stroke in the key window (2 points with Increase
+  Contrast), with a neutral field edge on blur. Keep the command palette's
+  borderless search, native text editing, keyboard navigation and system dialogs.
 - The template page uses one bordered workspace. A scrollable library shows
   the display name, extension, enabled state and applicable default indicator.
   A local All/Enabled/Disabled filter changes the displayed library only. Select

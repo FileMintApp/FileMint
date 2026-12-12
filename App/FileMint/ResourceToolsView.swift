@@ -116,15 +116,13 @@ private struct ResourceToolRow: View {
 }
 
 private struct ResourceToolRowStyle: ButtonStyle {
-    @Environment(\.fileMintPalette) private var palette
     @Environment(\.isFocused) private var focused
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(hovering || configuration.isPressed ? FileMintStyle.soft : Color.clear, in: Rectangle())
-            .overlay(Rectangle().strokeBorder(focused ? palette.accent : Color.clear, lineWidth: 1)
-                .allowsHitTesting(false))
+            .overlay(MintSelectionOutline(selected: false, focused: focused, radius: 0))
             .onHover { hovering = $0 }
     }
 }
@@ -350,7 +348,7 @@ struct ResourceToolsView: View {
         if model.tool == .resize {
             VStack(alignment: .leading, spacing: 9) {
                 inspectorLabel(text(.longestEdge))
-                TextField(text(.longestEdge), value: $model.options.longestEdge, format: .number.grouping(.never)).textFieldStyle(.roundedBorder)
+                TextField(text(.longestEdge), value: $model.options.longestEdge, format: .number.grouping(.never))
                 Text(label(.reduceWithoutUpscale)).font(.system(size: 10)).foregroundStyle(.secondary)
             }
         }
@@ -363,7 +361,7 @@ struct ResourceToolsView: View {
                     Text(text(.vertical)).tag(false); Text(text(.horizontal)).tag(true)
                 }.pickerStyle(.segmented).labelsHidden()
                 inspectorLabel(label(model.options.horizontal ? .pixelHeight : .pixelWidth))
-                TextField(label(.outputSize), value: $model.options.stitchEdge, format: .number.grouping(.never)).textFieldStyle(.roundedBorder)
+                TextField(label(.outputSize), value: $model.options.stitchEdge, format: .number.grouping(.never))
             }
         }
     }
@@ -375,8 +373,7 @@ struct ResourceToolsView: View {
                 if model.hasText || model.editedText != nil {
                     PlainTextEditor(text: Binding(get: { model.text }, set: { model.setEditedText($0) }), label: label(.textResult))
                         .font(.system(size: 12)).frame(minHeight: 245)
-                        .padding(7).background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 7))
-                        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
+                        .clipShape(RoundedRectangle(cornerRadius: 7))
                     Button(text(.copyText)) { model.copyText() }.buttonStyle(MintButtonStyle()).disabled(model.isRunning || !model.hasText)
                 } else { Text(text(.noText)).font(.system(size: 12)).foregroundStyle(.secondary) }
             } else {

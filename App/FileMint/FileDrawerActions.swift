@@ -148,6 +148,7 @@ extension FileDrawerModel {
         guard let window, !interacting else { return }
         let input = NSTextField(string: initial)
         input.frame.size = .init(width: 300, height: 24)
+        MintFocusOutline.install(on: input)
         input.setAccessibilityLabel(title)
         let alert = NSAlert()
         alert.messageText = title

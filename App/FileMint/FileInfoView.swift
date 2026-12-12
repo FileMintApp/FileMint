@@ -21,7 +21,7 @@ struct FileInfoView: View {
                         VStack(alignment: .leading, spacing: 9) {
                             Text(text(.expected)).font(.callout)
                             TextField(text(.expected), text: $model.expectedChecksum)
-                                .textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced))
+                                .font(.system(.body, design: .monospaced))
                                 .accessibilityIdentifier("fileInfo.expected")
                                 .disabled(model.choice == .all || model.isWorking)
                             Label(comparisonText, systemImage: comparisonSymbol)

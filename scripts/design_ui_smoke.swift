@@ -546,6 +546,15 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                     try await Task.sleep(for: .milliseconds(50))
                     content.layoutSubtreeIfNeeded()
                     let views = descendants(content)
+                    if kind == "text" {
+                        guard let editor = views.compactMap({ $0 as? FileMintTextView }).first,
+                              let scroll = editor.enclosingScrollView,
+                              let outline = scroll.subviews.first(where: { $0 is MintFocusOutline }) else {
+                            throw ResourceError.failed
+                        }
+                        try require(!scroll.bounds.isEmpty && outline.frame == scroll.bounds,
+                                    "The content focus outline must fit the visible editor")
+                    }
                     guard let cancel = views.compactMap({ $0 as? NSButton }).first(where: {
                         $0.title == FileMintStrings.text(.cancel, language: language)
                     }), let footer = cancel.superview?.superview else { throw ResourceError.failed }
@@ -1114,6 +1123,8 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                     let saved = store.load()
                     try await checkFilenameRuleEditor(templateID: sample.id, language: language, output: output)
                     try require(store.load() == saved, "Cancelling the filename editor changed saved preferences")
+                } else if pane == .favoriteLocations {
+                    try await checkFavoriteSearchFocus(in: view, output: output)
                 }
             }
         }
@@ -1188,19 +1199,102 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         print("PASS filename editor insertion, UTC example and cancellation in \(language.rawValue)")
     }
 
+    private func find(_ id: String, below node: NSObject, depth: Int = 0) -> NSObject? {
+        func attribute(_ key: String) -> Any? {
+            guard node.responds(to: NSSelectorFromString(key)) else { return nil }
+            return node.value(forKey: key)
+        }
+        if attribute("accessibilityIdentifier") as? String == id { return node }
+        guard depth < 30, let children = attribute("accessibilityChildren") as? [NSObject] else { return nil }
+        return children.lazy.compactMap { self.find(id, below: $0, depth: depth + 1) }.first
+    }
+
+    @discardableResult
+    private func clickSetting(_ id: String, in view: NSView) async throws -> NSRect {
+        guard let item = find(id, below: view), item.responds(to: NSSelectorFromString("accessibilityFrame")),
+              let frame = (item.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue else {
+            throw NSError(domain: "SettingsReview", code: 1, userInfo: [NSLocalizedDescriptionKey: "Missing \(id) frame"])
+        }
+        let point = window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
+        // Queue both events so a native editor can track through mouse-up.
+        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { throw ResourceError.failed }
+            NSApp.postEvent(event, atStart: false)
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        return view.convert(window.convertFromScreen(frame), from: nil)
+    }
+
+    private func checkFavoriteSearchFocus(in view: NSView, output: URL) async throws {
+        func failure(_ message: String) -> NSError {
+            NSError(domain: "FavoriteSearchFocus", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        for _ in 0..<50 where !window.isKeyWindow { try await Task.sleep(for: .milliseconds(20)) }
+        guard window.isKeyWindow else { throw failure("Settings window did not become key") }
+        let field = try await clickSetting("favorites.search", in: view)
+        // The accessibility frame can refer to the inner editor. Include the padding
+        // and measure from the neutral outline, independently of the backing scale.
+        let area = field.insetBy(dx: -7, dy: -7).integral
+        func capture() throws -> NSBitmapImageRep {
+            guard let image = view.bitmapImageRepForCachingDisplay(in: area) else { throw ResourceError.failed }
+            view.layoutSubtreeIfNeeded(); window.display(); view.cacheDisplay(in: area, to: image)
+            return image
+        }
+        let active = try capture()
+        try active.representation(using: .png, properties: [:])?.write(to:
+            output.appendingPathComponent("\(model.preferences.language.rawValue)-favorite-focus.png"))
+        guard window.isKeyWindow, let editor = window.firstResponder as? NSTextView,
+              editor.isEditable, editor.convert(editor.bounds, to: view).intersects(field) else {
+            let responder = window.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
+            throw failure("Favorite search editor missing. Key=\(window.isKeyWindow), responder=\(responder)")
+        }
+        guard window.makeFirstResponder(nil) else {
+            throw failure("Could not leave favorite search")
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        let neutral = try capture()
+        var accent: NSColor?
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            accent = FileMintTheme.shared.palette.accentNS.usingColorSpace(.sRGB)
+        }
+        guard let accent, window.firstResponder !== editor else { throw failure("Favorite search retained focus") }
+        func distance(_ a: NSColor, _ b: NSColor) -> CGFloat {
+            max(abs(a.redComponent - b.redComponent), abs(a.greenComponent - b.greenComponent),
+                abs(a.blueComponent - b.blueComponent))
+        }
+        let w = active.pixelsWide, h = active.pixelsHigh
+        let scale = CGFloat(w) / area.width
+        let width: CGFloat = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 2 : 1.5
+        for side in ["left", "right", "top", "bottom"] {
+            // Stop at the first edge, before the placeholder or insertion point.
+            func sample(_ image: NSBitmapImageRep, _ offset: Int) throws -> NSColor {
+                let x = side == "left" ? offset : side == "right" ? w - 1 - offset : w * 2 / 3
+                let y = side == "top" ? offset : side == "bottom" ? h - 1 - offset : h / 2
+                guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { throw ResourceError.failed }
+                return color
+            }
+            let outside = try sample(neutral, 0)
+            let offsets = 0..<Int(11 * scale)
+            guard let edge = try offsets.first(where: { try distance(sample(neutral, $0), outside) > 0.035 }),
+                  let start = try offsets.first(where: { try distance(sample(active, $0), accent) < 0.22 }),
+                  abs(start - edge) <= 1 else { throw failure("Missing or displaced \(side) search focus outline") }
+            let end = try (start..<Int(14 * scale)).first { try distance(sample(active, $0), accent) >= 0.22 }
+            guard let end, abs(CGFloat(end - start) - width * scale) <= 1,
+                  try distance(sample(neutral, start), sample(active, start)) > 0.05 else {
+                throw failure("Wrong or persistent \(side) search outline at pixel \(start), end \(String(describing: end)), scale \(scale)")
+            }
+        }
+        print("PASS favorite search: thin inset accent on all four edges and neutral on blur")
+    }
+
     private func checkTemplateInspector(store: FileMintPreferencesStore) async throws {
         func check(_ condition: Bool, _ message: String) throws {
             guard condition else { throw NSError(domain: "TemplateInspector", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: message]) }
-        }
-        func attribute(_ node: NSObject, _ key: String) -> Any? {
-            guard node.responds(to: NSSelectorFromString(key)) else { return nil }
-            return node.value(forKey: key)
-        }
-        func find(_ id: String, below node: NSObject, depth: Int = 0) -> NSObject? {
-            if attribute(node, "accessibilityIdentifier") as? String == id { return node }
-            guard depth < 30, let children = attribute(node, "accessibilityChildren") as? [NSObject] else { return nil }
-            return children.lazy.compactMap { find(id, below: $0, depth: depth + 1) }.first
         }
         guard let content = window.contentView, model.preferences.templates.count >= 2 else { throw ResourceError.failed }
         let first = model.preferences.templates[0].id
@@ -1210,16 +1304,7 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         try await Task.sleep(for: .milliseconds(200))
         try check(find("templates.\(first).edit", below: content) != nil, "Initial template did not populate the inspector")
         try check(find("templates.fullPreview", below: content) == nil, "Preview control shown with the feature off")
-        guard let row = find("templates.\(second).select", below: content),
-              let rect = (attribute(row, "accessibilityFrame") as? NSValue)?.rectValue else { throw ResourceError.failed }
-        let point = window.convertPoint(fromScreen: NSPoint(x: rect.midX, y: rect.midY))
-        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            guard let event = NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { throw ResourceError.failed }
-            NSApp.sendEvent(event)
-        }
-        try await Task.sleep(for: .milliseconds(100))
+        try await clickSetting("templates.\(second).select", in: content)
         try check(find("templates.\(first).edit", below: content) == nil, "Inspector still offered actions for the old selection")
         try check(find("templates.\(second).placement", below: content) != nil &&
                   find("templates.\(second).edit", below: content) != nil, "Inspector controls did not follow the selected template")

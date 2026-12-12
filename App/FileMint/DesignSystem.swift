@@ -39,6 +39,21 @@ enum FileMintStyle {
     static let line = Color(nsColor: lineNS)
     static let radius: CGFloat = 11
 
+    static func outlineWidth(focused: Bool, increased: Bool) -> CGFloat {
+        focused ? (increased ? 2 : 1.5) : (increased ? 1 : 0.7)
+    }
+
+    @MainActor static func drawFieldOutline(in bounds: NSRect, radius: CGFloat, accent: NSColor?) {
+        let increased = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let width = outlineWidth(focused: accent != nil, increased: increased)
+        let inset = width / 2
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset),
+                                xRadius: radius - inset, yRadius: radius - inset)
+        path.lineWidth = width
+        (accent ?? (increased ? mutedNS : lineNS)).setStroke()
+        path.stroke()
+    }
+
     /// The same format mark is used in settings, search, the drawer and the native draft.
     static func documentGlyph(_ suffix: String) -> NSImage {
         let format = String(suffix.prefix(5)).uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
@@ -236,6 +251,103 @@ private struct FileMintThemeModifier: ViewModifier {
     func body(content: Content) -> some View {
         let palette = theme.palette
         content.environment(\.fileMintPalette, palette).tint(palette.accent)
+            .textFieldStyle(MintTextFieldStyle())
+    }
+}
+
+private struct MintTextFieldStyle: TextFieldStyle {
+    func _body(configuration: TextField<_Label>) -> some View {
+        configuration.textFieldStyle(.plain).modifier(MintTextFieldFrame())
+    }
+}
+
+private struct MintTextFieldFrame: ViewModifier {
+    nonisolated init() {}
+
+    @Environment(\.fileMintPalette) private var palette
+    @Environment(\.controlActiveState) private var active
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.controlSize) private var size
+    @Environment(\.isEnabled) private var enabled
+    @FocusState private var editing: Bool
+
+    func body(content: Content) -> some View {
+        let focused = editing && enabled && active == .key
+        let increased = contrast == .increased
+        let shape = RoundedRectangle(cornerRadius: 6)
+        content.focused($editing)
+            .padding(.horizontal, 6).padding(.vertical, size == .large ? 6 : 4)
+            .background(Color(nsColor: .textBackgroundColor), in: shape)
+            .overlay(shape.strokeBorder(focused ? palette.accent : increased ? FileMintStyle.muted : FileMintStyle.line,
+                lineWidth: FileMintStyle.outlineWidth(focused: focused, increased: increased))
+                .allowsHitTesting(false).accessibilityHidden(true))
+    }
+}
+
+/// Keep AppKit's field editor, search buttons and scroll view intact. Only the
+/// focus indication changes, and it never extends past the control's bounds.
+final class MintFocusOutline: NSView {
+    private let radius: CGFloat
+    private var accent: NSColor?
+
+    static func install(on control: NSView, radius: CGFloat = 6) {
+        control.focusRingType = .none
+        let indicator = MintFocusOutline(frame: control.bounds, radius: radius)
+        indicator.autoresizingMask = [.width, .height]
+        indicator.setAccessibilityElement(false)
+        control.addSubview(indicator)
+    }
+
+    private init(frame: NSRect, radius: CGFloat) {
+        self.radius = radius
+        super.init(frame: frame)
+    }
+
+    required init?(coder: NSCoder) { nil }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        center.removeObserver(self)
+        guard let window else { return }
+        // A field can take focus before the first editing notification.
+        for name in [NSWindow.didUpdateNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            center.addObserver(self, selector: #selector(refresh), name: name, object: window)
+        }
+        // NSScrollView tiles its own subviews and can leave an autoresizing
+        // overlay at its initial zero size. Follow the viewport, not the text.
+        if let scroll = superview as? NSScrollView {
+            center.addObserver(self, selector: #selector(fitViewport), name: NSView.frameDidChangeNotification, object: scroll)
+            fitViewport()
+        }
+        refresh()
+    }
+
+    @objc private func fitViewport() {
+        if let superview { frame = superview.bounds }
+    }
+
+    @objc private func refresh() {
+        let next = isFocused ? FileMintTheme.shared.palette.accentNS : nil
+        if next != accent { accent = next; needsDisplay = true }
+    }
+
+    private var isFocused: Bool {
+        guard let window, window.isKeyWindow, let responder = window.firstResponder else { return false }
+        if let scroll = superview as? NSScrollView, let text = scroll.documentView as? NSTextView {
+            return text.isEditable && responder === text
+        }
+        guard let control = superview as? NSControl, control.isEnabled else { return false }
+        return responder === control || responder === control.currentEditor()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        // Bezeled controls supply their own neutral edge. Text editors have
+        // a borderless scroll view, so the same path draws both states.
+        guard accent != nil || superview is NSScrollView else { return }
+        let corner = superview is NSSearchField ? bounds.height / 2 : radius
+        FileMintStyle.drawFieldOutline(in: bounds, radius: corner, accent: accent)
     }
 }
 
@@ -244,24 +356,23 @@ struct MintButtonStyle: ButtonStyle {
     @Environment(\.fileMintPalette) private var palette
     @Environment(\.isEnabled) private var enabled
     @Environment(\.isFocused) private var focused
+    @Environment(\.controlActiveState) private var windowState
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var hovered = false
     func makeBody(configuration: Configuration) -> some View {
-        let border = contrast == .increased ? FileMintStyle.muted : FileMintStyle.line
+        let increased = contrast == .increased
+        let border = increased ? FileMintStyle.muted : FileMintStyle.line
+        let active = focused && enabled && windowState == .key
+        let edge = primary ? (hovered && enabled ? palette.onStrong.opacity(0.4) : Color.clear) : border
         configuration.label.font(.system(size: 12, weight: .medium))
             .padding(.horizontal, 11).padding(.vertical, 5).frame(minHeight: 28)
             .foregroundStyle(configuration.role == .destructive ? Color.red : primary ? palette.onStrong : FileMintStyle.ink)
             .background(primary ? palette.strong : hovered && enabled ? FileMintStyle.soft : FileMintStyle.surface,
                         in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(
-                primary ? (hovered && enabled ? palette.onStrong.opacity(0.4) : Color.clear) : border,
-                lineWidth: primary ? 1.5 : 0.7))
-            .overlay {
-                if focused && enabled {
-                    RoundedRectangle(cornerRadius: 9).stroke(palette.accent, lineWidth: contrast == .increased ? 2 : 1.5)
-                        .padding(-2).allowsHitTesting(false)
-                }
-            }
+                active ? (primary ? palette.onStrong : palette.accent) : edge,
+                lineWidth: FileMintStyle.outlineWidth(focused: active || primary, increased: increased))
+                .allowsHitTesting(false))
             .contentShape(RoundedRectangle(cornerRadius: 7))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
             .onHover { hovered = $0 }
@@ -282,16 +393,18 @@ struct MintRowFocusEffect: ViewModifier {
 struct MintSelectionOutline: View {
     @Environment(\.fileMintPalette) private var palette
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.controlActiveState) private var windowState
     let selected: Bool
     let focused: Bool
     let radius: CGFloat
 
     var body: some View {
-        if selected || focused {
+        let active = focused && windowState == .key
+        if selected || active {
             let increased = contrast == .increased
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(palette.accent.opacity(focused || increased ? 1 : 0.28),
-                              lineWidth: (focused ? 1.5 : 0.7) + (increased ? 0.5 : 0))
+                .strokeBorder(palette.accent.opacity(active || increased ? 1 : 0.28),
+                              lineWidth: FileMintStyle.outlineWidth(focused: active, increased: increased))
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
     }

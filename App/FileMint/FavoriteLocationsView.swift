@@ -92,7 +92,7 @@ struct FavoriteLocationsPane: View {
                 } else {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 8) {
-                            TextField(text(.searchPlaceholder), text: $query).textFieldStyle(.roundedBorder)
+                            TextField(text(.searchPlaceholder), text: $query)
                                 .accessibilityIdentifier("favorites.search")
                             Picker(text(.group), selection: $groupFilter) {
                                 Text(text(.allGroups)).tag(String?.none)
@@ -176,12 +176,12 @@ struct FavoriteLocationsPane: View {
         .sheet(item: $editing) { item in
             FavoriteEditorSheet(item: item, language: language) { name, group in
                 await performAndReport { try await favorites.updateDetails(item.id, name: name, group: group) }
-            }
+            }.fileMintTheme()
         }
         .sheet(isPresented: $editingGroup) {
             VStack(alignment: .leading, spacing: 17) {
                 Text(text(.moveToGroup)).font(.headline)
-                TextField(text(.group), text: $batchGroup).textFieldStyle(.roundedBorder)
+                TextField(text(.group), text: $batchGroup)
                 HStack {
                     Spacer()
                     Button(text(.cancel)) { editingGroup = false }
@@ -190,7 +190,7 @@ struct FavoriteLocationsPane: View {
                         editingGroup = false
                     }.buttonStyle(MintButtonStyle(primary: true))
                 }
-            }.padding(22).frame(width: 360)
+            }.padding(22).frame(width: 360).fileMintTheme()
         }
         .onChange(of: query) { _ in selected.removeAll() }
         .onChange(of: filter) { _ in selected.removeAll() }
@@ -313,8 +313,8 @@ private struct FavoriteEditorSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(FavoriteText.rename.text(language)).font(.headline)
-            TextField(FavoriteText.title.text(language), text: $name).textFieldStyle(.roundedBorder)
-            TextField(FavoriteText.group.text(language), text: $group).textFieldStyle(.roundedBorder)
+            TextField(FavoriteText.title.text(language), text: $name)
+            TextField(FavoriteText.group.text(language), text: $group)
             HStack {
                 Spacer()
                 Button(FavoriteText.cancel.text(language)) { dismiss() }

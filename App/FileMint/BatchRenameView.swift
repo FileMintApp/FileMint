@@ -247,7 +247,7 @@ struct BatchRenameView: View {
                        path: WritableKeyPath<BatchRenameRuleDraft, String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             fieldLabel(key)
-            TextField("", text: binding(rule, path)).textFieldStyle(.roundedBorder).controlSize(.large)
+            TextField("", text: binding(rule, path)).controlSize(.large)
                 .font(.system(size: 12))
                 .focused($focusedField, equals: RuleField(id: rule.id, label: key))
                 .accessibilityLabel(model.text(key))
@@ -276,7 +276,6 @@ struct BatchRenameView: View {
                                   label: model.text(.nameList), rejected: { model.rejectOversizedList() })
                 .frame(minHeight: 100, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(FileMintStyle.line, lineWidth: 1))
             Text(model.text(.listHint)).font(.system(size: 11)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }.padding(18)
@@ -539,6 +538,7 @@ private struct BatchRenameListEditor: NSViewRepresentable {
         editor.textContainer?.widthTracksTextView = true
         editor.delegate = context.coordinator
         scroll.documentView = editor
+        MintFocusOutline.install(on: scroll, radius: 8)
         return scroll
     }
     func updateNSView(_ scroll: NSScrollView, context: Context) {

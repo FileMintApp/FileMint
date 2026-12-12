@@ -27,6 +27,7 @@ struct PlainTextEditor: NSViewRepresentable {
         editor.textContainer?.widthTracksTextView = true
         editor.delegate = context.coordinator
         scroll.documentView = editor
+        MintFocusOutline.install(on: scroll, radius: 7)
         return scroll
     }
 

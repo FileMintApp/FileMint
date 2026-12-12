@@ -3,6 +3,34 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## Inset focus outlines — 2026-12-12
+
+In the primary checkout based on `bc86ddd` on arm64 macOS 27.2.1 with Xcode
+27.2, the isolated settings and favorite picker both filtered three samples
+to one by typing “Lake”. Clearing the picker, moving down and pressing Escape
+returned to the settings query. The first settings check could not confirm
+focus (`run.d0fu7nut`). After activating the settings window explicitly,
+`run.79jk8839` verified all four edges of the focused and unfocused field in
+Chinese/light and English/dark. Its drawer check stopped at filter focus.
+
+With the fixture waiting for the live controls after the opening animation,
+`run.wge5sqoj` passed the design and full drawer suites, including Command-F,
+Escape, key-window transfer, inline rename and Genie reversal. This run preceded
+the multiline editor viewport sizing fix.
+
+After that fix, unsigned Release compilation, batch rename, template workflow
+and default application passed. Office preview providers were unavailable.
+In `run.fzpoy9q9`, the design fixture verified the editor outline against its
+viewport and the Chinese search field, then failed to obtain the key window
+for English. A separate run (`run.4jkt_06z`) stopped at the dark appearance
+check. Direct interaction with the final English dark 960 × 680 fixture
+confirmed an intact search outline and one matching row after typing “Lake”.
+The resource suite lost activation at English compression. A focused run of
+compression, resize, stitch and OCR passed in both languages
+(`run.fzpoy9q9/resource-focus.log`). The final full design and resource suites
+remain unaccepted. Logs are under `build/native-checks.noindex/`. Installed
+Finder integration was outside this check.
+
 ## Filename rules and interface refresh — 2026-12-12
 
 In the primary checkout based on `a1a3eaa`, macOS 27.2.1 arm64 and Xcode 27.2,

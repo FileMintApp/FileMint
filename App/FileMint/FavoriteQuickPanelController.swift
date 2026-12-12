@@ -198,6 +198,8 @@ struct QuickSearchInputField: NSViewRepresentable {
             field.font = .systemFont(ofSize: 22, weight: .regular)
             (field.cell as? NSSearchFieldCell)?.searchButtonCell = nil
             field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        } else {
+            MintFocusOutline.install(on: field)
         }
         if let onAttach {
             onCreate?(field)

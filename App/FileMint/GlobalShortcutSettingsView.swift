@@ -113,7 +113,7 @@ private struct ShortcutRecorder: NSViewRepresentable {
     func makeNSView(context: Context) -> ShortcutRecorderButton {
         let button = ShortcutRecorderButton()
         button.bezelStyle = .rounded; button.controlSize = .small
-        button.focusRingType = .exterior
+        MintFocusOutline.install(on: button)
         button.target = button; button.action = #selector(ShortcutRecorderButton.beginRecording)
         updateNSView(button, context: context)
         return button
