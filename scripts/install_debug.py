@@ -21,6 +21,8 @@ BUILD_APP_NAME = "FileMint.bundle"
 APP_ID = "io.github.daigua.filemint"
 FINDER_ID = APP_ID + ".findersync"
 FINDER = Path("Contents/PlugIns/FileMintFinderSync.appex")
+FINDER_HOST = Path("/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder")
+FINDER_EXECUTABLE = FINDER / "Contents/MacOS/FileMintFinderSync"
 LSREGISTER = ("/System/Library/Frameworks/CoreServices.framework/Frameworks/"
               "LaunchServices.framework/Support/lsregister")
 DEVELOPER_ID_PREFIX = "Developer ID Application: "
@@ -117,21 +119,31 @@ def replace_bundle(staged, destination, previous_key, expected):
         raise
 
 
+@dataclass(frozen=True)
+class FinderRegistration:
+    path: Path
+    election: str
+    uuid: str
+
+
 def finder_registrations():
     listing = output("/usr/bin/pluginkit", "-m", "-A", "-D", "-v", "-i", FINDER_ID)
     entries = []
     for line in listing.splitlines():
         parts = line.split("\t")
         if len(parts) > 1 and parts[-1].startswith("/"):
-            entries.append((Path(parts[-1]), parts[0].strip()[0]))
+            election = parts[0].lstrip()[:1]
+            uuid = parts[1] if len(parts) > 2 else ""
+            entries.append(FinderRegistration(Path(parts[-1]), election, uuid))
     return entries
 
 
-def unregister_temporary(app, standalone_finder=None):
-    paths = {app / FINDER, standalone_finder}
-    for path, _ in finder_registrations():
-        if path in paths:
-            run("/usr/bin/pluginkit", "-r", path)
+def unregister_temporary(app, extra_finder=None):
+    paths = {app / FINDER, extra_finder}
+    for entry in finder_registrations():
+        if entry.path in paths:
+            run("/usr/bin/pluginkit", "-r", entry.path)
+            paths.remove(entry.path)
     if app.is_dir():
         try:
             output(LSREGISTER, "-u", app)
@@ -172,16 +184,21 @@ def backup_previous(record, previous):
     archive = record / "previous-FileMint.app.zip"
     run("bash", "scripts/make_zip.sh", APP, env=dict(os.environ, ZIP_PATH=str(archive)))
     with tempfile.TemporaryDirectory(prefix="check-backup.", dir=record) as temporary:
-        run("/usr/bin/ditto", "-x", "-k", archive, temporary)
+        extracted = Path(temporary) / APP.name
         restored = Path(temporary) / BUILD_APP_NAME
-        (restored.parent / APP.name).rename(restored)
-        verify_copy(restored, previous)
+        try:
+            run("/usr/bin/ditto", "-x", "-k", archive, temporary)
+            extracted.rename(restored)
+            verify_copy(restored, previous)
+        finally:
+            unregister_temporary(restored if restored.is_dir() else extracted, extracted / FINDER)
     print(f"Verified previous app backup at {archive}", flush=True)
 
 
-def process_ids(executable):
+def process_ids(executable, *, current_user=False):
     pattern = rf"^{re.escape(str(executable))}([[:space:]]|$)"
-    result = subprocess.run(["/usr/bin/pgrep", "-f", pattern], text=True, stdout=subprocess.PIPE)
+    user = ["-u", str(os.getuid())] if current_user else []
+    result = subprocess.run(["/usr/bin/pgrep", *user, "-f", pattern], text=True, stdout=subprocess.PIPE)
     if result.returncode == 1:
         return set()
     result.check_returncode()
@@ -197,31 +214,66 @@ def wait_for(check, seconds):
         time.sleep(0.5)
 
 
-def installed_finder_registration():
-    entries = finder_registrations()
-    return entries if len(entries) == 1 and entries[0][0] == APP / FINDER else []
+def finder_hosted_pids():
+    # Open and Save panels can run the same executable under a different host.
+    candidates = process_ids(APP / FINDER_EXECUTABLE)
+    hosts = process_ids(FINDER_HOST, current_user=True)
+    if not candidates or len(hosts) != 1:
+        return set()
+    result = subprocess.run(["/bin/launchctl", "print", f"pid/{hosts.pop()}"], text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if result.returncode:
+        return set()  # Finder can exit during inspection. Reload remains unverified.
+    hosted = set()
+    for line in result.stdout.splitlines():
+        fields = line.split()
+        if (len(fields) == 3 and fields[0].isdigit()
+                and (fields[2] == FINDER_ID or fields[2].startswith(FINDER_ID + "."))):
+            hosted.add(int(fields[0]))
+    return hosted & candidates
+
+
+def wait_for_finder(previous_pids):
+    # A single matching path can be an intermediate registration during replacement.
+    deadline = time.monotonic() + 10
+    last_entries = last_pids = None
+    registration_samples = process_samples = 0
+    while True:
+        entries = finder_registrations()
+        installed = len(entries) == 1 and entries[0].path == APP / FINDER
+        enabled = installed and entries[0].election == "+"
+        pids = finder_hosted_pids() if enabled else set()
+        registration_samples = registration_samples + 1 if entries == last_entries else 1
+        process_samples = process_samples + 1 if pids == last_pids else 1
+        last_entries, last_pids = entries, pids
+        stable = installed and registration_samples >= 3
+        reloaded = process_samples >= 3 and len(pids) == 1 and pids.isdisjoint(previous_pids)
+        if stable and (not enabled or reloaded):
+            return entries[0], reloaded
+        if time.monotonic() >= deadline:
+            if not stable:
+                paths = ", ".join(str(entry.path) for entry in entries) or "none"
+                raise InstallError(f"Expected one stable Finder extension at the installed path. Registrations: {paths}")
+            if len(pids) > 1:
+                raise InstallError(f"Finder is hosting {len(pids)} FileMint extension processes after installation.")
+            return entries[0], False
+        time.sleep(0.5)
 
 
 def launch_installed(previous_finder_pids, previous_election):
-    run(LSREGISTER, "-f", APP)
-    # Launch Services may discover the embedded extension only at first launch.
+    # Replacement can already trigger discovery. Forcing re-registration here
+    # races Finder's reload. First launch also discovers a new extension.
     run("/usr/bin/open", "-a", APP)
     if not wait_for(lambda: process_ids(APP / "Contents/MacOS/FileMint"), 15):
         raise InstallError(f"Launch did not produce a running FileMint at {APP}")
     print(f"Running FileMint at {APP}", flush=True)
 
-    registration = wait_for(installed_finder_registration, 10)
-    if not registration:
-        registered = ", ".join(str(path) for path, _ in finder_registrations()) or "none"
-        raise InstallError(f"Expected one Finder extension at the installed path. Registrations: {registered}")
-    extension_path, election = registration[0]
-    print(f"Finder extension registered at {extension_path}", flush=True)
-    if previous_election in ("+", "-") and previous_election != election:
+    registration, reloaded = wait_for_finder(previous_finder_pids)
+    print(f"Finder extension registered at {registration.path}", flush=True)
+    if previous_election in ("+", "-") and previous_election != registration.election:
         print("Finder extension election changed. Check the system's Finder Extensions setting.", file=sys.stderr)
-    if election == "+":
-        pids = wait_for(lambda: process_ids(extension_path / "Contents/MacOS/FileMintFinderSync")
-                        - previous_finder_pids, 10)
-        print("Finder extension process reloaded." if pids else
+    if registration.election == "+":
+        print("Finder extension process reloaded." if reloaded else
               "Finder extension is enabled. Reload of its process is still unverified.", flush=True)
 
 
@@ -232,8 +284,7 @@ def install(record):
         run("/usr/bin/codesign", "--verify", "--deep", "--strict", APP)
         previous = signatures(APP)
     identity = signing_identity(previous)
-    previous_election = dict(finder_registrations()).get(APP / FINDER)
-    finder_executable = APP / FINDER / "Contents/MacOS/FileMintFinderSync"
+    previous_election = next((entry.election for entry in finder_registrations() if entry.path == APP / FINDER), None)
 
     with tempfile.TemporaryDirectory(prefix=".filemint-debug.", dir=APP.parent) as temporary:
         staged = Path(temporary) / BUILD_APP_NAME
@@ -254,7 +305,7 @@ def install(record):
             run("/usr/bin/xcrun", "swift", "scripts/quit_for_debug_install.swift", APP_ID, APP)
             if process_ids(APP / "Contents/MacOS/FileMint"):
                 raise InstallError("FileMint is still running. Finish its work and quit before retrying.")
-            previous_finder_pids = process_ids(finder_executable)
+            previous_finder_pids = process_ids(APP / FINDER_EXECUTABLE)
             if previous:
                 verify_copy(APP, previous)
             replace_bundle(staged, APP, previous_key, expected)

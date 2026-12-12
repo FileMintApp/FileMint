@@ -30,9 +30,12 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   Respect normal FileMint termination and leave the previous app installed if
   it declines to quit. Replace the bundle atomically and restore the prior
   bundle if installed signature verification fails before launch. Clean up the
-  current run's temporary registrations, open only the installed app, then
-  verify the resulting Finder registration. Launch can trigger discovery of the
-  embedded extension. Finder enablement remains under macOS user control.
+  current run's temporary registrations, including backup verification copies.
+  Open only the installed app once, without forcing a second registration.
+  Launch can trigger discovery of the embedded extension. Verify that one
+  registration settles at the installed path and report duplicate instances
+  hosted by Finder separately from Open and Save panel processes. Finder
+  enablement remains under macOS user control.
   This workflow is local to the development Mac.
 
 ## Distribution
