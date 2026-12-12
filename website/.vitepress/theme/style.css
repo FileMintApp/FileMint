@@ -184,6 +184,25 @@
 }
 .search-capture img,.editor-shot img,.tool-capture img { border-radius: 12px; box-shadow: var(--elevation); }
 .search-capture img { width: 100%; }
+.preview-story { border-bottom: 1px solid var(--line); }
+.preview-story .section-intro :is(h2,p:not(.overline)) { margin: 0; border: 0; padding: 0; }
+.preview-links ul {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18.5rem), 1fr));
+  gap: 28px 36px; margin: 0; padding: 0;
+}
+.mint-home .preview-links li {
+  border-block-start: 1px solid var(--line); margin: 0; padding-block-start: 12px;
+  font-size: .96rem; line-height: 1.75; color: var(--muted); text-wrap: pretty;
+}
+.preview-links li > a {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-block-size: 44px; margin-block-end: 4px; color: var(--site-highlight);
+  font-size: 1.125rem; line-height: 1.35; letter-spacing: -.02em;
+}
+.preview-links li > a::after { content: '↗' / ''; flex: none; }
+.preview-links li > a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.preview-links li > a strong { font-weight: 650; }
+.preview-links li code { font: .9em/1.5 var(--vp-font-family-mono); color: var(--ink); }
 .filename-story { grid-template-columns: 1fr 1fr; gap: 9%; }
 .editor-shot {
   display: grid; place-items: center; border-radius: 26px; padding: 48px 8%;
@@ -284,7 +303,7 @@
 @media (min-width: 768px) and (max-width: 895px) {
   .VPNavBar .wrapper { padding-inline: 18px; }
   .VPNavBar .VPNavBarSearch { padding-inline-start: 12px; }
-  .VPNavBar .VPNavBarMenuLink { padding-inline: 8px; }
+  .VPNavBar .VPNavBarMenuLink { padding-inline: 6px; font-size: 13px; }
   .VPNavBar .VPNavBarMenuLink[href$='#download'] { margin-inline-start: 4px; padding-inline: 12px; }
 }
 @media (max-width: 900px) {

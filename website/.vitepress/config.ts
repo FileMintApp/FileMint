@@ -98,6 +98,8 @@ export default defineConfig({
         nav: [
           { text: 'FileDraw', link: '/#file-drawer' },
           { text: '快捷搜索', link: '/#quick-search' },
+          // Use native fragment navigation so Tab continues at the first guide link.
+          { text: '开发预览', link: '/#development-preview', target: '_self' },
           { text: '工具箱', link: '/#features' },
           { text: '在线体验', link: '/filedraw-demo' },
           { text: '帮助', items: [
@@ -122,6 +124,7 @@ export default defineConfig({
         nav: [
           { text: 'FileDraw', link: '/en/#file-drawer' },
           { text: 'Quick Search', link: '/en/#quick-search' },
+          { text: 'Preview', link: '/en/#development-preview', target: '_self' },
           { text: 'Toolkit', link: '/en/#features' },
           { text: 'Live demo', link: '/en/filedraw-demo' },
           { text: 'Help', items: [

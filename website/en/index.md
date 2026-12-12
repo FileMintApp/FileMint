@@ -2,10 +2,16 @@
 layout: home
 titleTemplate: false
 title: FileMint — FileDraw for macOS and a toolkit for Finder
-description: Preview FileDraw at the screen edge, then explore Finder file creation, reusable templates, batch renaming and local image tools in the native macOS app.
+description: Browse with FileDraw, create files in Finder and edit images on your Mac. Preview collections, project variables, QR scanning and multi-size exports in development.
 ---
 
 <LandingPage lang="en">
+
+<template #preview>
+
+<!--@include: ../../README.md#preview-->
+
+</template>
 
 <div class="roadmap-todos">
 
@@ -14,3 +20,5 @@ description: Preview FileDraw at the screen edge, then explore Finder file creat
 </div>
 
 </LandingPage>
+
+<!--@include: ../index.md#preview-links-->

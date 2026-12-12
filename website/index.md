@@ -2,10 +2,16 @@
 layout: home
 titleTemplate: false
 title: FileMint — 屏幕边缘的 FileDraw 文件抽屉与 Finder 工具箱
-description: 用 FileDraw 在当前 App 上方找文件、快速查看并拷贝路径。在 Finder 右键新建文档、批量改名，或在 Mac 上处理图片。附实机演示与使用指南。
+description: 用 FileDraw 从屏幕边缘查看文件，在 Finder 新建文档、批量改名，在 Mac 上处理图片。观看实机演示，了解跨文件夹收集、项目变量、二维码扫描和多尺寸导出的开发预览。
 ---
 
 <LandingPage lang="zh">
+
+<template #preview>
+
+<!--@include: ../README.zh-CN.md#preview-->
+
+</template>
 
 <div class="roadmap-todos">
 
@@ -14,3 +20,12 @@ description: 用 FileDraw 在当前 App 上方找文件、快速查看并拷贝�
 </div>
 
 </LandingPage>
+
+<!-- #region preview-links -->
+[drawer-collection]: ./guide#drawer-collection
+[rename-presets]: ./guide#rename-presets
+[resize-sets]: ./guide#resize-sets
+[project-variables]: ./guide#project-variables
+[scan-qr-code]: ./guide#scan-qr-code
+[external-disks]: ./guide#external-disks
+<!-- #endregion preview-links -->

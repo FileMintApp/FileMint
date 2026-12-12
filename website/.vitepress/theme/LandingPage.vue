@@ -189,7 +189,7 @@ const productIcon = withBase('/apple-touch-icon.png')
         <div><p class="overline">FileDraw</p>
           <h2>{{ t('拉开抽屉，', 'A folder that') }}<em>{{ t('就地预览。', ' comes to you.') }}</em></h2>
         </div>
-        <p>{{ t('在「扩展功能 → 文件抽屉」中开启 FileDraw，选择并授权文件夹。只要 FileMint 正在运行，按 ⌃⌥D 就能在当前 App 上方打开它。', 'FileDraw starts off. Enable it in Extensions → File Drawer and authorize a folder. While FileMint is running, press ⌃⌥D to open it over your current app.') }}</p>
+        <p>{{ t('FileDraw 默认关闭。在「扩展功能 → 文件抽屉」中开启，选择并授权文件夹。FileMint 运行时，按 ⌃⌥D 就能在当前 App 上方打开它。', 'FileDraw starts off. Enable it in Extensions → File Drawer and authorize a folder. While FileMint is running, press ⌃⌥D to open it over your current app.') }}</p>
       </header>
       <div class="watch-grid">
         <figure id="file-drawer-demo" class="film">
@@ -238,14 +238,26 @@ const productIcon = withBase('/apple-touch-icon.png')
       </div>
     </section>
 
+    <section class="section-band wrap preview-story">
+      <header id="development-preview" class="section-intro">
+        <div><p class="overline">{{ t('开发预览', 'Development preview') }}</p>
+          <h2 id="preview-heading">{{ t('收齐素材，', 'Gather your files.') }}<br><em>{{ t('整理好再交付。', 'Get them ready.') }}</em></h2>
+        </div>
+        <p>{{ t('以下功能仅在开发版中提供，正式版 DMG 和 Homebrew 安装包暂未包含。选择一项查看操作步骤。', 'These tools are in development builds only. The stable DMG and Homebrew package don’t include them yet. Choose a task for instructions.') }}</p>
+      </header>
+      <nav class="preview-links" aria-labelledby="preview-heading">
+        <slot name="preview" />
+      </nav>
+    </section>
+
     <section id="filename-rules" class="section-band wrap filename-story">
       <button type="button" class="editor-shot" @click="enlarge(rulePhoto)" :aria-label="rulePhoto.alt">
         <img v-bind="rulePhoto" loading="lazy">
       </button>
       <div class="chapter-copy">
-        <p class="overline">{{ t('文件名规则 · 开发预览', 'Filename rules · In development') }}</p>
+        <p class="overline">{{ t('文件名规则 · 开发预览', 'Filename rules · Development preview') }}</p>
         <h2>{{ t('新建一份简报，', 'Start with') }}<br><em>{{ t('文件名也填好了。', 'a better name.') }}</em></h2>
-        <p>{{ t('为文本、Word 或 Excel 模板设好项目名和日期。创建时可以临时换项目，也可以直接改文件名。日期和年份使用 UTC。', 'Set a project and date for a text, Word or Excel template. Change the project for one draft or type a different name. Dates and years use UTC.') }}</p>
+        <p>{{ t('在文本、Word 或 Excel 模板的文件名里插入项目名、日期或年份。创建时可以临时换项目，也可以直接改文件名。日期和年份使用 UTC。', 'Use the project name, date or year in a text, Word or Excel template’s filename. Change the project for one draft or type a different name. Dates and years use UTC.') }}</p>
         <div class="rule-output">
           <code v-pre>{{project}}-{{date}}.md</code>
           <span><AppIcon name="arrow" />{{ t('海岸手记', 'Coastal Journal') }}-2026-01-01.md</span>
@@ -259,7 +271,7 @@ const productIcon = withBase('/apple-touch-icon.png')
       <div class="chapter-copy">
         <p class="overline">{{ t('开发预览', 'Development preview') }}</p>
         <h2 id="project-heading">{{ t('项目目录，', 'New project,') }}<br><em>{{ t('一次建好。', 'familiar folders.') }}</em></h2>
-        <p>{{ t('以下四项可在开发版中使用，正式版下载暂未包含。', 'These four workflows are available in development builds. The stable download does not include them yet.') }}</p>
+        <p>{{ t('把常用的文件夹、简报和预算表存成一套结构。开启项目变量，填一次客户名和日期，就能预览整套路径和起始文本。', 'Save a folder structure with a brief and a budget sheet. Turn on project variables, enter the client and date once, then preview the paths and starter text together.') }}</p>
         <a class="text-link" :href="guide('project-folders', 'project-folders')">{{ t('查看项目目录示例', 'See a sample project') }} ↗</a>
         <button class="library-shot" type="button" @click="enlarge(libraryPhoto)" :aria-label="t('放大模板库截图', 'Enlarge template library screenshot')">
           <img v-bind="libraryPhoto" loading="lazy">
@@ -302,7 +314,7 @@ const productIcon = withBase('/apple-touch-icon.png')
 
     <section id="privacy" class="privacy-band"><div class="wrap privacy-layout">
       <div><p class="overline">{{ t('隐私与权限', 'Privacy & permissions') }}</p><h2>{{ t('文件留在你的 Mac。', 'Your files stay on your Mac.') }}</h2></div>
-      <div><p>{{ t('新建、批量改名、图片处理与 OCR 都在本机完成。只有你选择粘贴时，FileMint 才读取剪贴板；只有打开目录时，抽屉才列出其中的文件。', 'Creation, batch renaming, image processing and OCR run locally. FileMint reads the clipboard when you choose a paste action and lists a folder’s contents when you open it in the drawer.') }}</p>
+      <div><p>{{ t('新建文件、批量改名、图片处理与 OCR 都在本机完成。FileMint 只在你粘贴或选择从剪贴板新建时读取剪贴板。抽屉按需列出你打开的文件夹。', 'Creation, batch renaming, image processing and OCR run locally. FileMint reads the clipboard only when you paste or create a file from it. FileDraw lists folders as you open them.') }}</p>
         <p>{{ t('无需账号，也不收集使用分析。自动更新检查默认开启，每七天最多一次。你可以在「通用」关闭，也可以自行决定何时下载。', 'No account or usage analytics. Automatic update checks run at most once a week. You can switch them off in General and choose when to download.') }}</p>
         <a class="text-link" :href="page('privacy')">{{ t('阅读隐私说明', 'Read the privacy policy') }} ↗</a>
       </div>

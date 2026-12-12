@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Keep a project folder at the edge of your Mac.</strong><br>
   Pull out FileDraw to check a reference while you write.<br>
-  Start your next document from a template, right in Finder.
+  Create a brief from a template in Finder, rename photos in batches and resize copies for the web.
 </p>
 <p align="center">
   <a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>Download for Mac</strong></a> &nbsp; · &nbsp;
@@ -27,7 +27,7 @@
   <a href="https://filemintapp.github.io/FileMint/en/">Website</a> &nbsp; · &nbsp;
   <a href="#install-filemint">Install</a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/en/guide.html">User guide</a> &nbsp; · &nbsp;
-  <a href="#filename-rules">Development preview</a> &nbsp; · &nbsp;
+  <a href="#development-preview">Development preview</a> &nbsp; · &nbsp;
   <a href="https://github.com/FileMintApp/FileMint/issues">Feedback</a>
 </p>
 
@@ -44,8 +44,6 @@ brew install --cask filemintapp/tap/filemint
 [Installation guide](https://filemintapp.github.io/FileMint/en/install.html) &nbsp; · &nbsp; [Intel Macs, older releases and download verification](docs/INSTALL.md)
 
 ## FileDraw
-
-> **Development preview · Collect across folders.** Press ⇧⌘S on a selection, then add items from other folders. Open a new destination and choose **Copy Here**. Closing the drawer clears references and keeps the originals. [Use the collection](https://filemintapp.github.io/FileMint/en/guide.html#drawer-collection)
 
 **Look something up without losing your place.** Pin the drawer beside your document. Browse a project folder, scan a few photos with Quick Look and copy the path of the one you want.
 
@@ -108,55 +106,9 @@ Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd> in FileMint to search creation 
 
 [Create a file in Finder](https://filemintapp.github.io/FileMint/en/new-file.html) &nbsp; · &nbsp; [Reuse Word and Excel templates](https://filemintapp.github.io/FileMint/en/guide.html#create-word-excel-in-finder)
 
-## Filename rules
-
-> **Development preview** · This feature is not in the stable download yet.
-
-Give a text or Office template a naming pattern. For a project called Coastal Journal, `{{project}}-{{date}}.md` becomes **Coastal Journal-2026-01-01.md** on January 1, 2026 UTC.
-
-<p align="center">
-  <a href="website/public/images/current/filename-rule-en.png"><img src="website/public/images/current/filename-rule-en.png" width="560" alt="Template editor with Date, Year and Project insertion controls, a default project and a live filename example"></a>
-</p>
-
-Both `{{date}}` and `{{year}}` use UTC. Set a default `{{project}}` or enter one for a single draft. If the project is missing, Finder opens the draft so you can fill it in and confirm. Type a complete filename to override the rule for that file. [Explore filename rules](https://filemintapp.github.io/FileMint/en/guide.html#filename-rules)
-
-## Project folders and templates
-
-> **Development preview** · These four workflows are available in development builds. The stable download does not include them yet.
-
-<p align="center">
-  <a href="website/public/images/current/library-en.png"><img src="website/public/images/current/library-en.png" width="54%" alt="Template library with search, a group filter and the pinned Project Brief"></a>
-  &nbsp;
-  <a href="website/public/images/current/project-folders-en.png"><img src="website/public/images/current/project-folders-en.png" width="40%" alt="Project folder editor with an Assets folder and a Markdown starter file"></a>
-</p>
-
-<!-- #region roadmap -->
-<div class="roadmap-group">
-
-### Set up a project
-
-- [x] **Project folder templates** — Save a structure in **Templates & Types → Project Folders**. Name the project, review it, then create the `Assets` folder, `Notes/Brief.md` and `Budget.xlsx` together. If the name is taken, the existing project stays intact. Enable project variables to reuse the client, project name and date across paths and starter text.
-- [x] **Custom template groups and pinned templates** — Assign a group in the editor. Search by name or extension and pin frequent choices. Pin order is independent of the Finder menu.
-
-</div>
-<div class="roadmap-group">
-
-### Create your first file
-
-- [x] **In-app first-file walkthrough** — Check Finder status, authorize a folder and see the result in **General**. Resume later or start a draft directly in FileMint.
-- [x] **Recovery guidance for failed creation** — If a folder disappears, saved access fails or a disk fills up, follow the suggested steps or change the destination. Your draft stays in the panel.
-
-</div>
-<!-- #endregion roadmap -->
-
-[Project example and limits](https://filemintapp.github.io/FileMint/en/guide.html#project-folders) · [Recover a draft](https://filemintapp.github.io/FileMint/en/guide.html#creation-recovery) · [Implementation and acceptance (Chinese)](docs/ROADMAP.md)
-
 ## Organize and verify files
 
 **Give a photo series consistent names.** [Batch Rename](https://filemintapp.github.io/FileMint/en/guide.html#batch-rename) previews old and new names side by side, protects extensions and blocks conflicts. You can undo the last successful batch. Select 2–1,000 files or folders in one folder on a local, writable APFS volume.
-
-> **Development preview · Prepare a batch for delivery**
-> Save a client’s naming rules and sort order under **Rules → Presets**. Load them for the next batch and review the new names. In **Resize Image → Size sets**, choose **Web** to export 480, 960 and 1920 px copies in one run. Smaller images stay at their original size, with one copy per distinct longest edge.
 
 **Check a download.** [File Info](https://filemintapp.github.io/FileMint/en/guide.html#file-info-and-checksums) shows metadata first. Choose **Calculate** to get a SHA-256 checksum, then copy it or compare it with the publisher’s value.
 
@@ -174,11 +126,74 @@ Both `{{date}}` and `{{year}}` use UTC. Set a default `{{project}}` or enter one
 
 Batch Rename, File Info and Copy File Contents are off by default. Enable them in **Extensions → File & Folder Tools**. You can use image tools directly in FileMint or turn on their Finder menu separately.
 
+## Development preview
+
+These features are available in development builds only. The stable DMG and Homebrew package don’t include them yet. Follow each link for instructions.
+
+<!-- #region preview -->
+- [**Collect across folders**][drawer-collection] Press ⇧⌘S in FileDraw to collect files. Drag them into Finder or choose **Copy Here** in another folder. Closing the drawer clears the collection and keeps the originals.
+- [**Reuse rename presets**][rename-presets] Save a numbering rule and sort order. Load the preset for your next batch of photos and review names like `Coast-001.jpg` before you rename them.
+- [**Export multiple image sizes**][resize-sets] Choose **Web** in Resize Image for copies with longest edges of 480, 960 and 1920 px. FileMint never enlarges an image and exports each resulting size just once.
+- [**Use project variables**][project-variables] Enter a client, project and date once to fill in folder names, filenames and starter text. Word and Excel documents keep their original contents.
+- [**Scan QR codes in images**][scan-qr-code] Enable Scan QR Code in File & Folder Tools, then right-click images in Finder. Scan locally and copy individual results grouped by image. Links never open automatically.
+- [**External disk menus**][external-disks] Enable this option in Finder & Folders to see FileMint menus when you connect a supported drive. File access still requires permission.
+<!-- #endregion preview -->
+
+[drawer-collection]: https://filemintapp.github.io/FileMint/en/guide.html#drawer-collection
+[rename-presets]: https://filemintapp.github.io/FileMint/en/guide.html#rename-presets
+[resize-sets]: https://filemintapp.github.io/FileMint/en/guide.html#resize-sets
+[project-variables]: https://filemintapp.github.io/FileMint/en/guide.html#project-variables
+[scan-qr-code]: https://filemintapp.github.io/FileMint/en/guide.html#scan-qr-code
+[external-disks]: https://filemintapp.github.io/FileMint/en/guide.html#external-disks
+
+## Filename rules
+
+> **Development preview** · This feature is not in the stable download yet.
+
+Give a text or Office template a naming pattern. For a project called Coastal Journal, `{{project}}-{{date}}.md` becomes **Coastal Journal-2026-01-01.md** on January 1, 2026 UTC.
+
+<p align="center">
+  <a href="website/public/images/current/filename-rule-en.png"><img src="website/public/images/current/filename-rule-en.png" width="560" alt="Template editor with Date, Year and Project insertion controls, a default project and a live filename example"></a>
+</p>
+
+Both `{{date}}` and `{{year}}` use UTC. Set a default `{{project}}` or enter one for a single draft. If the project is missing, Finder opens the draft so you can fill it in and confirm. Type a complete filename to override the rule for that file. [Explore filename rules](https://filemintapp.github.io/FileMint/en/guide.html#filename-rules)
+
+## Project folders and templates
+
+> **Development preview** · The following project setup and creation tools are available in development builds only.
+
+<p align="center">
+  <a href="website/public/images/current/library-en.png"><img src="website/public/images/current/library-en.png" width="54%" alt="Template library with search, a group filter and the pinned Project Brief"></a>
+  &nbsp;
+  <a href="website/public/images/current/project-folders-en.png"><img src="website/public/images/current/project-folders-en.png" width="40%" alt="Project variables enabled in the editor, with the project name as the root and rows for Assets and README.md"></a>
+</p>
+
+<!-- #region roadmap -->
+<div class="roadmap-group">
+
+### Set up a project
+
+- [x] **Project folder templates** — Save a structure in **Templates & Types → Project Folders**. Review it, then create the `Assets` folder, `Notes/Brief.md` and `Budget.xlsx` together. Existing projects stay intact.
+- [x] **Custom template groups and pinned templates** — Assign a group in the editor. Search by name or extension and pin frequent choices. Pin order is independent of the Finder menu.
+
+</div>
+<div class="roadmap-group">
+
+### Create your first file
+
+- [x] **In-app first-file walkthrough** — Check Finder status, authorize a folder and see the result in **General**. Resume later or start a draft directly in FileMint.
+- [x] **Recovery guidance for failed creation** — If a folder disappears, saved access fails or a disk fills up, follow the suggested steps or change the destination. Your draft stays in the panel.
+
+</div>
+<!-- #endregion roadmap -->
+
+[Project example](https://filemintapp.github.io/FileMint/en/guide.html#project-folders) · [Organize templates](https://filemintapp.github.io/FileMint/en/guide.html#template-library) · [First file](https://filemintapp.github.io/FileMint/en/guide.html#first-file) · [Recover a draft](https://filemintapp.github.io/FileMint/en/guide.html#creation-recovery) · [Implementation and acceptance (Chinese)](docs/ROADMAP.md)
+
 ## Privacy
 
 FileMint needs no account and collects no analytics. File creation, imported Office templates, checksums and image processing stay on your Mac. FileDraw reads folders as you open them. FileMint reads the clipboard only when you request a paste or clipboard action. Review saved folder permissions in **File Access**.
 
-The Finder extension runs offline. By default, the running app checks GitHub for release information at most once every seven days. Turn automatic checks off in **General** if you prefer. You decide when to download an update. [Privacy policy](PRIVACY.md)
+The Finder extension runs offline. By default, the running app checks GitHub for release information at most once every seven days. Turn automatic checks off in **General** if you prefer. You decide when to download an update. [Privacy guide](https://filemintapp.github.io/FileMint/en/privacy.html) · [Privacy policy](PRIVACY.md)
 
 ## Source, license and credits
 

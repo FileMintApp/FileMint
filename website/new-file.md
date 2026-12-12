@@ -45,3 +45,11 @@ import { LATEST_RELEASE_URL } from './.vitepress/theme/release.mjs'
 右键选择 **Word 文档** 或 **Excel 工作簿**，即可创建空白文档或含一个空白工作表的工作簿。两项在全新安装时默认启用。生成这些文件无需安装 Microsoft Office。
 
 也可以在 **模板与类型 → 管理 → 导入文档模板…** 导入自己的 `.docx` 或 `.xlsx`。FileMint 会在本机保存模板副本，下次右键新建时沿用它的内容和格式。[查看文档模板用法](./guide#create-word-excel-in-finder)
+
+## 从一份简报到整个项目
+
+<p class="doc-preview">开发预览 · 以下功能尚未包含在正式版中</p>
+
+只需要一份简报时，给模板设置[文件名规则](./guide#filename-rules)。从 Finder 选择它，文件名就能带上项目名和 UTC 日期。缺少项目名时会先打开草稿，等你填好再创建。
+
+还需要资料目录和预算表时，在 FileMint 的 **模板与类型 → 项目目录** 保存[项目目录模板](./guide#project-folders)。开启[项目变量](./guide#project-variables)，输入客户和项目名，预览路径和起始文本后一次创建。

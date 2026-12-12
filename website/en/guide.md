@@ -1,6 +1,6 @@
 ---
 title: FileMint User Guide
-description: Browse files in FileDraw, create documents in the current Finder folder and find templates with Quick Search. Includes keyboard shortcuts, batch renaming and image tools.
+description: Set up FileDraw and Finder, create files and edit images. Learn how to try collections, project variables, rename presets, size sets, QR scanning and external disk menus in development builds.
 pageClass: guide-page
 ---
 
@@ -21,15 +21,16 @@ import { withBase } from 'vitepress'
 
 Open a folder from the edge of your screen, start a document in Finder or find a template from the keyboard. Pick a task to get started.
 
-<small class="doc-build-note">Some screenshots show the development build with example files and settings. Your installed version may look different.</small>
+<small class="doc-build-note">Some screenshots show development builds with sample files and settings. Features marked “Development preview” are not yet in the stable release. <a href="./#development-preview">Explore the preview</a></small>
 
 <nav class="doc-jumps" aria-label="Common tasks">
   <a href="#file-drawer">Browse files</a>
   <a href="#complete-the-first-time-setup">Set up Finder</a>
   <a href="#save-reusable-templates">Save templates</a>
-  <a href="#project-folders">Project preview</a>
+  <a href="#project-folders">Project folders</a>
   <a href="#batch-rename">Rename in bulk</a>
   <a href="#process-images-and-extract-text">Edit images</a>
+  <a href="#scan-qr-code">Scan QR codes</a>
   <a href="#if-something-is-not-working">Troubleshoot</a>
 </nav>
 
@@ -58,13 +59,15 @@ Choose an edge or a corner under **File Drawer → Appearance → Screen positio
 
 ### Collect items across folders {#drawer-collection}
 
-<p class="doc-preview">Development preview · Temporary collection</p>
+<p class="doc-preview">Development preview · Available in FileDraw on Mac only. The web demo uses sample files without a collection.</p>
 
 1. In the file list, select items and press ⇧⌘S or choose **Add to Collection**. Visit another folder and add more. Click the count at the bottom to review names and source folders. Pin the drawer to keep it open when switching windows.
 2. To copy into Finder, open the destination folder. Grab the **Drag All** handle at the bottom of the drawer and drop it on an empty spot in the Finder window. The originals and the collection stay in place.
 3. To copy within the drawer, browse to another folder and choose **Copy Here** (two documents in narrow drawers). Resolve duplicate names, occupied destinations or changed sources before copying. Completed copies leave the collection. Unfinished items stay available.
 
 Collect up to 100 available local files or ordinary folders. Repeated additions count once. Links, aliases, packages and undownloaded items are excluded. Closing the drawer clears the collection. Removing items or clearing the collection leaves the originals untouched.
+
+**Waiting for a download?** Leave Downloads open in the development build. FileDraw refreshes the listing when the filename changes and keeps your filter and sort order. It stops watching that folder when you leave it or close the drawer.
 
 ## Enable the Finder menu {#complete-the-first-time-setup}
 
@@ -75,6 +78,14 @@ Collect up to 100 available local files or ordinary folders. Repeated additions 
 **Disk Root Access** is optional. For one working folder, grant access to that folder. If you choose to authorize the root, select the filesystem root `/` in the picker. macOS access restrictions still apply.
 
 You can also use **New File…** from the app sidebar, or choose images directly in **Resource Tools → Use Tools**. [See the Finder menu](./new-file).
+
+### Show Finder menus on external disks {#external-disks}
+
+<p class="doc-preview">Development preview · Off by default</p>
+
+In **Finder & Folders**, turn on **Show Finder menus on external disks**. Connect a supported external drive or USB stick, open one of its folders in Finder and right-click. Finder may change the disk’s sidebar icon.
+
+The switch controls where menus appear. FileMint may still ask for permission to work with files. For disk images and network shares, add the working folder manually. Turning off automatic menus keeps any locations you added yourself.
 
 ### Create your first file {#first-file}
 
@@ -140,11 +151,6 @@ To make your own project brief template, click **New Template**, enter `md` as t
 
 <p class="doc-preview">Development preview · Project folder templates are not yet in the stable release</p>
 
-<a class="doc-shot" :href="withBase('/images/current/project-folders-en.png')" target="_blank" rel="noopener noreferrer">
-  <img :src="withBase('/images/current/project-folders-en.png')" width="1340" height="1070" loading="lazy" alt="The project editor starts with sample rows for Assets and README.md">
-  <span>View full size <span aria-hidden="true">↗</span></span>
-</a>
-
 Open **Templates & Types → Project Folders**. The editor opens on first use. Otherwise choose **New Structure**. Enter “Field trip” under **Structure name**, edit the sample rows and use **Add Row** to complete the example.
 
 | Relative path | Starter template |
@@ -157,13 +163,24 @@ Open **Templates & Types → Project Folders**. The editor opens on first use. O
 2. Name the new folder “Coastal Journal”. Avoid a leading period. Use **Choose Location…** to select a local parent folder. Choose **Preview** to check the destination, complete tree and starter templates before any output is written.
 3. After reviewing the preview, choose **Create Project** or press ⌘↩. Starter files use the names you entered. Text uses the final filename and the time of preview. Office files retain their original contents and formatting. If the name is taken, choose another name or location. FileMint never merges or replaces an existing project.
 
-**Enter project details once.** Turn on **Use project variables** in the structure editor. Include <code v-pre>{{project}}</code> in the root name, for example <code v-pre>{{client}}-{{project}}</code>. Set the brief’s relative path to <code v-pre>{{year}}/{{project}}-{{date}}.md</code>. Save, enter Studio as the client and Coast as the project, and select January 1, 2026 in UTC. Preview shows `Studio-Coast/2026/Coast-2026-01-01.md`.
-
-The same four variables work in starter text. Expand a text row to read its beginning. An ellipsis marks a shortened preview. Enter a client whenever referenced. Preview again after an edit. Standalone file creation and existing structures without variables keep their previous behavior.
-
 Save up to 64 structures, each with 1–128 items including implied folders, 12 levels and 128 MiB of content. Each name can use up to 255 UTF-8 bytes. Choose an ordinary writable local folder. Avoid links, app bundles and cloud placeholders. If you disable or delete a starter template, edit the structure and select an available template.
 
 You can cancel before the final rename. If another app changes a temporary item, FileMint preserves anything it cannot remove safely. Follow the message and press ⇧⌘. in the selected folder to inspect hidden items before handling them.
+
+### Fill in paths and starter text with project variables {#project-variables}
+
+<p class="doc-preview">Development preview · Enable separately for each project structure</p>
+
+1. Open **Templates & Types → Project Folders**, edit [the example structure](#project-folders) and turn on **Use project variables**. The root folder name must include <code v-pre>{{project}}</code>. Try <code v-pre>{{client}}-{{project}}</code>.
+2. Set the brief’s relative path to <code v-pre>{{year}}/{{project}}-{{date}}.md</code>. Keep the extension literal. You can use the same four variables in starter text. For Word and Excel, only the paths change. Document contents stay intact.
+3. Save the structure. Enter Coast as the project and Studio as the client. Select January 1, 2026 in UTC and choose a location. Click **Preview** to see `Studio-Coast/2026/Coast-2026-01-01.md`. Expand a text row to read its opening lines, then click **Create Project**.
+
+<a class="doc-shot" :href="withBase('/images/current/project-folders-en.png')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/project-folders-en.png')" width="1340" height="1070" loading="lazy" alt="Use project variables selected in the editor, with supported variables below the root name and example rows for Assets and README.md">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
+
+Enter a client whenever the structure or text refers to one. Preview again after editing. Structures with variables turned off use literal paths. Single-file [filename rules](#filename-rules) support only the project, date and year.
 
 ### Name files by project and date {#filename-rules}
 
@@ -201,6 +218,8 @@ In FileMint, press <span class="doc-chord"><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>K<
 
 ⌘1 through ⌘5 switch between All and the four categories. Esc dismisses the panel and keeps the query for this session. Running an action clears it. Results come from items already available in FileMint.
 
+**Development preview.** Open Quick Search from the top of the settings sidebar. Search for “filename rules” to find Templates & Types or “scan QR code” to find File & Folder Tools. To [scan a QR code](#scan-qr-code), select images in Finder.
+
 ### Enable the global shortcut
 
 To open Quick Search while working in another app, turn on **Enable Global Shortcut** in **General → Quick Search**. It starts off and suggests **Control + Option + K (⌃⌥K)** on first use. Record another combination if you prefer one or if FileMint reports a conflict. The shortcut works while FileMint is running. Press it again when the panel has focus to dismiss it.
@@ -231,9 +250,11 @@ Go to **Extensions → File & Folder Tools**. Enable the master switch, then cho
   <span>View full size <span aria-hidden="true">↗</span></span>
 </a>
 
-<p class="doc-preview">Development preview · Rename presets</p>
+### Reuse Batch Rename presets {#rename-presets}
 
-In **Rules → Presets**, choose **Numbered Photos**. Change the shared name to **Coast** to preview names like `Coast-001.jpg`. Choose **Save as Preset…** to keep the rules and sort order. Loading the preset checks your new selection for conflicts. Review the preview before committing.
+<p class="doc-preview">Development preview · Save up to 32 presets on this Mac</p>
+
+Select your photos in Finder and open [Batch Rename](#batch-rename). Choose **Rules → Presets → Numbered Photos**. Change **Unified Body** to **Coast** to preview names like `Coast-001.jpg`. Choose **Save as Preset…** to keep the rules and original-name sort order. Loading a preset checks your new selection for conflicts. Review and confirm before any names change.
 
 After editing, choose **Update Current Preset…** or save a new copy. Deleting a preset leaves the current rules in place. Name lists stay out of presets.
 
@@ -251,6 +272,21 @@ You can calculate SHA-256, SHA-512, SHA-1 and MD5 in a single pass and copy all 
 ### Copy File Contents
 
 Enable **Copy File Contents** and right-click one ordinary local text file to copy the whole document, preserving whitespace and line endings. Supported formats include UTF-8, UTF-16 with a BOM, and a limited RTF subset without tables or attachments. The source file and decoded text are each limited to 8 MiB. Cancellation, a read failure or another copy made during the read preserves your existing or newer clipboard.
+
+### Scan QR codes in images {#scan-qr-code}
+
+<p class="doc-preview">Development preview · Finder only · Off by default</p>
+
+1. Go to **Extensions → File & Folder Tools**. Turn on the main switch and enable **Scan QR Code**. This command works independently of OCR in Resource Tools.
+2. In a folder where FileMint menus appear, select **1–100 downloaded images** in Finder. Right-click and choose **Scan QR Code** to start. If prompted for read access, choose the image or its immediate parent folder.
+3. Review the results grouped by image. If an image contains several codes, click **Copy** beside the one you need. Links appear as text and never open automatically. Closing the window stops the scan and clears the results.
+
+<a class="doc-shot doc-portrait" :href="withBase('/images/current/scan-qr-en.png')" target="_blank" rel="noopener noreferrer">
+  <img :src="withBase('/images/current/scan-qr-en.png')" width="1020" height="820" loading="lazy" alt="Scan QR Code showing a copyable result, an image with no code and a separate unsupported image warning">
+  <span>View full size <span aria-hidden="true">↗</span></span>
+</a>
+
+Use JPEG, PNG, HEIC/HEIF, TIFF, BMP or static GIF images up to 64 MiB each. If the menu is missing, remove folders, aliases, links and other formats from the selection. If no code is found, try a sharper image that shows the entire code.
 
 ### Organize selected items
 
@@ -274,11 +310,13 @@ Open **Extensions → Resource Tools → Use Tools**. Choose an action and pick 
 
 To convert, compress or resize, review the image, parameters and output location before saving the new file. You can also generate icons or stitch two or more images. After extracting text with OCR, edit the result in the window, then copy it or save it as TXT. The original images are kept.
 
-<p class="doc-preview">Development preview · Export multiple sizes</p>
+### Export multiple image sizes {#resize-sets}
 
-In **Resize Image → Size sets**, choose **Web** or enter up to five different longest edges from 1 to 16384 pixels, separated by commas. Each copy uses the selected format, quality and destination. Select a thumbnail to check its output edges.
+<p class="doc-preview">Development preview · Up to five sizes per image</p>
 
-For an 800 px original, entering `480, 960, 1920` produces just `Coast-480px.png` and `Coast-800px.png` with PNG selected. FileMint avoids enlargement and combines matching sizes. If processing stops, check the completed copies in Finder before exporting any missing sizes.
+In **Resource Tools**, open **Resize Image…** and select your images. Under **Size sets**, choose **Web** (480, 960, 1920 px) or **Thumbnails** (160, 320, 640 px). You can also enter 1–5 different longest edges as whole numbers from 1 to 16,384 pixels, separated by commas. Click each thumbnail to check its output sizes. Choose the format and destination, then click **Process images**.
+
+If the longest edge of `Coast.jpg` is 800 px, the Web set with PNG selected produces just `Coast-480px.png` and `Coast-800px.png`. FileMint avoids enlargement and combines matching sizes. If processing stops, check the completed copies in Finder before exporting any missing sizes.
 
 ### Remove private image metadata
 

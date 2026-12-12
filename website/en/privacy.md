@@ -24,7 +24,8 @@ File creation, templates, image processing and text recognition run on your Mac.
 | Paste Image as File | Choosing the command reads the clipboard image for a preview. Confirm to save a PNG. FileMint never monitors the clipboard or keeps a clipboard history. |
 | Copy File Contents | FileMint reads one supported text file you select. Source and decoded text are each limited to 8 MiB. Only a complete, validated result reaches the clipboard. Failure or cancellation publishes no partial text. |
 | Open File Info | Opening the window reads the selected file’s metadata. Clicking Calculate reads its contents. Checksums stay in that window until you choose to copy or compare them. |
-| Open FileDraw or Quick Search | The drawer lists the authorized folder you open, on demand, and filters its listing by name. Quick Search matches local actions, templates, favorites and settings. Its query and selection stay in memory for the current session. |
+| Open FileDraw or Quick Search | The drawer lists and filters just the authorized folder you open. Development builds refresh the list when items are added, removed or renamed, and stop watching when you leave the folder. Quick Search matches local actions, templates, favorites and settings. Its query and selection stay in memory for the current session. |
+| [Scan QR Code](./guide#scan-qr-code) (development preview) | The Finder command reads only the images you select. Scanning runs locally without camera or screen recording access. FileMint never follows links or runs decoded content. Only **Copy** writes a result to the clipboard. Closing the window clears the results. |
 | Use Resource Tools | FileMint reads only the local images you select. Previews and OCR results are released when the window closes. You choose when to copy text, save a TXT file or export an image. Metadata removal checks a new copy and preserves the original. |
 
 ## What stays on your Mac {#what-it-does-not-collect}
@@ -35,11 +36,15 @@ File creation, templates, image processing and text recognition run on your Mac.
 
 **Project folders and template library (development preview).** Local settings store relative paths, starter template references, groups, pin order and guide visibility. Template packages include group names. Project structures and pin order stay local. Selecting a project destination grants temporary access for that session. Library queries and the first-file result stay in memory.
 
-**Collection and project variables (development preview).** The drawer retains collected references and their access only for the current session. Dragging the group out shares file URLs with the receiving app. Structures save naming patterns. Project names, clients and dates entered for a single run are used for preview and output and stay out of preferences.
+**[Project variables](./guide#project-variables) (development preview).** Structures save naming patterns. Project names, clients and dates entered for one run appear in the preview and output and stay out of preferences. Check paths and document text before sharing your files.
+
+**[FileDraw collection](./guide#drawer-collection) (development preview).** Adding items keeps references and the access needed to use them without reading their contents or changing the clipboard. Closing the drawer clears the collection. Drag All hands file URLs to the receiving app, which controls what happens next.
 
 **Folder access.** Your chosen folder locations and permission bookmarks are stored locally. Review or remove remembered folder grants in **File Access**. The drawer remembers the last location by default. A saved path alone grants no access.
 
-**Rename presets (development preview).** When you save a preset, FileMint keeps its name, rule text, parameters and sort order on this Mac. Presets exclude selected files, paths, permissions and name lists. Settings and template exports omit presets. Delete them from the Presets menu in Batch Rename.
+**[External disk menus](./guide#external-disks) (development preview).** When enabled, the Finder extension checks mount and device information to decide where to show menus. It doesn’t scan files on those disks. Settings store only the switch. File operations still require permission.
+
+**[Rename presets](./guide#rename-presets) (development preview).** When you save a preset, FileMint keeps its name, rule text, parameters and sort order on this Mac. Presets exclude selected files, paths, permissions and name lists. Settings and template exports omit presets. Delete them from the Presets menu in Batch Rename.
 
 **File operations.** Copying names or paths and batch renaming use information about the selected items without reading file contents. Records for interrupted renames and the most recent undo stay on your Mac. Delete Permanently handles the selected items using your confirmation setting and does not log their paths or contents. **Open with App** hands selected items or the current folder to the local app you choose. That app controls what happens next.
 

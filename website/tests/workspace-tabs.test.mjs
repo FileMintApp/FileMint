@@ -8,9 +8,10 @@ import config from '../.vitepress/config.ts'
 
 // Use the same Vue compiler that VitePress uses for the production page.
 const { parse, compileTemplate } = createRequire(import.meta.resolve('vitepress'))('vue/compiler-sfc')
-// VitePress caches the renderer. Configure it before either Markdown test runs.
+// VitePress caches the renderer. Configure it before the Markdown tests run.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const md = await createMarkdownRenderer(root, config.markdown, '/FileMint/')
+const region = (source, name) => source.split('<!-- #region ' + name + ' -->')[1].split('<!-- #endregion ' + name + ' -->')[0]
 
 test('workspace controls precede the focusable selected panel in the template', () => {
   const filename = new URL('../.vitepress/theme/LandingPage.vue', import.meta.url)
@@ -27,14 +28,39 @@ test('workspace controls precede the focusable selected panel in the template', 
   assert.equal(attribute(tab, 'aria-controls'), attribute(panel, 'id'))
 })
 
-test('both guides compile filename examples as literal text, including the body variable', () => {
+test('both guides preserve literal tokens in single-file and project examples', () => {
   for (const filename of ['guide.md', 'en/guide.md']) {
     const markdown = readFileSync(root + filename, 'utf8')
-    const examples = markdown.split('{#filename-rules}')[1].split('\n### ')[0]
-    const { code, errors } = compileTemplate({ source: md.render(examples), filename, id: 'guide' })
-    assert.deepEqual(errors, [])
-    for (const token of ['{{date}}', '{{year}}', '{{project}}', '{{fileName}}', '{{project}}-{{date}}.md']) {
-      assert.ok(code.includes(token), filename + ' lost ' + token)
+    for (const [section, tokens] of [
+      ['filename-rules', ['{{date}}', '{{year}}', '{{project}}', '{{fileName}}', '{{project}}-{{date}}.md']],
+      ['project-variables', ['{{client}}-{{project}}', '{{year}}/{{project}}-{{date}}.md']]
+    ]) {
+      const examples = markdown.split('{#' + section + '}')[1].split('\n### ')[0]
+      const { code, errors } = compileTemplate({ source: md.render(examples), filename, id: 'guide' })
+      assert.deepEqual(errors, [])
+      for (const token of tokens) assert.ok(code.includes(token), filename + ' lost ' + token)
+    }
+  }
+})
+
+test('preview links resolve to the same localized instructions on GitHub and the site', () => {
+  const links = region(readFileSync(root + 'index.md', 'utf8'), 'preview-links')
+  const landing = readFileSync(root + '.vitepress/theme/LandingPage.vue', 'utf8')
+  assert.match(landing, /id="development-preview"[\s\S]*?<slot name="preview"\s*\/>/)
+  for (const [prefix, readme] of [['', 'README.zh-CN.md'], ['en/', 'README.md']]) {
+    const { nav } = config.locales[prefix ? 'en' : 'root'].themeConfig
+    assert.equal(nav.find(item => item.link === '/' + prefix + '#development-preview')?.target, '_self')
+    const homepage = readFileSync(root + prefix + 'index.md', 'utf8')
+    assert.ok(homepage.includes(readme + '#preview'))
+    if (prefix) assert.ok(homepage.includes('index.md#preview-links'))
+    const source = readFileSync(root + '../' + readme, 'utf8')
+    const preview = region(source, 'preview')
+    const html = md.render(preview + '\n' + links)
+    const guide = readFileSync(root + prefix + 'guide.md', 'utf8')
+    for (const id of ['drawer-collection', 'rename-presets', 'resize-sets', 'project-variables', 'scan-qr-code', 'external-disks']) {
+      assert.ok(html.includes('href="./guide.html#' + id + '"'), readme + ' missing local link to ' + id)
+      assert.ok(source.includes('[' + id + ']: https://filemintapp.github.io/FileMint/' + prefix + 'guide.html#' + id))
+      assert.match(guide.split('{#' + id + '}')[1].split('\n#')[0], /class="doc-preview"/)
     }
   }
 })
@@ -46,7 +72,7 @@ test('the bilingual development preview renders the README include and links to 
   for (const [prefix, readme] of [['', 'README.zh-CN.md'], ['en/', 'README.md']]) {
     const homepage = readFileSync(root + prefix + 'index.md', 'utf8')
     assert.ok(homepage.includes(readme + '#roadmap'))
-    const source = readFileSync(root + '../' + readme, 'utf8').split('<!-- #region roadmap -->')[1].split('<!-- #endregion roadmap -->')[0]
+    const source = region(readFileSync(root + '../' + readme, 'utf8'), 'roadmap')
     const html = md.render(source)
     assert.equal(html.match(/type="checkbox" disabled checked/g)?.length, 4)
     const guide = readFileSync(root + prefix + 'guide.md', 'utf8')

@@ -7,7 +7,7 @@
 <p align="center">
   <strong>项目文件夹，就在 Mac 屏幕边缘。</strong><br>
   写到一半想查资料，拉开 FileDraw 就能看。<br>
-  要写下一份简报，在 Finder 里选个模板就能开始。
+  在 Finder 里用模板新建简报，给照片批量改名，再把配图另存为副本。
 </p>
 <p align="center">
   <a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>下载 Mac 版</strong></a> &nbsp; · &nbsp;
@@ -27,7 +27,7 @@
   <a href="https://filemintapp.github.io/FileMint/">官网</a> &nbsp; · &nbsp;
   <a href="#安装-filemint">安装</a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/guide.html">使用指南</a> &nbsp; · &nbsp;
-  <a href="#文件名规则">开发预览</a> &nbsp; · &nbsp;
+  <a href="#开发预览">开发预览</a> &nbsp; · &nbsp;
   <a href="https://github.com/FileMintApp/FileMint/issues">反馈</a>
 </p>
 
@@ -44,8 +44,6 @@ brew install --cask filemintapp/tap/filemint
 [安装指南](https://filemintapp.github.io/FileMint/install.html) &nbsp; · &nbsp; [Intel Mac、旧版兼容性与下载校验](docs/INSTALL.md)
 
 ## FileDraw
-
-> **开发预览 · 跨文件夹收集。** 选中文件按 ⇧⌘S，换个位置继续收集。进入新目录后点击「拷贝到此处」。关闭抽屉后自动清空引用，原件保留。[使用收集区](https://filemintapp.github.io/FileMint/guide.html#drawer-collection)
 
 **边写边看，资料就在文档旁边。** 固定抽屉，打开项目文件夹，按空格快速查看照片。用方向键翻到想要的那张，再把路径拷贝回文档。
 
@@ -108,55 +106,9 @@ https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
 
 [Finder 右键新建文件](https://filemintapp.github.io/FileMint/new-file.html) &nbsp; · &nbsp; [复用 Word 与 Excel 模板](https://filemintapp.github.io/FileMint/guide.html#create-word-excel-in-finder)
 
-## 文件名规则
-
-> **开发预览** · 该功能尚未包含在正式版中。
-
-给文本或 Office 模板设好命名规则。比如项目叫「海岸手记」，在 UTC 时间 2026 年 1 月 1 日使用 `{{project}}-{{date}}.md`，预览的文件名就是 **海岸手记-2026-01-01.md**。
-
-<p align="center">
-  <a href="website/public/images/current/filename-rule-zh.png"><img src="website/public/images/current/filename-rule-zh.png" width="560" alt="模板编辑器中可以插入日期、年份和项目，填写默认项目并实时查看文件名示例"></a>
-</p>
-
-日期 `{{date}}` 和年份 `{{year}}` 都按 UTC 计算。项目名 `{{project}}` 可以预设，也能只为这份草稿改一次。项目名留空时，从 Finder 快速创建也会先打开草稿，等你补全并确认。手填完整文件名会覆盖本次规则。[了解文件名规则](https://filemintapp.github.io/FileMint/guide.html#filename-rules)
-
-## 项目目录与模板
-
-> **开发预览** · 以下四项可在开发版中使用，正式版下载暂未包含。
-
-<p align="center">
-  <a href="website/public/images/current/library-zh.png"><img src="website/public/images/current/library-zh.png" width="54%" alt="模板库显示搜索和分组筛选，「项目资料」分组的项目简报已置顶"></a>
-  &nbsp;
-  <a href="website/public/images/current/project-folders-zh.png"><img src="website/public/images/current/project-folders-zh.png" width="40%" alt="项目目录编辑器中的资料文件夹和 Markdown 起始文件"></a>
-</p>
-
-<!-- #region roadmap -->
-<div class="roadmap-group">
-
-### 准备项目
-
-- [x] **项目目录模板** — 在「模板与类型 → 项目目录」保存结构。给新项目取名，预览后一次创建 `资料` 文件夹、`笔记/简报.md` 和 `预算.xlsx`。已有同名项目时，换个名字即可保留两份。开启项目变量后，客户名、项目名和日期可同时填入路径和起始正文。
-- [x] **自定义模板分组与置顶** — 在编辑器里填写分组。按名称或后缀搜索，置顶常用模板。置顶顺序独立于 Finder 菜单。
-
-</div>
-<div class="roadmap-group">
-
-### 创建第一个文件
-
-- [x] **应用内首次创建引导** — 在「通用」查看 Finder 扩展、目录授权和创建结果。可以稍后继续，也可以直接从 FileMint 打开草稿。
-- [x] **文件创建失败的恢复指引** — 保存位置失效、授权无法恢复或磁盘空间不足时，按提示处理或更换位置。草稿会留在面板里。
-
-</div>
-<!-- #endregion roadmap -->
-
-[项目目录示例与限制](https://filemintapp.github.io/FileMint/guide.html#project-folders) · [恢复草稿](https://filemintapp.github.io/FileMint/guide.html#creation-recovery) · [实施与验收进度](docs/ROADMAP.md)
-
 ## 整理和校验文件
 
 **给一组照片统一编号。** [批量重命名](https://filemintapp.github.io/FileMint/guide.html#批量重命名)并排预览新旧名称，保护扩展名，遇到冲突会阻止提交。最近一次成功的批量改名可以撤销。支持本地可写 APFS 卷上同一文件夹中的 2–1,000 个文件或文件夹。
-
-> **开发预览 · 批量交付**
-> 在「规则 → 预设」保存客户的命名规则和排序，下次载入后直接核对新名称。在「调整图片尺寸 → 尺寸组」选择网页配图，一次导出长边 480、960 和 1920 像素的副本。小图不放大，相同尺寸只输出一份。
 
 **核对刚下载的文件。** [文件信息](https://filemintapp.github.io/FileMint/guide.html#文件信息与校验值)先显示文件大小、位置和日期。点击「计算」后，可以拷贝 SHA-256 校验值，或粘贴发布方提供的值进行比对。
 
@@ -174,11 +126,74 @@ https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
 
 「批量重命名」「文件信息」和「拷贝文件内容」默认关闭，在 **扩展功能 → 文件（夹）工具** 中按需开启。图片工具可以在 FileMint 里直接使用，也可以单独开启 Finder 菜单。
 
+## 开发预览
+
+以下功能已在开发版中实现，正式版 DMG 和 Homebrew 安装包暂未包含。点击功能名查看操作步骤。
+
+<!-- #region preview -->
+- [**跨文件夹收集**][drawer-collection] 在 FileDraw 中选中素材，按 ⇧⌘S 加入收集区。把整组拖到 Finder，或在目标目录选「拷贝到此处」。关闭抽屉即清空收集区，原件保留。
+- [**复用重命名预设**][rename-presets] 把编号规则和排序存成预设。下次选中一批照片，载入预设，核对 `海岸-001.jpg` 等新名称后再确认。
+- [**一次导出多个尺寸**][resize-sets] 在「调整图片尺寸」选择「网页配图」，按 480、960、1920 像素三档长边导出副本。小图不放大，相同尺寸只导出一份。
+- [**用项目变量创建目录**][project-variables] 填一次客户名、项目名和日期，让目录名、文件名和起始文本保持一致。Word 和 Excel 文件保留模板原文。
+- [**扫描图片中的二维码**][scan-qr-code] 在「文件（夹）工具」开启扫码，右键 Finder 中的图片即可在本机识别。结果按图片分组，可逐条拷贝，链接不会自动打开。
+- [**在外接磁盘显示右键菜单**][external-disks] 在「Finder 与文件夹」开启后，接入支持的磁盘就能看到 FileMint 菜单。实际读写仍需授权。
+<!-- #endregion preview -->
+
+[drawer-collection]: https://filemintapp.github.io/FileMint/guide.html#drawer-collection
+[rename-presets]: https://filemintapp.github.io/FileMint/guide.html#rename-presets
+[resize-sets]: https://filemintapp.github.io/FileMint/guide.html#resize-sets
+[project-variables]: https://filemintapp.github.io/FileMint/guide.html#project-variables
+[scan-qr-code]: https://filemintapp.github.io/FileMint/guide.html#scan-qr-code
+[external-disks]: https://filemintapp.github.io/FileMint/guide.html#external-disks
+
+## 文件名规则
+
+> **开发预览** · 该功能尚未包含在正式版中。
+
+给文本或 Office 模板设好命名规则。比如项目叫「海岸手记」，在 UTC 时间 2026 年 1 月 1 日使用 `{{project}}-{{date}}.md`，预览的文件名就是 **海岸手记-2026-01-01.md**。
+
+<p align="center">
+  <a href="website/public/images/current/filename-rule-zh.png"><img src="website/public/images/current/filename-rule-zh.png" width="560" alt="模板编辑器中可以插入日期、年份和项目，填写默认项目并实时查看文件名示例"></a>
+</p>
+
+日期 `{{date}}` 和年份 `{{year}}` 都按 UTC 计算。项目名 `{{project}}` 可以预设，也能只为这份草稿改一次。项目名留空时，从 Finder 快速创建也会先打开草稿，等你补全并确认。手填完整文件名会覆盖本次规则。[了解文件名规则](https://filemintapp.github.io/FileMint/guide.html#filename-rules)
+
+## 项目目录与模板
+
+> **开发预览** · 从准备项目到保存第一份文件，以下功能仅在开发版中可用。
+
+<p align="center">
+  <a href="website/public/images/current/library-zh.png"><img src="website/public/images/current/library-zh.png" width="54%" alt="模板库显示搜索和分组筛选，「项目资料」分组的项目简报已置顶"></a>
+  &nbsp;
+  <a href="website/public/images/current/project-folders-zh.png"><img src="website/public/images/current/project-folders-zh.png" width="40%" alt="项目目录编辑器已开启项目变量，根目录使用项目名，包含资料文件夹和 README.md"></a>
+</p>
+
+<!-- #region roadmap -->
+<div class="roadmap-group">
+
+### 准备项目
+
+- [x] **项目目录模板** — 在「模板与类型 → 项目目录」保存结构。预览后一次创建 `资料` 文件夹、`笔记/简报.md` 和 `预算.xlsx`。同名项目不会被合并或覆盖。
+- [x] **自定义模板分组与置顶** — 在编辑器里填写分组。按名称或后缀搜索，置顶常用模板。置顶顺序独立于 Finder 菜单。
+
+</div>
+<div class="roadmap-group">
+
+### 创建第一个文件
+
+- [x] **应用内首次创建引导** — 在「通用」查看 Finder 扩展、目录授权和创建结果。可以稍后继续，也可以直接从 FileMint 打开草稿。
+- [x] **文件创建失败的恢复指引** — 保存位置失效、授权无法恢复或磁盘空间不足时，按提示处理或更换位置。草稿会留在面板里。
+
+</div>
+<!-- #endregion roadmap -->
+
+[项目目录示例](https://filemintapp.github.io/FileMint/guide.html#project-folders) · [整理模板库](https://filemintapp.github.io/FileMint/guide.html#template-library) · [首次创建](https://filemintapp.github.io/FileMint/guide.html#first-file) · [恢复草稿](https://filemintapp.github.io/FileMint/guide.html#creation-recovery) · [实施与验收进度](docs/ROADMAP.md)
+
 ## 隐私
 
 FileMint 无需账户，不收集使用统计。文件创建、导入的 Office 模板、校验值计算和图片处理都留在 Mac 上。抽屉按需读取你打开的文件夹。只有在你选择粘贴或剪贴板操作时才会读取剪贴板。已保存的目录授权可以在「文件访问」中管理。
 
-Finder 扩展离线运行。主应用运行期间，默认每七天最多向 GitHub 自动查询一次更新信息。你可以在「通用」关闭自动检查，并自行决定何时下载。[隐私政策](PRIVACY.md)
+Finder 扩展离线运行。主应用运行期间，默认每七天最多向 GitHub 自动查询一次更新信息。你可以在「通用」关闭自动检查，并自行决定何时下载。[隐私说明](https://filemintapp.github.io/FileMint/privacy.html) · [隐私政策](PRIVACY.md)
 
 ## 源码、许可与致谢
 
