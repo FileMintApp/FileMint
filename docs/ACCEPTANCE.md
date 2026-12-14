@@ -3,6 +3,16 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## FileMint 1.0.0 distribution — 2026-12-14
+
+[FileMint 1.0.0 (35)](https://github.com/FileMintApp/FileMint/releases/tag/v1.0.0)
+became public Latest at 14:42:17 Asia/Shanghai. Source `9700990` passed local
+release checks, Apple notarization, both source CI jobs and GitHub draft
+verification. The release website deployed and the official Homebrew tap at
+`7b56f17` passed its exact-commit CI. Installed upgrade, Finder callbacks
+and macOS 13/14 runtime remain unverified.
+[Release evidence and limits](tasks/release-1.0.0.md).
+
 ## FileMint 1.0.0 FileDraw release checks — 2026-12-14
 
 On arm64 macOS 27.2.1 with Xcode 27.2, the checkout based on `acc385f`

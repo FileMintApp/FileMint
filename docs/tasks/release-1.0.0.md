@@ -1,8 +1,35 @@
 # FileMint 1.0.0 发布记录
 
+## 2026-12-14 正式发布
+
+[FileMint 1.0.0（35）](https://github.com/FileMintApp/FileMint/releases/tag/v1.0.0) 于北京时间 14:42:17 公开为 Latest。标签 `v1.0.0` 指向 `97009909b5abc39c1e0ef84f3b2c3d52b2d77928`。公开接口返回的 Release ID 为 `481197615`。双语正文与标签上的版本章节一致，6 个资产的 ID、名称、大小和最终 URL 均已核对。官网的版本解析器也从公开响应识别到 v1.0.0。
+
+| 检查 | 结果与依据 |
+| --- | --- |
+| 本机构建 | passed · 在 arm64 macOS 27.2.1、Xcode 27.2 运行 `make release-local`。518 个核心测试、40 个图片测试、5 个 CLI 场景、其余离线检查、Release 构建和 Sparkle 驱动测试均通过。 |
+| 签名与公证 | passed · Apple 已接受 `acdaa22b-7509-4dc2-9419-37a732d77adb`。DMG 和 ZIP 内应用的公证票据均已装订并验证。两个归档的应用代码哈希相同。Developer ID 签名、arm64 架构、嵌套权限、校验文件和两个更新源均通过验证。打包前后仅有同一个安装版 Finder 扩展注册。 |
+| 源码 CI | passed · [49227549388](https://github.com/FileMintApp/FileMint/actions/runs/49227549388) 第 1 次运行通过 macOS 15 和 26 的 arm64 测试及主应用和扩展的无签名构建。 |
+| 草稿验证 | passed · [49228776451](https://github.com/FileMintApp/FileMint/actions/runs/49228776451) 第 1 次运行在 GitHub 验证两份归档、校验文件与更新源。没有把远端安装包下载到本地做字节比较。 |
+| 官网 | passed · [构建 49228940541](https://github.com/FileMintApp/FileMint/actions/runs/49228940541) 和[部署 49229232579](https://github.com/FileMintApp/FileMint/actions/runs/49229232579) 均为第 1 次运行，使用 Pages 产物 `16724865573`。线上回读中英文首页、使用指南、隐私页与新建文件页共 8 页，核对导航、拖出与项目变量链接及功能状态。 |
+| 官方 Homebrew tap | passed · [Cask 提交](https://github.com/FileMintApp/homebrew-tap/commit/7b56f1732e0f02986fdf004ca5f6cccac2bcc647) `7b56f1732e0f02986fdf004ca5f6cccac2bcc647` 已回读，版本和 DMG 校验值一致。[CI 49229676118](https://github.com/FileMintApp/homebrew-tap/actions/runs/49229676118) 第 1 次运行通过。 |
+
+`make publish-local` 正常退出。清单为 `build/FileMint-1.0.0.release.json`，发布日志 `build/FileMint-1.0.0.publication.json` 记录阶段 `complete`、分发完成及 Homebrew `succeeded`。本地构建、发布和回读记录位于 `build/publish-1.0.0.noindex.d2R5Ri/`。
+
+### 正式归档
+
+| 文件 | 字节数 | 本地 SHA-256 |
+| --- | ---: | --- |
+| `FileMint-1.0.0.dmg` | 13,285,927 | `0cce0050539ad815fa661629dbd643c19e20f4b392d2090cee6c55ed5770da6a` |
+| `FileMint-1.0.0.zip` | 12,081,817 | `f13750c0530dcb22e7839d97072ef3934e52d48fcd88094553be454c76c8037c` |
+
+- DMG、`FileMint-1.0.0.dmg.sha256`、`appcast.xml` 的资产 ID 依次为 `878198279`、`878198282`、`878198291`。
+- ZIP、`FileMint-1.0.0.zip.sha256`、`appcast-zip.xml` 的资产 ID 依次为 `878198288`、`878198278`、`878198758`。
+
+本次未替换安装版。未实测旧版升级、安装版 Finder 回调、干净系统或受管设备安装、Homebrew 安装与升级、macOS 13/14 运行行为。关于 120 Hz 动画与原生交互的历史限制见下文。
+
 ## 2026-12-14 正式构建前复核
 
-**进度**　1.0.0（35）在 `acc385f` 基础上纳入了 FileDraw「当前目录」菜单和直接拖出。保留 12 月 13 日的预检记录，正式构建、签名、公证和发布结果另记。
+**范围**　发布前复核以 `acc385f` 为基线，覆盖 12 月 13 日预检后新增的 FileDraw「当前目录」菜单和直接拖出。
 
 - 已核对 GitHub Latest 0.9.0（34）和两个公开更新源。签名验证使用本地保留的 0.9.0 归档。Developer ID 证书通过 30 天有效期检查。
 - 按[展示规范](../../specs/domains/presentation.md)更新双语 README、官网、指南和隐私说明。`SITE_BASE=/FileMint/ pnpm run site:build` 通过 50 项测试。检查了 13 个页面的 713 处内部引用、发布说明的 10 个官网链接和两份 README 的 64 个官网链接。当前版本说明共 14,692 字节，0.9.0 及此前章节保持原样。
