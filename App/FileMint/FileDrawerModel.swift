@@ -120,7 +120,7 @@ final class FileDrawerModel: ObservableObject {
             }
         }
     }
-    var dragging = false {
+    @Published var dragging = false {
         didSet {
             if !dragging {
                 finishPendingRootChange()
@@ -1103,6 +1103,15 @@ extension FileDrawerModel {
         let items = selectedEntries
         guard items.count == selection.count else { return nil }
         return FileDrawerActionSession(location: location, items: items, version: resultsVersion)
+    }
+
+    func isCurrentDrag(_ session: FileDrawerActionSession) -> Bool {
+        presented && dragging && !busy && !isSearching && !interacting && !writing && !rootChangePending &&
+            settings.committedPreferences.fileDrawer.enabled && renamingEntry == nil &&
+            actionPalette == nil && pathMenu == nil && window?.attachedSheet == nil &&
+            location?.folder === session.location.folder && isCurrentFavorite(session.location.grant) &&
+            session.version == resultsVersion && session.items.count == selection.count &&
+            session.items.allSatisfy { selection.contains($0.url) }
     }
 
     func closeActionPalette() { closeActionPalette(returningToSearch: false) }

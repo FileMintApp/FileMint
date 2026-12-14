@@ -147,7 +147,7 @@ final class FileDrawerSearchOutlineView: NSView {
     }
 }
 
-/// One native collection owns keyboard selection and drag sessions in both layouts.
+/// One native collection owns keyboard selection and drag sessions in every layout.
 struct FileDrawerBrowser: NSViewRepresentable {
     @Environment(\.fileMintPalette) private var palette
     @ObservedObject var model: FileDrawerModel
@@ -175,9 +175,7 @@ struct FileDrawerBrowser: NSViewRepresentable {
         collection.allowsEmptySelection = true
         collection.allowsMultipleSelection = true
         collection.register(DrawerFileCell.self, forItemWithIdentifier: DrawerFileCell.identifier)
-        collection.registerForDraggedTypes([Coordinator.dragType])
-        collection.setDraggingSourceOperationMask(.move, forLocal: true)
-        collection.setDraggingSourceOperationMask([], forLocal: false)
+        collection.registerForDraggedTypes([.fileURL, FileDrawerDrag.localType])
         collection.setAccessibilityIdentifier("drawer.collection")
         collection.owner = context.coordinator
         collection.dataSource = context.coordinator
@@ -197,12 +195,12 @@ struct FileDrawerBrowser: NSViewRepresentable {
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         coordinator.clearRenameEditor()
-        coordinator.finishDrag()
+        coordinator.cancelPreparation()
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
-        fileprivate static let dragType = NSPasteboard.PasteboardType("io.github.daigua.filemint.drawer-session")
+    final class Coordinator: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout,
+                             NSDraggingSource {
         let model: FileDrawerModel
         private(set) var entries: [FileDrawerEntry] = []
         private(set) var chinese = false
@@ -212,7 +210,11 @@ struct FileDrawerBrowser: NSViewRepresentable {
         private var palette: FileMintPalette
         private var revealVersion: Int
         private var updating = false
-        private var dragEntries: [FileDrawerEntry] = []
+        private var preparation: Task<Void, Never>?
+        private(set) var drag: FileDrawerActionSession?
+        private var exportable = false
+        var dragDidBegin: ((Int) -> Void)?
+        var dragDidEnd: ((Int, NSDragOperation, NSPoint) -> Void)?
         private weak var editingCell: DrawerFileCell?
 
         init(model: FileDrawerModel, palette: FileMintPalette) {
@@ -318,6 +320,7 @@ struct FileDrawerBrowser: NSViewRepresentable {
         func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
             let item = collectionView.makeItem(withIdentifier: DrawerFileCell.identifier, for: indexPath)
             if let cell = item as? DrawerFileCell, entries.indices.contains(indexPath.item) {
+                (cell.view as? DrawerCellBackground)?.list = collectionView
                 cell.configure(entries[indexPath.item], mode: mode, dateFirst: dateFirst, chinese: chinese)
                 cell.applyPalette(palette)
             }
@@ -339,39 +342,75 @@ struct FileDrawerBrowser: NSViewRepresentable {
             syncSelection(collectionView)
         }
 
-        func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? {
-            guard !model.busy, !model.isSearching, !model.interacting else { return nil }
-            let item = NSPasteboardItem()
-            item.setString("move", forType: Self.dragType)
-            return item
-        }
-
-        func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession,
-                            willBeginAt screenPoint: NSPoint, forItemsAt indexPaths: Set<IndexPath>) {
-            dragEntries = items(at: indexPaths)
-            let urls = Set(dragEntries.map(\.url))
-            if model.selection != urls { model.selection = urls }
+        // AppKit asks for collection writers synchronously. Start the session
+        // ourselves so a worker can validate the entire batch before the first URL.
+        func beginDrag(at path: IndexPath, in collection: NSCollectionView, event: NSEvent) {
+            guard canPickUp(path), collection.selectionIndexPaths.contains(path),
+                  let snapshot = model.captureActionSession(), !snapshot.items.isEmpty,
+                  items(at: collection.selectionIndexPaths) == snapshot.items else { return }
+            drag = snapshot
             model.dragging = true
+            let worker = Task.detached(priority: .userInitiated) {
+                try snapshot.location.folder.canExportDrag(snapshot.items)
+            }
+            preparation = Task {
+                let result = await withTaskCancellationHandler { await worker.result } onCancel: { worker.cancel() }
+                guard !Task.isCancelled, drag?.id == snapshot.id else { return }
+                guard let window = collection.window, window === model.window, window.isVisible,
+                      model.isCurrentDrag(snapshot) else { finishDrag(); return }
+                switch result {
+                case .failure(let error):
+                    finishDrag()
+                    model.refresh()
+                    model.report(error)
+                case .success(let allowed):
+                    preparation = nil
+                    exportable = allowed
+                    let point = collection.convert(event.locationInWindow, from: nil)
+                    let items = FileDrawerDrag.items(snapshot.items, at: point, exportable: allowed)
+                    let session = collection.beginDraggingSession(with: items, event: event, source: self)
+                    session.draggingFormation = .pile
+                }
+            }
         }
 
-        func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession,
-                            endedAt screenPoint: NSPoint, dragOperation operation: NSDragOperation) {
+        func canPickUp(_ path: IndexPath) -> Bool {
+            model.collectionAvailable && !model.isSearching && model.renamingEntry == nil &&
+                version == model.resultsVersion && entries.indices.contains(path.item)
+        }
+
+        func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+            context == .outsideApplication ? (exportable ? .copy : []) : .move
+        }
+
+        func draggingSession(_ session: NSDraggingSession, willBeginAt screenPoint: NSPoint) {
+            dragDidBegin?(session.draggingSequenceNumber)
+        }
+
+        func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+            dragDidEnd?(session.draggingSequenceNumber, operation, screenPoint)
             finishDrag()
         }
 
-        func finishDrag() {
-            guard !dragEntries.isEmpty else { return }
-            dragEntries = []
-            if model.dragging { model.dragging = false }
+        func cancelPreparation() {
+            if preparation != nil { finishDrag() }
+        }
+
+        private func finishDrag() {
+            guard drag != nil else { return }
+            preparation?.cancel()
+            preparation = nil
+            drag = nil
+            exportable = false
+            model.dragging = false
         }
 
         private func destination(_ info: NSDraggingInfo, in collection: NSCollectionView) -> IndexPath? {
-            guard (info.draggingSource as? NSCollectionView) === collection, !model.busy, !model.isSearching, !dragEntries.isEmpty else { return nil }
+            guard (info.draggingSource as? Coordinator) === self, let drag, model.isCurrentDrag(drag) else { return nil }
             let point = collection.convert(info.draggingLocation, from: nil)
             guard let path = collection.indexPathForItem(at: point), entries.indices.contains(path.item),
-                  entries[path.item].isDirectory, !model.selection.contains(entries[path.item].url),
-                  Set(dragEntries.map(\.url)) == model.selection,
-                  items(at: collection.selectionIndexPaths) == dragEntries else { return nil }
+                  entries[path.item].canEnterDirectory, !model.selection.contains(entries[path.item].url),
+                  items(at: collection.selectionIndexPaths) == drag.items else { return nil }
             return path
         }
 
@@ -398,6 +437,10 @@ private final class DrawerCollection: NSCollectionView {
     weak var owner: FileDrawerBrowser.Coordinator?
     var find: (() -> Void)?
     private var needsInitialFocus = true
+    private var pickup: (path: IndexPath, point: NSPoint, version: Int)?
+
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func setFrameSize(_ size: NSSize) {
         let previousWidth = bounds.width
@@ -428,12 +471,49 @@ private final class DrawerCollection: NSCollectionView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        pickup = nil
+        owner?.cancelPreparation()
         let hit = indexPathForItem(at: convert(event.locationInWindow, from: nil))
+        // Let the collection handle range/toggle selection, the marquee and
+        // double-clicks. A plain press on a selected row keeps the whole batch
+        // until mouse-up distinguishes a click from a drag.
+        if event.clickCount <= 1, event.modifierFlags.intersection([.command, .control, .shift]).isEmpty,
+           let hit, let owner, owner.canPickUp(hit) {
+            window?.makeFirstResponder(self)
+            if !selectionIndexPaths.contains(hit) { selectionIndexPaths = [hit] }
+            owner.syncSelection(self)
+            pickup = (hit, event.locationInWindow, owner.model.resultsVersion)
+            return
+        }
         super.mouseDown(with: event)
         if event.clickCount == 2, let hit, selectionIndexPaths.contains(hit), let owner {
             owner.syncSelection(self)
             FileDrawerAction.open.run(owner.model)
         }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let owner, let pickup else {
+            if owner?.model.dragging != true { super.mouseDragged(with: event) }
+            return
+        }
+        let point = event.locationInWindow
+        guard hypot(point.x - pickup.point.x, point.y - pickup.point.y) >= 3 else { return }
+        self.pickup = nil
+        guard pickup.version == owner.model.resultsVersion else { return }
+        owner.beginDrag(at: pickup.path, in: self, event: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if let pickup, let owner {
+            self.pickup = nil
+            if pickup.version == owner.model.resultsVersion, owner.canPickUp(pickup.path) {
+                selectionIndexPaths = [pickup.path]
+                owner.syncSelection(self)
+            }
+        } else if owner?.model.dragging == true {
+            owner?.cancelPreparation()
+        } else { super.mouseUp(with: event) }
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -527,6 +607,11 @@ private final class DrawerCollection: NSCollectionView {
 
     override func keyDown(with event: NSEvent) {
         guard let model = owner?.model else { return super.keyDown(with: event) }
+        if model.dragging || pickup != nil {
+            pickup = nil
+            if event.keyCode == 53 { owner?.cancelPreparation() }
+            return
+        }
         if let menu = model.pathMenu {
             if event.keyCode == 53 { model.closePathMenu(menu.id) }
             return
@@ -549,6 +634,22 @@ private final class DrawerCollection: NSCollectionView {
 }
 
 private final class DrawerCellBackground: NSView {
+    weak var list: NSCollectionView?
+
+    // NSCollectionView locates items through hit-testing. Keep this cell as
+    // the hit for its passive labels and image, leaving the rename editor alone.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        if hit is NSImageView || (hit as? NSTextField)?.isEditable == false { return self }
+        return hit
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func mouseDown(with event: NSEvent) { list?.mouseDown(with: event) }
+    override func mouseDragged(with event: NSEvent) { list?.mouseDragged(with: event) }
+    override func mouseUp(with event: NSEvent) { list?.mouseUp(with: event) }
+
     var accentColor = FileMintPalette.mint.accentNS {
         didSet { if oldValue != accentColor { needsDisplay = true } }
     }

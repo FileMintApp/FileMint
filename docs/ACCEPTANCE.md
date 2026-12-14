@@ -3,6 +3,45 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## FileDraw direct dragging — 2026-12-14
+
+On arm64 macOS 27.2.1 with Xcode 27.2, the primary checkout based on
+`28623e7` passed `make verify` (518 Swift tests and five CLI cases) and the
+unsigned Release build. See `build/direct-drag-row-verify.log` and
+`build/direct-drag-row-build.log`.
+
+Signed Design QA build `run.hghh7r` passed window-dispatched pickup, mixed
+selection, private pasteboard file URLs, early release and Escape in all
+three layouts (`build/direct-drag-window-rows.log`). The private pasteboard
+read emitted sandbox extension warnings. The URLs were read back in order.
+In physical trial 7, dragging Mountain.png from the drawer onto Preview's
+Finder application icon opened a Preview document showing the original
+fixture URL. Finder separately received a copy of Notes.txt with different
+identity and identical bytes. Trial 6 moved the PNG into Nested with matching
+contents and no original left at the old path. Both trials timed out on the
+combined assertion requiring the copy and move in one run. Some gestures
+ended during asynchronous validation, before AppKit began a session. See
+`build/direct-drag-physical-6.log` and `build/direct-drag-physical-7.log`.
+The user separately confirmed that a direct drop into an already open
+third-party application window worked. The receiving app and build were
+unspecified. Dock drops and protected-folder handoff by the installed
+application remain unverified.
+
+Earlier native reports under `build/native-checks.noindex/` include a disabled
+copy button timing failure (`run.wbuhnypr`), a temporary path spelling mismatch
+(`run.63057m74`), and a display-rate expectation using the previous screen
+(`run.xgqp5y4q`). The checks now wait for enablement, compare standardized
+paths and use the current display. Focus or settings checks timed out in
+`run.l946j_ug`, `run.1ix942ql`, `run._2to3s86` and a LaunchServices diagnostic.
+The first pan recognizer passed a physical copy and move once in trial 2 but
+did not consistently start sessions. The mouse-event version passed the suite
+in `run.tb_74ll8`. A later collection-level hit test recursed in AppKit and
+crashed in `run.ksse5s5d`. The reopened fixture blocked `run.f_me2zko` until
+a normal quit. The final implementation handles hit testing at the cell.
+`run.3xaoxdrh` timed out restoring focus on Escape from search. The same
+build in `run.qbzwevcd` timed out checking selection and focus on Escape
+from the action palette. The complete final suite remains unverified.
+
 ## FileDraw current folder menu — 2026-12-14
 
 On arm64 macOS 27.2.1 with Xcode 27.2, the primary worktree based on

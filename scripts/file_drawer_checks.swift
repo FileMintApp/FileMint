@@ -277,6 +277,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         prefs.enabled = true
         prefs.shortcut.isEnabled = false
         prefs.defaultDirectoryPath = folder.path
+        if CommandLine.arguments.contains("--direct-drag") { prefs.position = .left }
         model.placesVisible = false
     }
     prefs.animation = .slide
@@ -321,11 +322,73 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                   window.firstResponder === list, !views(of: FileDrawerSearchOutlineView.self, in: host).isEmpty else { return false }
             return views(of: NSTextField.self, in: host).contains { $0.accessibilityIdentifier() == "drawer.filter" }
         }
+        if CommandLine.arguments.contains("--row-drag-checks") {
+            try await checkFileArrows()
+            return
+        }
         guard let host = window.contentView,
               let list = views(of: NSCollectionView.self, in: host).first,
               let field = views(of: NSTextField.self, in: host).first(where: { $0.accessibilityIdentifier() == "drawer.filter" }),
               let outline = views(of: FileDrawerSearchOutlineView.self, in: host).first,
               let movie = model.entries.first(where: { $0.name == "Large.txt" }) else { throw failure("Missing layout controls") }
+        if CommandLine.arguments.contains("--direct-drag") {
+            // Opt-in physical check. Use only this run's synthetic files.
+            let delivery = root.appendingPathComponent("FileMint-Drop-Here", isDirectory: true)
+            let image = folder.appendingPathComponent("Mountain.png")
+            try FileManager.default.createDirectory(at: delivery, withIntermediateDirectories: false)
+            try FileManager.default.copyItem(at: root.appendingPathComponent("Mountain.png"), to: image)
+            try await wait("Direct drag rows unavailable") { list.numberOfItems(inSection: 0) == 4 && !model.busy }
+            let original = try FileMoveItem.capture(small)
+            let copy = delivery.appendingPathComponent(small.lastPathComponent)
+            let moved = nested.appendingPathComponent(image.lastPathComponent)
+            guard let owner = list.delegate as? FileDrawerBrowser.Coordinator else { throw failure("Missing drag source") }
+            var active: (sequence: Int, names: [String])?
+            var copied = false
+            var movedInside = false
+            var tracking = false
+            let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { event in
+                if event.window === window, event.type != .leftMouseDragged || !tracking {
+                    tracking = event.type == .leftMouseDragged
+                    let hit = host.hitTest(event.locationInWindow)?.isDescendant(of: list) == true
+                    print("QA direct drag: \(event.type) list=\(hit) key=\(window.isKeyWindow) preparing=\(model.dragging)")
+                    fflush(nil)
+                }
+                return event
+            }
+            defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+            owner.dragDidBegin = { sequence in
+                active = (sequence, model.selectedEntries.map(\.name))
+                print("QA direct drag began: count=\(model.selection.count) key=\(window.isKeyWindow)")
+                fflush(nil)
+            }
+            owner.dragDidEnd = { sequence, operation, point in
+                let outside = !window.frame.contains(point)
+                print("QA direct drag ended: outside=\(outside) operation=\(operation.rawValue)")
+                fflush(nil)
+                guard active?.sequence == sequence else { return }
+                if outside && operation == .copy && active?.names == ["Notes.txt"] { copied = true }
+                if !outside && operation == .move && active?.names == ["Mountain.png"] { movedInside = true }
+                active = nil
+            }
+            defer { owner.dragDidBegin = nil; owner.dragDidEnd = nil }
+            print("READY direct drag: Notes.txt to Finder, Mountain.png to Nested")
+            fflush(nil)
+            for _ in 0..<900 where model.presented {
+                if copied && movedInside && !model.dragging && !model.busy && FileManager.default.fileExists(atPath: copy.path) &&
+                    FileManager.default.fileExists(atPath: moved.path) {
+                    let delivered = try FileMoveItem.capture(copy)
+                    try require(try FileMoveItem.capture(small) == original && delivered.inode != original.inode &&
+                                Data(contentsOf: small) == Data(contentsOf: copy) &&
+                                !FileManager.default.fileExists(atPath: image.path) &&
+                                Data(contentsOf: moved) == Data(contentsOf: root.appendingPathComponent("Mountain.png")) &&
+                                model.collection.items.isEmpty, "Direct drop changed the source or collection")
+                    print("PASS direct drag: external copy and internal move")
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(200))
+            }
+            throw failure("Did not observe both direct drops")
+        }
         model.selection = [movie.url]
         field.selectText(nil)
         guard let editor = field.currentEditor() as? NSTextView else { throw failure("No filter editor") }
@@ -537,6 +600,12 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         try require(try FileManager.default.contentsOfDirectory(atPath: destination.path).isEmpty &&
                     model.collection.items.count == 3, "Collection copied a subset before full validation")
         model.removeCollected(last)
+        try await wait("Collection copy button did not re-enable after rejecting the stale batch") {
+            guard model.collectionAvailable, model.collection.items.count == 2,
+                  let button = axElement("drawer.collection.copy"),
+                  button.responds(to: NSSelectorFromString("isAccessibilityEnabled")) else { return false }
+            return button.value(forKey: "accessibilityEnabled") as? Bool == true
+        }
         try await press("drawer.collection.copy")
         try await wait("Copy Here did not publish both valid entries") {
             !model.writing && !model.busy && model.collection.items.isEmpty && model.entries.count == 2
@@ -629,7 +698,11 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     }
     try await checkCollectionDestinationGrants()
     model.navigate(project)
-    try await wait("Could not open a child of Downloads") { model.directory?.path == project.path && model.activePlace == .downloads && !model.busy }
+    try await wait("Could not open a child of Downloads") {
+        model.directory?.path == project.path && model.activePlace == .downloads && !model.busy && !model.isSearching
+    }
+    window.makeKeyAndOrderFront(nil)
+    try await wait("The drawer must be key before exercising Find in Folder") { window.isKeyWindow }
     try await press("drawer.find")
     try await wait("Search did not take focus before the location shortcut") { window.firstResponder is NSTextView }
     model.query = "previous query"
@@ -1614,8 +1687,10 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         let shift = (tracks.first { $0.keyPath == "transform" }?.toValue as? NSValue)?.caTransform3DValue
         try require((fade?.toValue as? NSNumber)?.floatValue == 0 && shift?.m41 == -8 && shift?.m42 == 0,
                     "Left drawer did not fade with a short edge offset")
-        if screen.maximumFramesPerSecond > 0 {
-            try require(exit?.preferredFrameRateRange.maximum == Float(screen.maximumFramesPerSecond),
+        // show() above can refocus on another display if the pointer moved.
+        guard let currentScreen = window.screen else { throw failure("The refocused drawer lost its screen") }
+        if currentScreen.maximumFramesPerSecond > 0 {
+            try require(exit?.preferredFrameRateRange.maximum == Float(currentScreen.maximumFramesPerSecond),
                         "Drawer animation did not request the display's refresh rate")
         }
         controller.toggleFromShortcut()
@@ -2066,6 +2141,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             print("PASS drawer dismissal: the search editor released focus before Genie and reversal restored file input")
         }
 
+        NSApp.activate(ignoringOtherApps: true)
         owner.makeKeyAndOrderFront(nil)
         try await wait("Settings could not retake focus for width controls") { owner.isKeyWindow }
         try await checkWidthGrip(on: opened, settingsView: host)
@@ -2742,6 +2818,61 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             try require(model.selection == selection, "Copy lost the selected rows in \(scenario)")
         }
         guard let entry = model.entries.first(where: { $0.name == "Subfolder" }) else { throw failure("Missing arrow folder") }
+        func checkDirectDrag() throws {
+            guard let list = views(of: NSCollectionView.self, in: content).first,
+                  let owner = list.delegate as? FileDrawerBrowser.Coordinator else {
+                throw failure("Missing row drag source")
+            }
+            let folder = IndexPath(item: 0, section: 0), file = IndexPath(item: 1, section: 0)
+            func mouse(_ type: NSEvent.EventType, _ path: IndexPath) throws -> NSEvent {
+                guard let cell = list.item(at: path) else { throw failure("Missing drag row") }
+                let x = cell.view.bounds.midX + (type == .leftMouseDown ? 0 : 8)
+                let point = cell.view.convert(NSPoint(x: x, y: cell.view.bounds.midY), to: nil)
+                guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                                     timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                                     eventNumber: 1, clickCount: 1, pressure: 1) else {
+                    throw failure("Could not make drag event")
+                }
+                return event
+            }
+            let changeCount = pasteboard.changeCount
+            list.selectionIndexPaths = [file]
+            let down = try mouse(.leftMouseDown, folder)
+            let hit = content.hitTest(down.locationInWindow)
+            try require(hit?.acceptsFirstMouse(for: down) == true && hit?.isDescendant(of: list) == true,
+                        "Drawer row did not receive the initial press")
+            panel.sendEvent(down)
+            panel.sendEvent(try mouse(.leftMouseDragged, folder))
+            guard let one = owner.drag else { throw failure("Cannot pick up an unselected row") }
+            try require(one.items == [entry] && model.isCurrentDrag(one), "Unselected pickup dragged the previous selection")
+            // Release during asynchronous validation. No native session may start.
+            panel.sendEvent(try mouse(.leftMouseUp, folder))
+            try require(!model.dragging && owner.drag == nil, "Early release kept a drag alive")
+            list.selectionIndexPaths = [file, folder]
+            panel.sendEvent(try mouse(.leftMouseDown, file))
+            panel.sendEvent(try mouse(.leftMouseDragged, file))
+            guard let batch = owner.drag else { throw failure("Cannot pick up a selected row") }
+            defer { owner.cancelPreparation(); list.selectionIndexPaths = []; owner.syncSelection(list) }
+            let expected = [subfolder, base.appendingPathComponent("Item-00.txt")].map { $0.standardizedFileURL.path }
+            let exported = FileDrawerDrag.items(batch.items, at: .zero, exportable: true)
+            let local = FileDrawerDrag.items(batch.items, at: .zero, exportable: false)
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            try require(exported.count == 2 && board.writeObjects(exported.compactMap { $0.item as? NSURL }),
+                        "Direct drag could not write both URLs to the private pasteboard")
+            let received = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+            try require(received?.map { $0.standardizedFileURL.path } == expected,
+                        "Direct drag did not publish the whole selection as ordered file URLs")
+            try require(local.count == 2 && local.allSatisfy { ($0.item as? NSPasteboardItem)?.types == [FileDrawerDrag.localType] },
+                        "Internal-only drag exposed a URL")
+            try require(model.isCurrentDrag(batch) && pasteboard.changeCount == changeCount && model.collection.items.isEmpty,
+                        "Direct drag changed clipboard or collection state")
+            model.selection = [entry.url]
+            try require(!model.isCurrentDrag(batch), "A changed selection kept a pending drag alive")
+            list.keyDown(with: try drawerKeyEvent("\u{1b}", 53, [], in: panel))
+            try require(!model.dragging && owner.drag == nil && model.presented, "Escape did not cancel drag preparation")
+            panel.sendEvent(try mouse(.leftMouseUp, file))
+        }
         for (mode, height) in [(FileDrawerViewMode.list, 39), (.icons, 100), (.compact, 28)] {
             model.setViewMode(mode)
             model.selection = []
@@ -2752,6 +2883,8 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                 else { return false }
                 return panel.makeFirstResponder(list)
             }
+            try checkDirectDrag()
+            try require(!model.dragging && model.selection.isEmpty, "Cancelling drag blocked the next gesture")
             try arrow(126)
             try require(model.selectedEntries.first?.name == "Item-49.txt", "Up from no selection did not choose the last item")
             try await waitForArrowScroll(to: 50)
@@ -2793,6 +2926,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             }
         }
 
+        print("PASS drawer direct drag: unselected row, ordered mixed selection, internal-only writers and cancellation in all views")
         print("PASS drawer current folder menu on file, folder and multi-selection in a full listing")
         model.query = "Item-0"
         try await wait("Filtered arrow fixture did not show ten files") {

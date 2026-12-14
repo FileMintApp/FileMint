@@ -120,6 +120,20 @@ the same session number and the copy operation. It checks all three original
 identities, independent copies, byte sequences and retained references, then
 exits. Require `PASS external collection drop` within three minutes. Keep
 actual handoff evidence separate from the automated writer checks.
+
+In each layout the drawer suite checks direct pickup of an unselected row
+and ordered file and folder URLs from a selected row, with a private pasteboard.
+It also checks internal-only writers and selection invalidation. To isolate
+these row checks and their keyboard navigation fixture, use
+`--verify-drawer-layout --row-drag-checks` on the signed Design QA app.
+For a physical check, launch it with `--verify-drawer-layout --direct-drag`.
+Wait for `READY direct drag`. Open the empty `FileMint-Drop-Here` under that run's
+`QA_RUNTIME_ROOT` in Finder list view alongside the pinned drawer. Drag Notes.txt
+directly from its row to Finder and Mountain.png onto Nested inside the drawer.
+Require `PASS direct drag` within three minutes. The fixture matches the source
+sessions, copy and move results, original identity, copied and moved contents,
+and empty collection. Dock and editor behavior require separate observation.
+
 The Quick Search fixture covers the FileDraw launch command and its handoff to
 the file list. With the same signed fixture, `FILEMINT_TEMPLATE_QA_MODE=quick-search-drawer`
 checks that command in isolation from global shortcut registration.

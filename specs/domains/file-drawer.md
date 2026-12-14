@@ -31,6 +31,26 @@ Removing a saved grant retires the browsing history, transfers, previews and res
 - Space or the Preview action opens a larger native Quick Look pane for one available regular file, beside the drawer when the display has room. Show its filename and position in the visible results. Keep keyboard focus on the files so Up/Down follows the current filter and sort through successive previews. Tab or a click enters the preview for native reading controls. Previous and Next also work from the preview. Space in the file list or Escape from the list or preview closes the manual preview, preserving the current directory, filter, selection and file-list focus. Manual preview can use installed preview-only providers and admit bigger or unknown sizes. When an item is unavailable during continuous preview, clear the old content and show a short message. Validate captured identity and read access before previewing. Close and release access on an empty or multiple selection, navigation, disable or dismissal. Ignore obsolete requests.
 - Use bilingual FileMint controls and a quiet mint selection on adaptive surfaces. Preview generation and file actions are user-initiated or governed by the explicit auto-preview switch. No background filesystem indexing, clipboard observation, path logging or new filesystem entitlements.
 
+## Direct dragging
+
+- In icons, list and compact list, drag a file or folder directly from its row,
+  including with the first gesture in a background drawer. Dragging a selected
+  item takes the visible selection in display order. Dragging an unselected item
+  takes just that item. Preserve ordinary clicks, double-clicks, selection
+  modifiers, inline editing and empty-space selection.
+- Offer one original file URL per available ordinary file or folder to other
+  apps, including Dock targets. Offer copy without source move or deletion.
+  The target decides whether to open, import or preview. Do not involve the
+  collection, its capacity, the Paste batch or the general clipboard.
+- Recheck the captured directory chain, authorization, identity and availability
+  of the whole selection off the UI thread before offering any URL. Apply the
+  collection's export exclusions to the entire batch. Keep existing internal
+  folder moves available independently, including for internal-only selections.
+  Only a drag from this browser may move items within it.
+- Hold the drawer and grant through preparation and the drag. A released or
+  cancelled gesture or stale snapshot cannot start a late drag. Preserve the
+  directory, filter and selection on cancellation and external handoff.
+
 ## Session collection
 
 - Add to Collection / 加入收集区 is local to the drawer (selection menu,

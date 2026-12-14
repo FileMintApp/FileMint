@@ -12,6 +12,34 @@ struct FileDrawerFilesTests {
         try body(root, FileDrawerDirectory(root: root))
     }
 
+    @Test func directDragValidatesTheEntireSelectionWithoutCollectionLimits() throws {
+        try workspace { root, drawer in
+            let fm = FileManager.default
+            let folder = try drawer.createFolder(named: "Drafts")
+            for index in 0..<100 {
+                try Data([UInt8(index)]).write(to: root.appendingPathComponent("Report \(index).txt"))
+            }
+            let selection = try drawer.list()
+            #expect(selection.count == 101)
+            #expect(try drawer.canExportDrag(selection))
+            #expect(try !drawer.canExportDrag([]))
+            let package = try drawer.createFolder(named: "Example.app")
+            let bundle = try #require(try drawer.list().first { $0.url == package })
+            #expect(try !drawer.canExportDrag(selection + [bundle]))
+            let target = try drawer.child(named: "Drafts")
+            try drawer.validateTransfer([bundle], to: target, move: true)
+            let link = root.appendingPathComponent("Link")
+            try fm.createSymbolicLink(at: link, withDestinationURL: folder)
+            let alias = try #require(try drawer.list().first(where: \.isLink))
+            #expect(throws: FileInfoError.unsupported) { try drawer.canExportDrag(selection + [alias]) }
+            let file = root.appendingPathComponent("Report 99.txt")
+            try Data([255]).write(to: file, options: .atomic)
+            #expect(throws: FileMoveError.sourceChanged) { try drawer.canExportDrag(selection) }
+            #expect(try Data(contentsOf: file) == Data([255]))
+            #expect(try target.list().isEmpty)
+        }
+    }
+
     @Test func collectionRetainsOrderAndRejectsReplacementsWithoutWriting() throws {
         try workspace { root, drawer in
             var collected = FileDrawerCollection<Void>()

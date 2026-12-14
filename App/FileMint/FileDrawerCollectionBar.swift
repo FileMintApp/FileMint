@@ -93,8 +93,30 @@ private struct CollectionDragHandle: NSViewRepresentable {
     func updateNSView(_ view: FileDrawerCollectionSource, context: Context) {}
 }
 
-/// An explicit handle keeps external copy drags separate from the browser's
-/// private, same-collection move operation. No pasteboard content is read.
+/// Both sources use native URL writers. Internal-only drags never publish URLs.
+@MainActor
+enum FileDrawerDrag {
+    static let localType = NSPasteboard.PasteboardType("io.github.daigua.filemint.drawer-session")
+
+    static func items(_ entries: [FileDrawerEntry], at point: NSPoint, exportable: Bool) -> [NSDraggingItem] {
+        entries.map { entry in
+            let drag: NSDraggingItem
+            if exportable {
+                drag = NSDraggingItem(pasteboardWriter: entry.url as NSURL)
+            } else {
+                let item = NSPasteboardItem()
+                item.setString("move", forType: localType)
+                drag = NSDraggingItem(pasteboardWriter: item)
+            }
+            let icon = entry.isDirectory ? NSImage(systemSymbolName: "folder.fill", accessibilityDescription: nil)
+                : FileMintStyle.documentGlyph(entry.url.pathExtension)
+            drag.setDraggingFrame(NSRect(x: point.x - 14, y: point.y - 14, width: 28, height: 28), contents: icon)
+            return drag
+        }
+    }
+}
+
+/// The collection handle offers external copies only.
 @MainActor
 final class FileDrawerCollectionSource: NSView, NSDraggingSource {
     weak var model: FileDrawerModel?
@@ -142,13 +164,7 @@ final class FileDrawerCollectionSource: NSView, NSDraggingSource {
     }
 
     static func dragItems(for snapshot: FileDrawerModel.Collection, at point: NSPoint) -> [NSDraggingItem] {
-        snapshot.items.map { item in
-            let drag = NSDraggingItem(pasteboardWriter: item.entry.url as NSURL)
-            let icon = NSImage(systemSymbolName: item.entry.isDirectory ? "folder.fill" : "doc.fill",
-                               accessibilityDescription: nil)
-            drag.setDraggingFrame(NSRect(x: point.x - 12, y: point.y - 12, width: 24, height: 24), contents: icon)
-            return drag
-        }
+        FileDrawerDrag.items(snapshot.items.map(\.entry), at: point, exportable: true)
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {

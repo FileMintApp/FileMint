@@ -533,9 +533,20 @@ public struct FileDrawerCollection<Grant: Sendable>: Sendable {
 }
 
 extension FileDrawerDirectory {
+    /// A package or placeholder can still be moved inside the drawer, but
+    /// must not expose any part of a mixed selection to another application.
+    public func canExportDrag(_ entries: [FileDrawerEntry]) throws -> Bool {
+        var exportable = !entries.isEmpty
+        for entry in entries {
+            try Task.checkCancellation()
+            let current = try refreshed(entry)
+            try validateAction(current)
+            if !current.canEnterDirectory && !current.canPreview { exportable = false }
+        }
+        return exportable
+    }
+
     public func validateCollectionEntry(_ entry: FileDrawerEntry) throws {
-        let fresh = try refreshed(entry)
-        guard fresh.canEnterDirectory || fresh.canPreview else { throw FileDrawerCollectionError.unsupported }
-        try validateAction(fresh)
+        guard try canExportDrag([entry]) else { throw FileDrawerCollectionError.unsupported }
     }
 }
