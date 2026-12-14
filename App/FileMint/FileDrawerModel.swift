@@ -1156,7 +1156,9 @@ extension FileDrawerModel {
         }
         guard actionValidation == nil, current() else { return }
         let validation = Task.detached(priority: .userInitiated) {
-            if session.items.isEmpty { try session.location.folder.validate() }
+            if action.targetsCurrentDirectory || session.items.isEmpty {
+                return try session.location.folder.validate()
+            }
             for entry in session.items {
                 try Task.checkCancellation()
                 if action == .collect { try session.location.folder.validateCollectionEntry(entry) }

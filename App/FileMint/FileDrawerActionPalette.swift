@@ -33,7 +33,7 @@ struct FileDrawerActionPalette: View {
 
     private var matches: [FileDrawerAction] {
         let first: [FileDrawerAction]
-        if session.items.isEmpty { first = [.newFolderHere, .copyDirectoryPath, .findInFolder, .newFileHere] }
+        if session.items.isEmpty { first = FileDrawerAction.currentDirectoryActions }
         else if session.items.count > 1 { first = [.copyPaths, .moveTo, .copyTo, .openWith, .collect] }
         else if session.items[0].isDirectory { first = [.open, .copyPaths, .newFileInFolder, .rename, .collect] }
         else { first = [.copyPaths, .rename, .preview, .open, .openWith, .collect] }

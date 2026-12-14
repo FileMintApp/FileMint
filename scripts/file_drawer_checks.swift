@@ -406,15 +406,27 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
               let collection = views(of: NSCollectionView.self, in: container).first else { return false }
         return Set(collection.visibleItems().compactMap { $0.view.toolTip }) == ["Download.txt", "Download Notes.txt"]
     }
-    func checkNativeSelectionMenu() async throws {
-        guard let list = views(of: NSCollectionView.self, in: container).first,
-              let index = model.visibleIndex(for: downloadNotes),
+    func rowMenu(in list: NSCollectionView, at index: Int) throws -> (menu: NSMenu, point: NSPoint) {
+        guard let window = list.window,
               let cell = list.item(at: IndexPath(item: index, section: 0)) else { throw failure("Missing context menu row") }
         let point = cell.view.convert(NSPoint(x: cell.view.bounds.midX, y: cell.view.bounds.midY), to: nil)
         guard let event = NSEvent.mouseEvent(with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0,
                                             windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1),
-              let menu = list.menu(for: event),
-              let add = menu.items.firstIndex(where: { $0.tag == FileDrawerAction.favorite.rawValue && $0.isEnabled }),
+              let menu = list.menu(for: event) else { throw failure("Right-clicking a row did not show a menu") }
+        let commands: [FileDrawerAction] = [.newFolderHere, .copyDirectoryPath, .findInFolder, .newFileHere]
+        let section = menu.items.suffix(commands.count)
+        try require(menu.items.dropLast(commands.count).last?.title == model.text("Current Folder", "当前目录")
+                    && section.map(\.tag) == commands.map(\.rawValue) && section.allSatisfy(\.isEnabled),
+                    "Right-clicking a row did not offer the current folder commands")
+        try require(menu.item(withTag: FileDrawerAction.restore.rawValue)?.isEnabled == false,
+                    "Put Back was offered without a Trash receipt")
+        return (menu, point)
+    }
+    func checkNativeSelectionMenu() async throws {
+        guard let list = views(of: NSCollectionView.self, in: container).first,
+              let index = model.visibleIndex(for: downloadNotes) else { throw failure("Missing filtered download row") }
+        let (menu, point) = try rowMenu(in: list, at: index)
+        guard let add = menu.items.firstIndex(where: { $0.tag == FileDrawerAction.favorite.rawValue && $0.isEnabled }),
               let session = menu.items[add].representedObject as? FileDrawerActionSession,
               session.items.map(\.url) == [downloadNotes] else { throw failure("Menu did not capture the selected file") }
         let originalFavorites = favorites.catalog
@@ -436,7 +448,10 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         }
         // Dispatch after the refresh too. An empty selection would otherwise favorite Downloads.
         menu.performActionForItem(at: add)
+        let changes = pasteboard.changeCount
+        menu.performActionForItem(at: menu.indexOfItem(withTag: FileDrawerAction.copyDirectoryPath.rawValue))
         try await Task.sleep(for: .milliseconds(250))
+        try require(pasteboard.changeCount == changes, "A stale menu copied a directory path")
         try require(favorites.catalog == originalFavorites && !favorites.isBusy, "A stale menu added a different favorite")
     }
     try await checkNativeSelectionMenu()
@@ -839,6 +854,8 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     model.selection = [targetFolder.url]
     try require(FileDrawerController.handleFavoriteMenuKey(key), "File menu did not dispatch its key to the active drawer")
     var (actionField, actionEditor) = try await actionSearch()
+    try require(axElement("drawer.action.newFileHere") == nil && axElement("drawer.action.copyDirectoryPath") == nil,
+                "The selected-folder palette mixed in current-folder actions")
     try captureDrawer("actions")
     filterActions(actionField, "no-such-action")
     try await wait("Missing empty action state") { axElement("drawer.noMatchingActions") != nil }
@@ -863,6 +880,20 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     }
     try require(try FileManager.default.contentsOfDirectory(atPath: targetFolder.url.path).isEmpty,
                 "Opening a folder's creation action wrote a file")
+    guard let folderList = views(of: NSCollectionView.self, in: container).first,
+          let folderIndex = model.visibleIndex(for: targetFolder.url) else { throw failure("Missing folder for New File") }
+    let folderMenu = try rowMenu(in: folderList, at: folderIndex).menu
+    try require(folderMenu.item(withTag: FileDrawerAction.newFileInFolder.rawValue)?.isEnabled == true,
+                "The selected folder lost its template creation command")
+    folderMenu.performActionForItem(at: folderMenu.indexOfItem(withTag: FileDrawerAction.newFileHere.rawValue))
+    try await wait("New File targeted the clicked folder instead of its displayed parent") {
+        guard let draft = creationController.externalWindow, draft.isVisible, let view = draft.contentView else { return false }
+        return model.selection == [targetFolder.url] && views(of: NSPopUpButton.self, in: view).contains {
+            $0.toolTip == targetFolder.url.deletingLastPathComponent().path
+        }
+    }
+    creationController.externalWindow?.close()
+    try await wait("Cancelling New File did not return to the drawer") { model.draftWindow == nil && !model.busy }
     model.selection = [targetFolder.url]
     window.makeKeyAndOrderFront(nil)
     try await wait("Could not focus the drawer after cancelling the template draft") { window.isKeyWindow }
@@ -2666,6 +2697,8 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         let base = root.appendingPathComponent("ArrowNavigation", isDirectory: true)
         let subfolder = base.appendingPathComponent("Subfolder", isDirectory: true)
         try FileManager.default.createDirectory(at: subfolder, withIntermediateDirectories: true)
+        // The drawer displays the standardized path for the /private/tmp fixture.
+        let expectedDirectoryPath = base.standardizedFileURL.path
         for index in 0..<50 {
             let name = String(format: "Item-%02d.txt", index)
             try Data().write(to: base.appendingPathComponent(name))
@@ -2694,6 +2727,20 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                 return list.selectionIndexPaths == [path] && list.indexPathsForVisibleItems().contains(path)
             }
         }
+        func checkDirectoryCopy(at index: Int) async throws {
+            guard let list = views(of: NSCollectionView.self, in: content).first else { throw failure("Missing full file list") }
+            let scenario = "\(model.viewMode) row \(index), \(model.selection.count) selected"
+            try require(model.directory?.path == expectedDirectoryPath, "Unexpected displayed folder in \(scenario)")
+            let selection = model.selection
+            let menu = try rowMenu(in: list, at: index).menu
+            try require(model.selection == selection, "Right-click changed the selected rows in \(scenario)")
+            // Each layout copies the same path. Require a fresh write to the isolated pasteboard.
+            pasteboard.clearContents()
+            menu.performActionForItem(at: menu.indexOfItem(withTag: FileDrawerAction.copyDirectoryPath.rawValue))
+            try await wait("No path copied in \(scenario)") { pasteboard.string(forType: .string) != nil }
+            try require(pasteboard.string(forType: .string) == expectedDirectoryPath, "Wrong folder path copied in \(scenario)")
+            try require(model.selection == selection, "Copy lost the selected rows in \(scenario)")
+        }
         guard let entry = model.entries.first(where: { $0.name == "Subfolder" }) else { throw failure("Missing arrow folder") }
         for (mode, height) in [(FileDrawerViewMode.list, 39), (.icons, 100), (.compact, 28)] {
             model.setViewMode(mode)
@@ -2708,9 +2755,11 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             try arrow(126)
             try require(model.selectedEntries.first?.name == "Item-49.txt", "Up from no selection did not choose the last item")
             try await waitForArrowScroll(to: 50)
+            try await checkDirectoryCopy(at: 50)
             try arrow(125)
             try require(model.selection == [entry.url], "Down did not wrap from the last item to the first")
             try await waitForArrowScroll(to: 0)
+            try await checkDirectoryCopy(at: 0)
             try arrow(126)
             try require(model.selectedEntries.first?.name == "Item-49.txt", "Up did not wrap from the first item to the last")
             try await waitForArrowScroll(to: 50)
@@ -2724,6 +2773,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                 try arrow(125, modifiers: .shift)
                 try require(model.selectedEntries.map(\.name) == ["Item-00.txt", "Item-01.txt"],
                             "Shift-Down did not extend the file list selection")
+                try await checkDirectoryCopy(at: 1)
                 try arrow(126, modifiers: .shift)
                 try require(model.selectedEntries.map(\.name) == ["Item-00.txt"],
                             "Reversing Shift-Down did not restore the original item")
@@ -2743,6 +2793,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             }
         }
 
+        print("PASS drawer current folder menu on file, folder and multi-selection in a full listing")
         model.query = "Item-0"
         try await wait("Filtered arrow fixture did not show ten files") {
             !model.isSearching && model.selection.isEmpty &&

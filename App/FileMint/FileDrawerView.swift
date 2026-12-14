@@ -483,6 +483,9 @@ enum FileDrawerAction: Int, CaseIterable {
     case open, openWith, newFileInFolder, preview, rename, copyPaths, collect, favorite, reveal, copy, cut, paste, copyTo, moveTo, trash, restore
     case newFolderHere, copyDirectoryPath, findInFolder, newFileHere
 
+    static let currentDirectoryActions: [Self] = [.newFolderHere, .copyDirectoryPath, .findInFolder, .newFileHere]
+    var targetsCurrentDirectory: Bool { Self.currentDirectoryActions.contains(self) }
+
     var identifier: String { String(describing: self) }
     var command: FileDrawerCommand { self == .preview ? .togglePreview : .file(self) }
     var symbol: String {
@@ -537,9 +540,11 @@ enum FileDrawerAction: Int, CaseIterable {
 
     @MainActor func enabled(_ model: FileDrawerModel) -> Bool {
         guard !model.busy, !model.isSearching, !model.interacting else { return false }
+        if targetsCurrentDirectory {
+            // The palette has a single scope. The native menu offers both scopes together.
+            return model.directory != nil && (model.actionPalette == nil || model.selection.isEmpty)
+        }
         switch self {
-        case .newFolderHere, .copyDirectoryPath, .findInFolder, .newFileHere:
-            return model.directory != nil && model.selection.isEmpty
         case .rename: return model.selection.count == 1
         case .open:
             guard model.selection.count == 1, let item = model.selectedEntries.first else { return false }

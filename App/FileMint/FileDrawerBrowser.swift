@@ -447,15 +447,29 @@ private final class DrawerCollection: NSCollectionView {
         guard let session = owner.model.captureActionSession() else { return nil }
         let menu = NSMenu()
         menu.autoenablesItems = false
-        for action in FileDrawerAction.allCases {
-            if [.copyPaths, .copy, .trash].contains(action) { menu.addItem(.separator()) }
-            let item = NSMenuItem(title: action.title(owner.chinese), action: #selector(performAction(_:)), keyEquivalent: "")
+        func add(_ action: FileDrawerAction) {
+            let title = action == .newFileInFolder
+                ? owner.model.text("New File from Template in Selected Folder…", "在所选文件夹从模板新建…")
+                : action.title(owner.chinese, selectionCount: session.items.count, isFolder: session.items.first?.isDirectory == true)
+            let item = NSMenuItem(title: title, action: #selector(performAction(_:)), keyEquivalent: "")
             item.target = self
             item.tag = action.rawValue
             item.representedObject = session
             item.isEnabled = action.enabled(owner.model)
             menu.addItem(item)
         }
+        for action in FileDrawerAction.allCases where !action.targetsCurrentDirectory {
+            if [.copyPaths, .copy, .trash].contains(action) { menu.addItem(.separator()) }
+            add(action)
+        }
+        menu.addItem(.separator())
+        let heading = owner.model.text("Current Folder", "当前目录")
+        if #available(macOS 14, *) {
+            menu.addItem(.sectionHeader(title: heading))
+        } else {
+            menu.addItem(withTitle: heading, action: nil, keyEquivalent: "").isEnabled = false
+        }
+        for action in FileDrawerAction.currentDirectoryActions { add(action) }
         return menu
     }
 

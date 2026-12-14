@@ -3,6 +3,24 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## FileDraw current folder menu — 2026-12-14
+
+On arm64 macOS 27.2.1 with Xcode 27.2, the primary worktree based on
+`d3dc830` passed `make verify` and the unsigned Release build (local logs in
+`build/filedraw-menu.5Q61ej/`). In `make verify-native-affected` run
+`run.smrprwcg`, the signed drawer fixture verified all four Current Folder
+commands were enabled on file and folder rows in a 51-item directory in all
+three layouts. Copy returned the displayed directory and preserved selection,
+including a list multi-selection. New File targeted the displayed parent of
+the selected folder. A refreshed listing rejected a stale menu.
+
+Native reports are under `build/native-checks.noindex/`. Runs `run.f5bztyv8`
+and `run.yrcr1scx` exposed a fixture comparison against the unstandardized
+temporary path. After correcting the expectation, `run.9zc_drqi` timed out
+waiting for Command-F focus. The passing run reused the same signed build
+`run.wAba4z`. The intermittent focus issue remains unexplained. The macOS 13
+menu heading fallback was not exercised.
+
 ## FileDraw delivery, projects and batch operations — 2026-12-13
 
 On arm64 macOS 27.2.1 with Xcode 27.2, the primary worktree based on
