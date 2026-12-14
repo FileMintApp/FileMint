@@ -23,6 +23,13 @@ test('workspace controls precede the focusable selected panel in the template', 
   const controls = workspace.children.filter((node) => ['tablist', 'tabpanel'].includes(attribute(node, 'role')))
   assert.deepEqual(controls.map((node) => attribute(node, 'role')), ['tablist', 'tabpanel'])
   const [tabs, panel] = controls
+  const intro = workspace.children.find(node => node.tag === 'header')
+  const links = intro.children.find(node => attribute(node, 'class') === 'hero-actions').children
+    .filter(node => node.tag === 'a')
+  assert.deepEqual(links.map(node => attribute(node, 'href') ??
+    node.props.find(prop => prop.arg?.content === 'href')?.exp.content),
+    ['LATEST_RELEASE_URL', 'drawerDemo', '#file-drawer-demo'])
+  assert.ok(links.every(node => !node.props.some(prop => prop.name === 'if')))
   assert.equal(attribute(panel, 'tabindex'), '0')
   const tab = tabs.children.find((node) => attribute(node, 'role') === 'tab')
   assert.equal(attribute(tab, 'aria-controls'), attribute(panel, 'id'))
@@ -46,7 +53,8 @@ test('both guides preserve literal tokens in single-file and project examples', 
 test('workflow links resolve to the same localized instructions on GitHub and the site', () => {
   const links = region(readFileSync(root + 'index.md', 'utf8'), 'preview-links')
   const landing = readFileSync(root + '.vitepress/theme/LandingPage.vue', 'utf8')
-  assert.match(landing, /id="workflows"[\s\S]*?<slot name="preview"\s*\/>/)
+  assert.equal(landing.match(/id="workflows"/g)?.length, 1, 'the workspace selector must not intercept Workflows links')
+  assert.match(landing, /<section id="workflows"[\s\S]*?<slot name="preview"\s*\/>/)
   assert.ok(landing.includes('id="development-preview"'), 'preserve existing bookmarks')
   for (const [prefix, readme] of [['', 'README.zh-CN.md'], ['en/', 'README.md']]) {
     const { nav } = config.locales[prefix ? 'en' : 'root'].themeConfig

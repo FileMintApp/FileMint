@@ -11,10 +11,16 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   Favorite Locations, File Drawer, Shortcuts, Launchers), and
   Preferences (General, Finder & Folders, File Access, About). Arrow-key navigation follows
   that visual order. Future implemented tools join Extensions without placeholders.
-- The [approved interface study](../../docs/tasks/interface-redesign.md) defines
-  the visual layout. Use adaptive porcelain/graphite window, content, sidebar,
-  hover and separator roles with a shared accent for focus, selection and
-  primary actions. Use the system font, 13-point reading text, smaller metadata
+- Keep the [interface study](../../docs/tasks/interface-redesign.md) layout
+  and extend the site's visual language to native FileMint and FileDraw.
+  Set clear ink on porcelain or graphite with a soft, localized glow in the
+  active accent. Use a lifted symbol tile for identity, rounded split actions,
+  capsule buttons and inset keycaps. Keep dense lists flat and readable.
+  Give form groups a continuous edge and a light shadow behind the fill only.
+  Accent changes refresh these surfaces in place. Use solid surfaces for
+  increased contrast and respect reduced transparency. Preserve system menus,
+  dialogs, motion preferences, native text editing and all shortcut routes.
+  Use the system font, 13-point reading text, smaller metadata
   and monospace for extensions, dimensions and digests. Use thin separators and
   8–24 point spacing to establish groups inside the native window.
   The settings header shares its compact, accent-tinted SF Symbol and title
@@ -349,14 +355,20 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   selectable File Drawer, creation, image, Open with App and Quick Search scenarios, a compact capability overview, local
   processing facts, installation FAQ and a clear download action. Keep the mint
   identity, readable mobile layouts, keyboard controls and reduced-motion support.
-  Use system typography, porcelain and graphite surfaces, and a segmented
-  workspace selector. Show the featured workflow at full width with
-  high-contrast type, a complete real window, a visible download and an interactive
-  demo entry. Keep the six scenarios keyboard reachable. Distinguish the live
+  Use system typography and a floating navigation bar over porcelain or graphite.
+  Center the FileMint icon and a short introduction in a soft mint glow. Use
+  local file and folder illustrations and brief, optional motion. Keep download,
+  live demo and recording links visible above the segmented workspace selector,
+  independent of selection. Show the selected workflow in a framed desktop
+  with a complete real window, a caption and a guide link. Keep the six scenarios
+  keyboard reachable. The Workflows link targets the shared task list. Distinguish the live
   simulation, recorded walkthrough and screenshot enlargement. Follow with a
   visual workflow tour, a clearly marked development preview of filename rules,
   tool details and an installation decision including the Homebrew command.
   Carry the same editorial hierarchy and palette into documentation and the demo.
+  The site search trigger, input, result selection and shortcut hints share
+  these surfaces and mint focus cues. Keep VitePress's local bilingual search,
+  detailed results, keyboard navigation and mobile dismissal.
   Guides and privacy pages describe capabilities without stale release banners;
   historical compatibility and updater exceptions retain their actual versions.
   The Quick Search scenario shows a real matching-language panel capture, names

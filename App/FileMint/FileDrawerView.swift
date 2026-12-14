@@ -7,6 +7,7 @@ import SwiftUI
 struct FileDrawerView: View {
     @Environment(\.fileMintPalette) private var palette
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.controlActiveState) private var active
     @ObservedObject var model: FileDrawerModel
     @ObservedObject var settings: PreferencesModel
     let browserFocus: FileDrawerBrowserFocus
@@ -78,11 +79,16 @@ struct FileDrawerView: View {
         return VStack(alignment: .leading, spacing: 0) {
             header(compact: compact)
                 .padding(.horizontal, compact ? 10 : 15).frame(height: 56)
-                .background(FileMintStyle.surface.opacity(sectionTone))
+                .background {
+                    FileMintStyle.surface.opacity(sectionTone)
+                    if active == .key {
+                        MintCanvas(base: .clear).opacity(0.64)
+                    }
+                }
             Divider()
             navigation(compact: compact)
                 .padding(.horizontal, compact ? 8 : 10).frame(height: 39)
-                .background(FileMintStyle.background.opacity(sectionTone))
+                .background(FileMintStyle.surface.opacity(sectionTone))
             Divider()
             HStack(alignment: .top, spacing: 0) {
                 if model.placesVisible {
@@ -103,9 +109,9 @@ struct FileDrawerView: View {
                             browser(directory: directory, compact: browserWidth < 300)
                         } else {
                             Spacer()
-                            Image(systemName: "folder")
-                                .font(.system(size: 28)).foregroundStyle(palette.strong)
-                                .frame(maxWidth: .infinity).accessibilityHidden(true)
+                            Image(nsImage: palette.folderGlyph).resizable().scaledToFit()
+                                .frame(width: 48, height: 38).frame(maxWidth: .infinity)
+                                .accessibilityHidden(true)
                             if model.placesVisible {
                                 Text(label("Choose a location in the sidebar", "从侧栏选择要浏览的位置"))
                                     .foregroundStyle(FileMintStyle.muted).frame(maxWidth: .infinity)
@@ -177,12 +183,9 @@ struct FileDrawerView: View {
     private func header(compact: Bool) -> some View {
         HStack(spacing: compact ? 4 : 8) {
             if !compact {
-                Image(systemName: "sidebar.right").font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(palette.strong).frame(width: 29, height: 29)
-                    .background(palette.selection, in: RoundedRectangle(cornerRadius: 8))
-                    .accessibilityHidden(true)
+                MintSymbolTile(symbol: "sidebar.right", size: 32)
             }
-            Text(label("File Drawer", "文件抽屉")).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+            Text(label("File Drawer", "文件抽屉")).font(.system(size: 16, weight: .bold)).lineLimit(1)
                 .minimumScaleFactor(0.85).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 2)
             Menu {
@@ -195,14 +198,13 @@ struct FileDrawerView: View {
                 }.font(.system(size: 12, weight: .medium)).padding(.leading, 6)
             }.menuStyle(.borderlessButton).fixedSize()
                 .padding(.vertical, 4).padding(.trailing, 4)
-                .background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(FileMintStyle.line, lineWidth: 0.7)
-                    .allowsHitTesting(false))
+                .foregroundStyle(palette.strong)
+                .mintPill()
                 .disabled(model.directory == nil || model.busy || model.interacting)
                 .accessibilityLabel(label("New", "新建")).accessibilityIdentifier("drawer.new")
             iconButton(model.pinned ? "pin.fill" : "pin", model.pinned ? label("Unpin", "取消固定") : label("Pin", "固定"),
                        id: "drawer.pin", command: .pin) { model.pinned.toggle() }
-                .background(model.pinned ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(model.pinned ? palette.glow : .clear, in: Circle())
                 .accessibilityAddTraits(model.pinned ? .isSelected : [])
             iconButton("xmark", label("Close Drawer", "收起抽屉"), id: "drawer.close", command: .close, action: model.close)
         }
@@ -212,7 +214,7 @@ struct FileDrawerView: View {
         HStack(spacing: compact ? 0 : 2) {
             iconButton("sidebar.left", model.placesVisible ? label("Hide Locations", "折叠位置") : label("Show Locations", "展开位置"),
                        id: "drawer.places.toggle", command: .togglePlaces, action: model.togglePlaces)
-                .background(model.placesVisible ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 5))
+                .background(model.placesVisible ? palette.selection : .clear, in: Circle())
                 .disabled(model.interacting)
             iconButton("chevron.left", label("Back", "后退"), id: "drawer.back", command: .back, action: model.back)
                 .disabled(!model.canBack)
@@ -242,8 +244,10 @@ struct FileDrawerView: View {
         let name = directory.lastPathComponent.isEmpty ? directory.path : directory.lastPathComponent
         HStack(spacing: 8) {
             Image(nsImage: palette.folderGlyph).resizable().scaledToFit()
-                .frame(width: 29, height: 24).accessibilityHidden(true)
-            Text(verbatim: name).font(.system(size: compact ? 16 : 18, weight: .semibold))
+                .frame(width: 29, height: 24)
+                .shadow(color: FileMintStyle.shadow.opacity(0.13), radius: 1.5, y: 1)
+                .accessibilityHidden(true)
+            Text(verbatim: name).font(.system(size: compact ? 16 : 18, weight: .bold))
                 .lineLimit(1).truncationMode(.middle).help(name)
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("drawer.directoryTitle")
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,8 +267,7 @@ struct FileDrawerView: View {
                 ProgressView().controlSize(.small)
             } else if entries.isEmpty && !model.busy {
                 VStack(spacing: 8) {
-                    Image(systemName: model.query.isEmpty ? "folder" : "magnifyingglass")
-                        .font(.system(size: 24)).foregroundStyle(palette.strong).accessibilityHidden(true)
+                    MintSymbolTile(symbol: model.query.isEmpty ? "folder" : "magnifyingglass", size: 44)
                     Text(model.query.isEmpty ? label("This folder is empty", "文件夹为空") : label("No matching items", "没有匹配的项目"))
                         .font(.system(size: 13, weight: .medium))
                     Text(model.query.isEmpty ? label("Use New to add a file or folder.", "点按「新建」添加文件或文件夹。")
@@ -310,7 +313,11 @@ struct FileDrawerView: View {
                 keycap("⌘F").padding(.trailing, 7)
             }
         }.frame(height: 31)
-            .background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 6))
+            .background {
+                RoundedRectangle(cornerRadius: FileMintStyle.searchRadius)
+                    .fill(FileMintStyle.surface)
+                    .shadow(color: FileMintStyle.shadow.opacity(0.09), radius: 2, y: 1)
+            }
             .overlay(FileDrawerSearchOutline(focus: browserFocus).allowsHitTesting(false).accessibilityHidden(true))
             .disabled(model.interacting)
     }
@@ -360,8 +367,7 @@ struct FileDrawerView: View {
             .accessibilityValue(model.viewMode.command.title(chinese))
             .help(label("View", "显示方式"))
         }
-        .background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 7))
-        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(FileMintStyle.line, lineWidth: 0.7).allowsHitTesting(false))
+        .mintPill()
         .disabled(model.interacting)
     }
 
@@ -421,17 +427,15 @@ struct FileDrawerView: View {
     }
 
     private func keycap(_ keys: String) -> some View {
-        Text(keys).font(.system(size: 10, design: .monospaced)).foregroundStyle(FileMintStyle.muted)
-            .padding(.horizontal, 3).padding(.vertical, 2)
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
-            .accessibilityHidden(true)
+        MintKeycap(text: keys, compact: true)
     }
 
     private func iconButton(_ symbol: String, _ title: String, id: String, command: FileDrawerCommand? = nil,
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 13, weight: .medium))
-                .foregroundStyle(FileMintStyle.muted).frame(width: 26, height: 27).contentShape(Rectangle())
+                .foregroundStyle(command == .find ? palette.strong : FileMintStyle.muted)
+                .frame(width: 26, height: 27).contentShape(Rectangle())
         }
             .buttonStyle(.borderless).accessibilityLabel(title)
             .help(command?.hint(for: title, shown: showsHints) ?? title).accessibilityIdentifier(id)

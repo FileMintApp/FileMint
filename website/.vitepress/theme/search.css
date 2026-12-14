@@ -1,0 +1,120 @@
+/* The trigger lives in VPNavBar. VitePress teleports the panel to the body. */
+.VPNavBar .DocSearch-Button {
+  height: 38px; padding-inline: 14px 8px; border: 1px solid var(--site-rim);
+  border-radius: 999px; background: var(--vp-c-bg-soft);
+  transition: background-color .16s, border-color .16s, box-shadow .16s;
+}
+.VPNavBar .DocSearch-Button:hover {
+  background: var(--site-surface); border-color: var(--site-highlight);
+  box-shadow: var(--site-shadow);
+}
+.VPNavBar .DocSearch-Button:focus-visible,
+.VPLocalSearchBox .shell button:focus-visible {
+  outline: 2px solid var(--site-highlight); outline-offset: 2px;
+}
+.VPNavBar .DocSearch-Button .DocSearch-Search-Icon {
+  top: 0; width: 16px; height: 16px; color: var(--site-highlight);
+}
+.VPNavBar .DocSearch-Button .DocSearch-Button-Placeholder { margin: 0; padding-inline-end: 12px; }
+.VPNavBar .DocSearch-Button-Keys { gap: 3px; }
+.VPNavBar .DocSearch-Button-Keys kbd.DocSearch-Button-Key,
+.VPLocalSearchBox .shell .search-keyboard-shortcuts kbd {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin: 0;
+  padding: 0 4px; border: 1px solid var(--vp-c-divider); border-radius: 6px;
+  background: var(--site-surface); color: var(--vp-c-text-1); box-shadow: 0 1.5px 0 var(--vp-c-divider);
+  font: 550 .75rem/1 var(--vp-font-family-base);
+}
+@media (max-width: 1140px) {
+  .VPNavBar .DocSearch-Button-Placeholder, .VPNavBar .DocSearch-Button-Keys { display: none; }
+  .VPNavBar .DocSearch-Button { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .VPNavBar .DocSearch-Button .DocSearch-Search-Icon { margin: 0; }
+}
+@media (max-width: 767px) {
+  .VPNavBar .DocSearch-Button { width: 48px; height: 48px; background: transparent; border-color: transparent; }
+  .VPNavBar .DocSearch-Button .DocSearch-Search-Icon { width: 20px; height: 20px; }
+}
+
+.VPLocalSearchBox {
+  --vp-local-search-result-bg: var(--site-surface);
+  --vp-local-search-result-selected-bg: var(--vp-c-brand-soft);
+  --vp-local-search-result-selected-border: var(--site-highlight);
+  --vp-local-search-result-border: transparent;
+  --vp-local-search-highlight-text: #10372e;
+  --vp-local-search-highlight-bg: #99ebcb;
+  --search-margin: clamp(12px, 9dvh, 96px);
+  color: var(--vp-c-text-1); color-scheme: light;
+}
+.dark .VPLocalSearchBox { color-scheme: dark; }
+.VPLocalSearchBox[aria-expanded] .backdrop { background: #0e232857; }
+@media (prefers-reduced-transparency: no-preference) {
+  .VPLocalSearchBox .backdrop { backdrop-filter: blur(10px); }
+}
+.VPLocalSearchBox[aria-expanded] .shell {
+  width: min(720px, 100% - 40px); height: fit-content; max-height: min(780px, 100dvh - 2 * var(--search-margin));
+  margin: var(--search-margin) auto; padding: 14px; gap: 12px;
+  border: 1px solid var(--site-rim); border-radius: 28px;
+  background: radial-gradient(ellipse 95% 120px at 25% 0, var(--vp-c-brand-soft), transparent), var(--site-surface);
+  box-shadow: 0 28px 90px -22px #061a2473, var(--site-shadow);
+}
+.VPLocalSearchBox .shell .search-bar {
+  flex: none; min-height: 56px; padding-inline: 12px 8px; border-radius: 17px;
+  background: var(--site-surface); border-color: var(--vp-c-divider);
+}
+.VPLocalSearchBox .shell .search-bar:focus-within {
+  border-color: var(--site-highlight); box-shadow: 0 0 0 3px var(--vp-c-brand-soft);
+}
+.VPLocalSearchBox .shell .search-icon { font-size: 22px; color: var(--site-highlight); margin: 5px; }
+.VPLocalSearchBox .shell .search-input {
+  min-width: 0; min-height: 48px; padding-inline: 10px; color: inherit; caret-color: var(--site-highlight);
+  font: 550 1.18rem/1.4 var(--vp-font-family-base); background: transparent;
+}
+.VPLocalSearchBox .search-input::placeholder { color: var(--vp-c-text-2); font-weight: 450; }
+/* VitePress already supplies a localized reset button beside the field. */
+.VPLocalSearchBox .search-input::-webkit-search-cancel-button { display: none; }
+.VPLocalSearchBox .search-input::selection {
+  background: var(--vp-local-search-highlight-bg); color: var(--vp-local-search-highlight-text);
+}
+.VPLocalSearchBox .shell .search-actions button {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--vp-c-text-2);
+}
+.VPLocalSearchBox .shell .search-actions button:is(:hover:not(:disabled),.detailed-list) {
+  background: var(--vp-c-brand-soft); color: var(--site-highlight);
+}
+.VPLocalSearchBox .shell .results { gap: 3px; min-height: 0; }
+.VPLocalSearchBox .results:empty { display: none; }
+.VPLocalSearchBox .shell .result {
+  border-width: 1px; border-radius: 14px; background: var(--vp-local-search-result-bg);
+  min-height: 50px; color: var(--vp-c-text-2); line-height: 1.5;
+}
+.VPLocalSearchBox .shell .result:focus-visible { outline: 2px solid var(--site-highlight); outline-offset: -2px; }
+.VPLocalSearchBox .result .titles { align-items: center; gap: 4px; font-size: .82rem; }
+.VPLocalSearchBox .result .title-icon { display: none; }
+.VPLocalSearchBox .result .title { min-width: 0; overflow-wrap: anywhere; }
+.VPLocalSearchBox .result .title.main {
+  flex-basis: 100%; color: var(--vp-c-text-1); font-size: 1rem; font-weight: 650;
+}
+.VPLocalSearchBox .result .title:has(+ .main) .local-search-icon { display: none; }
+.VPLocalSearchBox .result .local-search-icon { flex: none; font-size: 14px; }
+.VPLocalSearchBox .result mark { border-radius: 4px; }
+.VPLocalSearchBox .result .excerpt { opacity: 1; color: var(--vp-c-text-2); }
+.VPLocalSearchBox .shell .no-results {
+  padding: 26px 12px; color: var(--vp-c-text-2); overflow-wrap: anywhere;
+}
+.VPLocalSearchBox .shell .no-results strong { color: var(--site-highlight); }
+.VPLocalSearchBox .shell .search-keyboard-shortcuts {
+  flex: none; color: var(--vp-c-text-2); opacity: 1; padding: 4px 8px 6px; gap: 20px;
+}
+.VPLocalSearchBox .shell .search-keyboard-shortcuts > span { gap: 6px; }
+@media (max-width: 767px), (pointer: coarse) {
+  .VPLocalSearchBox .shell .search-actions { gap: 0; }
+  .VPLocalSearchBox .shell .search-actions button { width: 48px; height: 48px; }
+}
+@media (max-width: 767px) {
+  .VPLocalSearchBox[aria-expanded] .shell {
+    width: calc(100% - 16px); margin-block: max(8px, env(safe-area-inset-top)) 8px;
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+    padding: 8px; gap: 8px; border-radius: 24px;
+  }
+  .VPLocalSearchBox .shell .search-bar { padding-inline: 3px; }
+  .VPLocalSearchBox .shell .search-input { font-size: 1rem; padding-inline: 3px; }
+}

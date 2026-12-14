@@ -1,11 +1,13 @@
-.filedraw-page { background: var(--vp-c-bg); }
+.filedraw-page {
+  background: radial-gradient(ellipse at top, var(--vp-c-brand-soft), transparent 70%), var(--vp-c-bg);
+}
 
 .filedraw-demo {
   color-scheme: light;
-  --fd-ink: #172520;
-  --fd-muted: #4c5f56;
-  --fd-line: #cbd8d1;
-  --fd-fill: #f8faf8;
+  --fd-ink: var(--vp-c-text-1);
+  --fd-muted: var(--vp-c-text-2);
+  --fd-line: var(--vp-c-divider);
+  --fd-fill: var(--site-surface);
   --fd-pane: #f2faf5;
   --fd-inactive: #e7e9e8;
   --fd-material: rgb(243 245 246 / 68%);
@@ -13,11 +15,11 @@
   --fd-inactive-tint: rgb(231 233 232 / 30%);
   --fd-region: rgb(255 255 255 / 7%);
   --fd-side: rgb(212 225 219 / 14%);
-  --fd-menu-bg: #fcfefa;
+  --fd-menu-bg: var(--site-surface);
   --fd-accent: #235f49;
   --fd-on-accent: #fff;
-  --fd-selected: #dcece2;
-  --fd-hover: #e5eee8;
+  --fd-selected: #e1ece4;
+  --fd-hover: #ebf1f2;
   --fd-rim: rgb(255 255 255 / 83%);
   --fd-window-border: #203d3a51;
   --fd-window-shadow: 0 18px 38px -9px #10243f66, 0 3px 8px #0b243f32;
@@ -31,10 +33,6 @@
 }
 .dark .filedraw-demo {
   color-scheme: dark;
-  --fd-ink: #edf4f0;
-  --fd-muted: #b9c8c0;
-  --fd-line: #4a5851;
-  --fd-fill: #26332d;
   --fd-pane: #2d3e36;
   --fd-inactive: #282a2c;
   --fd-material: rgb(32 35 39 / 68%);
@@ -42,10 +40,9 @@
   --fd-inactive-tint: rgb(40 42 44 / 30%);
   --fd-region: rgb(255 255 255 / 4%);
   --fd-side: rgb(9 17 14 / 12%);
-  --fd-menu-bg: #313c36;
   --fd-accent: #a6dfbe;
   --fd-on-accent: #193229;
-  --fd-selected: #3a5749;
+  --fd-selected: #354b3e;
   --fd-hover: #3a4942;
   --fd-rim: rgb(255 255 255 / 16%);
   --fd-window-border: #0b1516a6;
@@ -64,7 +61,7 @@
 .filedraw-demo .fd-icon { display: block; width: 16px; height: 16px; flex: none; }
 .filedraw-demo kbd {
   display: inline-block; white-space: nowrap; color: var(--fd-muted); background: var(--fd-fill);
-  border: 1px solid var(--fd-line); border-radius: 4px; padding: 1px 4px;
+  border: 1px solid var(--fd-line); border-radius: 5px; padding: 1px 4px; box-shadow: 0 1px var(--fd-line);
   font: 10px/1.4 ui-monospace, Menlo, monospace;
 }
 .fd-trailing { margin-inline-start: auto; }
@@ -73,7 +70,7 @@
   grid-area: intro; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px;
 }
 .fd-identity { display: flex; align-items: center; gap: 14px; }
-.fd-identity img { flex: none; width: 50px; height: 50px; border-radius: 23%; box-shadow: 0 3px 8px #183c2b21; }
+.fd-identity img { flex: none; width: 50px; height: 50px; filter: drop-shadow(0 4px 5px #183c2b21); }
 .fd-intro h1 {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px;
   font-size: clamp(1.875rem, 1.2rem + 1.5vw, 2.6rem); line-height: 1.1; font-weight: 720; letter-spacing: -.055em;
@@ -85,7 +82,7 @@
 .fd-reference-links a { color: var(--vp-c-text-1); }
 .fd-reference-links a:first-child {
   padding-inline: 14px; border: 1px solid var(--vp-c-divider); border-radius: 24px;
-  background: var(--site-surface); box-shadow: 0 2px 6px #132f2510;
+  background: var(--site-surface); box-shadow: var(--site-shadow);
 }
 .fd-reference-links a:first-child:hover { background: var(--vp-c-brand-soft); text-decoration: none; }
 .fd-reference-links .fd-icon, .fd-page-links .fd-icon { color: var(--site-highlight); }
@@ -120,9 +117,9 @@
   margin-inline-start: auto; padding: 2px 6px; color: inherit; font-size: .75rem; font-weight: 500;
   background: var(--vp-c-bg); border-radius: 6px;
 }
-.filedraw-demo .fd-toggle { font-weight: 650; background: var(--site-button-bg); color: var(--site-button-ink); border-color: transparent; }
+.filedraw-demo .fd-toggle { border-radius: 999px; font-weight: 650; background: var(--site-button-bg); color: var(--site-button-ink); border-color: transparent; }
 .filedraw-demo .fd-toggle:hover { background: var(--site-button-hover); }
-.fd-toggle kbd { background: transparent; border-color: color-mix(in srgb, currentColor 35%, transparent); }
+.fd-toggle kbd { box-shadow: none; background: transparent; border-color: color-mix(in srgb, currentColor 35%, transparent); }
 .fd-shortcuts { gap: 8px; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--vp-c-divider); }
 .fd-shortcuts h2 { margin-bottom: 6px; }
 .fd-shortcuts .fd-icon { color: var(--site-highlight); }

@@ -145,7 +145,7 @@ struct ProjectFoldersView: View {
             if draft == nil { footer }
         }
         .padding(24).frame(width: 670, height: 535)
-        .background(FileMintStyle.background).buttonStyle(MintButtonStyle())
+        .background(MintCanvas()).buttonStyle(MintButtonStyle())
         .interactiveDismissDisabled()
         .onAppear {
             model.hasTemplateModalWork = true

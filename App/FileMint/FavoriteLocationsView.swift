@@ -210,8 +210,7 @@ struct FavoriteLocationsPane: View {
             .font(.caption.weight(filter == value ? .medium : .regular))
             .foregroundStyle(filter == value ? palette.accent : Color.secondary)
             .padding(.horizontal, 9).padding(.vertical, 5)
-            .background(filter == value ? palette.selection : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 6))
+            .background(filter == value ? palette.glow : Color.clear, in: Capsule())
     }
 
     private func favoriteRow(_ item: FavoriteLocation) -> some View {

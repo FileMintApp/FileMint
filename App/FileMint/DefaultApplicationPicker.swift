@@ -209,7 +209,7 @@ private struct DefaultApplicationView: View {
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .foregroundStyle(FileMintStyle.ink).background(FileMintStyle.surface)
+        .foregroundStyle(FileMintStyle.ink).background(MintCanvas(base: FileMintStyle.surface))
     }
 
     private var header: some View {

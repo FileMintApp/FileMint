@@ -57,7 +57,7 @@ private struct FavoriteQuickView: View {
         let visibleItems = items
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "star").foregroundStyle(palette.strong).accessibilityHidden(true)
+                MintSymbolTile(symbol: "star", size: 30)
                 Text(FavoriteText.title.text(language)).font(.system(size: 17, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -83,7 +83,7 @@ private struct FavoriteQuickView: View {
                         ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
                             Button { locate(item.id) } label: {
                                 HStack(spacing: 11) {
-                                    Image(nsImage: item.kind == .folder ? FileMintStyle.folderGlyph
+                                    Image(nsImage: item.kind == .folder ? palette.folderGlyph
                                           : FileMintStyle.documentGlyph(item.url.pathExtension))
                                         .resizable().scaledToFit().frame(width: 25, height: 25).accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 3) {
@@ -138,7 +138,7 @@ private struct FavoriteQuickView: View {
                 Button(FavoriteText.locate.text(language), action: locateSelected)
                     .buttonStyle(MintButtonStyle(primary: true)).disabled(selected == nil || favorites.isBusy)
             }
-        }.padding(18).foregroundStyle(FileMintStyle.ink).background(FileMintStyle.surface)
+        }.padding(18).foregroundStyle(FileMintStyle.ink).background(MintCanvas(base: FileMintStyle.surface))
     }
 
     private func locateSelected() {

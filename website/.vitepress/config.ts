@@ -141,7 +141,35 @@ export default defineConfig({
     }
   },
   themeConfig: {
-    search: { provider: 'local', options: { locales: { root: { translations: { button: { buttonText: '搜索指南', buttonAriaLabel: '搜索指南' }, modal: { noResultsText: '没有找到相关内容', resetButtonTitle: '清除搜索', footer: { selectText: '选择', navigateText: '切换', closeText: '关闭' } } } } } } },
+    search: {
+      provider: 'local',
+      options: {
+        locales: {
+          root: {
+            translations: {
+              button: { buttonText: '搜索指南', buttonAriaLabel: '搜索指南' },
+              modal: {
+                displayDetails: '切换详细列表',
+                backButtonTitle: '关闭搜索',
+                noResultsText: '没有找到相关内容',
+                resetButtonTitle: '清除搜索',
+                footer: {
+                  selectText: '打开', navigateText: '切换', closeText: '关闭',
+                  navigateUpKeyAriaLabel: '向上键', navigateDownKeyAriaLabel: '向下键',
+                  selectKeyAriaLabel: '回车键', closeKeyAriaLabel: '退出键'
+                }
+              }
+            }
+          },
+          en: {
+            translations: {
+              button: { buttonText: 'Search guides', buttonAriaLabel: 'Search guides' },
+              modal: { displayDetails: 'Toggle detailed results' }
+            }
+          }
+        }
+      }
+    },
     logo: { src: '/apple-touch-icon.png', alt: '' },
     siteTitle: 'FileMint',
     socialLinks: [{ icon: 'github', link: repository }],

@@ -19,42 +19,36 @@ function capture(name: string, width: number, height: number, zh: string, en: st
 const workspaces = computed(() => ({
   drawer: {
     label: 'FileDraw', name: t('FileDraw 文件抽屉', 'FileDraw for macOS'), icon: 'drawer',
-    line: t('常用文件，', 'Your files,'), accent: t('就在手边。', 'within reach.'),
     text: t('从屏幕边缘拉开项目文件夹，按空格预览照片，拷贝路径，接着写文档。', 'Bring a project folder to the edge of your screen with FileDraw. Preview a photo, copy its path and keep writing in the same app.'),
     photo: capture('drawer', 1312, 1136, 'FileDraw 的位置侧栏、当前目录和文件列表', 'FileDraw with its locations sidebar, current folder and file list'),
     link: drawerGuide.value
   },
   create: {
     label: t('新建文件', 'New File'), name: t('Finder · 新建文件', 'Finder · New File'), icon: 'plus',
-    line: t('在当前目录', 'A new file,'), accent: t('写下第一行。', 'right here.'),
     text: t('在 Finder 的文件夹空白处点右键，选「新建文件…」。填好文件名、格式和第一段内容，按 ⌘↩ 创建。', 'Right-click the background of a Finder folder and choose New File…. Set the name and format, write the first few lines, then press ⌘↩ to create.'),
     photo: capture('create', 1160, 1108, '新建文件面板中的名称、格式、保存位置与内容编辑区', 'The New File panel with name, format, destination and starter content'),
     link: page('new-file')
   },
   templates: {
     label: t('模板库', 'Templates'), name: t('模板与类型', 'Templates & Types'), icon: 'file',
-    line: t('下一份文档，', 'Give your files'), accent: t('从模板开始。', 'a head start.'),
     text: t('把常用的 Markdown 开头存成模板，或导入一份 Word、Excel 文档。下次从 Finder 就能在当前目录创建独立副本。', 'Save the opening of a Markdown brief, or import a Word or Excel document. Next time, create a fresh copy in the folder where you’re working.'),
     photo: capture('templates', 2080, 1440, '模板与类型窗口中的模板库、所选模板和检查器', 'The template library with its selected template and inspector'),
     link: guide('保存常用模板', 'save-reusable-templates')
   },
   images: {
     label: t('图片工具', 'Images'), name: t('资源工具 · 调整尺寸', 'Resource Tools · Resize Image'), icon: 'image',
-    line: t('选好图片，', 'Edit a copy.'), accent: t('另存一份。', 'Keep the original.'),
     text: t('在本机预览图片，调整输出参数，再保存一份副本。也可以拼接多张图，或用 OCR 提取照片里的文字。', 'Preview an image on your Mac, adjust its output settings and save a separate copy. Stitch several images together or extract text from a photo with OCR.'),
     photo: capture('resource', 1800, 1315, '调整图片尺寸窗口中的海岸照片预览、尺寸参数与输出位置', 'Resize Image with a coastal photograph, size controls and output destination'),
     link: guide('处理图片与提取文字', 'process-images-and-extract-text')
   },
   apps: {
     label: t('使用 App 打开', 'Open with'), name: t('Finder · 使用 App 打开', 'Finder · Open with App'), icon: 'grid',
-    line: t('把这个目录', 'Open a folder'), accent: t('交给编辑器。', 'in your editor.'),
     text: t('添加你常用的编辑器或终端，选择它在 Finder 菜单中的位置。下次从当前文件夹或选中的项目直接打开。', 'Add your editor or terminal and choose where it appears in the Finder menu. Open the current folder or selected items in that app.'),
     photo: capture('open-with', 1800, 1246, '使用 App 打开设置，可添加自己的应用并安排菜单位置', 'Open with App settings for adding your own apps and choosing menu placement'),
     link: guide('用自己的-app-打开项目或当前文件夹', 'open-selected-items-or-the-current-folder-with-your-apps')
   },
   search: {
     label: t('快捷搜索', 'Quick Search'), name: t('快捷搜索', 'Quick Search'), icon: 'search',
-    line: t('键入几个字，', 'A few keys to'), accent: t('找到下个动作。', 'your next step.'),
     text: t('搜索新建操作、已启用的模板、常用位置和设置。在「通用」开启可自定义的 ⌃⌥K 后，从其他 App 也能唤出搜索。', 'Find a creation action, enabled template, favorite or setting. Enable the customizable ⌃⌥K shortcut in General to open search from another app.'),
     photo: capture('search', 1360, 1000, '快捷搜索的输入框、类别和结果列表', 'Quick Search with its search field, categories and results'),
     link: searchGuide.value
@@ -147,33 +141,52 @@ const productIcon = withBase('/apple-touch-icon.png')
     </dialog>
 
     <section class="masthead" :aria-label="t('探索工作区', 'Explore the workspaces')">
-      <img class="coast" :src="withBase('/images/coast-1500.webp')"
-        :srcset="`${withBase('/images/coast-720.webp')} 720w, ${withBase('/images/coast-1500.webp')} 1500w`"
-        sizes="100vw" fetchpriority="high" width="1500" height="938" alt="">
-      <div id="workflows" ref="tabs" class="scene-tabs" role="tablist" :aria-label="t('切换工作区', 'Choose a workspace')">
+      <header class="hero-copy wrap">
+        <div class="hero-art" aria-hidden="true">
+          <img :src="withBase('/images/file-trail.svg')" width="560" height="132" alt="">
+          <img class="hero-icon" :src="productIcon" :srcset="`${withBase('/web-app-manifest-512x512.png')} 2x`"
+            width="116" height="116" alt="">
+        </div>
+        <p class="hero-product">FileMint</p>
+        <h1>{{ t('常用文件，', 'Your files, ') }}<em>{{ t('就在手边', 'within reach.') }}
+          <svg class="underline" viewBox="0 0 300 17" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M4 13Q104 -4 295 9Q301 11 295 13Q154 5 6 17Q0 17 4 13Z" fill="currentColor"/>
+          </svg>
+          <AppIcon name="pointer" />
+        </em></h1>
+        <p class="hero-description">{{ t('从屏幕边缘拉出 FileDraw，预览文件，直接拖进其他 App。', 'Open FileDraw at the screen edge and drag files into your app.') }}
+          <br>{{ t('还能在 Finder 里右键新建文档、批量改名、处理图片。', 'Right-click in Finder to create files, rename a batch or edit images.') }}</p>
+        <div class="hero-actions">
+          <a class="button-primary" :href="LATEST_RELEASE_URL"><AppIcon name="apple" />{{ t('下载 Mac 版', 'Download for Mac') }}</a>
+          <a class="button-secondary" :href="drawerDemo"><AppIcon name="pointer" />{{ t('在线体验', 'Try online') }}</a>
+          <a class="button-secondary hero-watch" href="#file-drawer-demo"><AppIcon name="play" />{{ t('观看实机演示', 'Watch FileDraw') }}</a>
+        </div>
+        <p class="hero-compat">macOS 13+ <span>·</span> {{ t('M 系列 Mac', 'M-series Macs') }} <span>·</span> <LatestRelease :lang="lang" /></p>
+      </header>
+
+      <div ref="tabs" class="scene-tabs" role="tablist" :aria-label="t('切换工作区', 'Choose a workspace')">
         <button v-for="(item, i) in scenes" :id="`workspace-tab-${i}`" :key="item.label" type="button" role="tab"
           aria-controls="workspace-panel" :aria-selected="active === i" :tabindex="active === i ? 0 : -1"
           @click="active = i" @keydown="onTabKey($event, i)"><AppIcon :name="item.icon" />{{ item.label }}</button>
       </div>
       <div id="workspace-panel" role="tabpanel" :aria-labelledby="`workspace-tab-${active}`" tabindex="0" class="desktop-scene wrap">
-        <div class="hero-copy">
-          <p class="hero-product">{{ scene.name }}</p>
-          <h1>{{ scene.line }}<br><em>{{ scene.accent }}</em></h1>
-          <p class="hero-description">{{ scene.text }}</p>
-          <div class="hero-actions">
-            <a class="button-primary" :href="LATEST_RELEASE_URL"><AppIcon name="download" />{{ t('下载 Mac 版', 'Download for Mac') }}</a>
-            <a v-if="active === 0" class="button-secondary" :href="drawerDemo">{{ t('在线体验', 'Try online') }} <AppIcon name="arrow" /></a>
-            <a v-else class="button-secondary" :href="scene.link">{{ t('使用指南', 'Read the guide') }} <AppIcon name="arrow" /></a>
+        <button class="hero-window" type="button" @click="enlarge(scene.photo)" :aria-label="t('放大截图', 'Enlarge screenshot') + ' · ' + scene.label">
+          <img class="coast" :src="withBase('/images/coast-1500.webp')"
+            :srcset="`${withBase('/images/coast-720.webp')} 720w, ${withBase('/images/coast-1500.webp')} 1500w`"
+            sizes="(min-width: 1200px) 1040px, 92vw" width="1500" height="938" alt="">
+          <img class="scene-photo" :key="scene.photo.src" v-bind="scene.photo" :fetchpriority="active === 0 ? 'high' : undefined">
+          <span><AppIcon name="expand" /></span>
+        </button>
+        <div class="scene-caption">
+          <div>
+            <h2>{{ scene.name }}</h2>
+            <p>{{ scene.text }}</p>
           </div>
-          <p class="hero-compat">macOS 13+ <span>·</span> {{ t('M 系列 Mac', 'M-series Macs') }} <span>·</span> <LatestRelease :lang="lang" /></p>
-          <a v-if="active === 0" class="hero-watch" href="#file-drawer-demo"><AppIcon name="play" />{{ t('观看实机演示', 'Watch FileDraw') }} <span>0:21</span></a>
+          <div>
+            <a class="text-link" :href="scene.link">{{ t('使用指南', 'Read the guide') }} ↗</a>
+            <p>{{ t('开发版实机截图 · 点击放大', 'Development build · Click to enlarge') }}</p>
+          </div>
         </div>
-        <figure class="hero-window">
-          <button :key="scene.photo.src" type="button" @click="enlarge(scene.photo)" :aria-label="t('放大截图', 'Enlarge screenshot') + ' · ' + scene.label">
-            <img v-bind="scene.photo" :fetchpriority="active === 0 ? 'high' : undefined">
-          </button>
-          <figcaption><AppIcon name="expand" />{{ t('点击放大', 'Click to expand') }} · {{ t('开发版实机截图', 'Development build') }}</figcaption>
-        </figure>
       </div>
     </section>
 
@@ -184,40 +197,35 @@ const productIcon = withBase('/apple-touch-icon.png')
       <li><AppIcon name="star" />{{ t('非商业使用免费', 'Free for non-commercial use') }}</li>
     </ul></div>
 
-    <section id="file-drawer" class="section-band wrap walkthrough">
-      <header class="section-intro">
-        <div><p class="overline">FileDraw</p>
-          <h2>{{ t('拉开抽屉，', 'A folder that') }}<em>{{ t('就地预览。', ' comes to you.') }}</em></h2>
+    <section id="file-drawer" class="section-band wrap watch-grid">
+      <figure id="file-drawer-demo" class="film">
+        <video controls playsinline preload="none" :poster="poster" width="1920" height="1080"
+          aria-labelledby="film-name" aria-describedby="film-description">
+          <source :src="video" type="video/mp4">
+          <a :href="video">{{ t('打开 MP4', 'Open MP4') }}</a>
+        </video>
+        <figcaption><strong id="film-name">{{ t('FileDraw 操作实录', 'FileDraw in action') }}</strong>
+          <span>{{ t('21 秒 · 英文界面 · 无声', '21 seconds · English UI · Silent') }}</span></figcaption>
+        <p id="film-description">{{ t('打开文件夹，按名称筛选，预览文件并查看操作，最后收起并重新打开抽屉。', 'Open a folder, filter by name, preview a file and explore its actions. Close and reopen the drawer.') }}</p>
+      </figure>
+      <div class="drawer-guide chapter-copy">
+        <p class="overline"><AppIcon name="drawer" />FileDraw</p>
+        <h2>{{ t('拉开抽屉，就地预览。', 'A folder that comes to you.') }}</h2>
+        <p>{{ t('在「扩展功能 → 文件抽屉」中开启 FileDraw，授权一个文件夹。FileMint 运行时，按 ⌃⌥D 就能打开抽屉。此功能默认关闭。', 'FileDraw starts off. Enable it in Extensions → File Drawer and authorize a folder. Press ⌃⌥D to open it while FileMint is running.') }}</p>
+        <dl class="key-list">
+          <div><dt><kbd>⌘F</kbd></dt><dd>{{ t('筛选当前文件夹', 'Filter this folder') }}</dd></div>
+          <div><dt><kbd>{{ t('空格', 'Space') }}</kbd></dt><dd>{{ t('快速查看文件', 'Preview with Quick Look') }}</dd></div>
+          <div><dt><kbd>⌘K</kbd></dt><dd>{{ t('查看选中项操作', 'Open file actions') }}</dd></div>
+        </dl>
+        <div class="drawer-stills">
+          <button v-for="item in drawerViews" :key="item.title" type="button" @click="enlarge(item.photo)">
+            <img v-bind="item.photo" alt="" loading="lazy">
+            <span>{{ item.title }} <AppIcon name="expand" /></span>
+          </button>
         </div>
-        <p>{{ t('FileDraw 默认关闭。在「扩展功能 → 文件抽屉」中开启，选择并授权文件夹。FileMint 运行时，按 ⌃⌥D 就能在当前 App 上方打开它。', 'FileDraw starts off. Enable it in Extensions → File Drawer and authorize a folder. While FileMint is running, press ⌃⌥D to open it over your current app.') }}</p>
-      </header>
-      <div class="watch-grid">
-        <figure id="file-drawer-demo" class="film">
-          <video controls playsinline preload="none" :poster="poster" width="1920" height="1080"
-            aria-labelledby="film-name" aria-describedby="film-description">
-            <source :src="video" type="video/mp4">
-            <a :href="video">{{ t('打开 MP4', 'Open MP4') }}</a>
-          </video>
-          <figcaption><strong id="film-name">{{ t('FileDraw 操作实录', 'FileDraw in action') }}</strong>
-            <span>{{ t('21 秒 · 英文界面 · 无声', '21 seconds · English UI · Silent') }}</span></figcaption>
-          <p id="film-description">{{ t('打开文件夹，按名称筛选，预览文件并查看操作，最后收起并重新打开抽屉。', 'Open a folder, filter by name, preview a file and explore its actions. Close and reopen the drawer.') }}</p>
-        </figure>
-        <div class="drawer-guide">
-          <dl class="key-list">
-            <div><dt><kbd>⌘F</kbd></dt><dd>{{ t('筛选当前文件夹', 'Filter this folder') }}</dd></div>
-            <div><dt><kbd>{{ t('空格', 'Space') }}</kbd></dt><dd>{{ t('快速查看文件', 'Preview with Quick Look') }}</dd></div>
-            <div><dt><kbd>⌘K</kbd></dt><dd>{{ t('查看选中项操作', 'Open file actions') }}</dd></div>
-          </dl>
-          <div class="drawer-stills">
-            <button v-for="item in drawerViews" :key="item.title" type="button" @click="enlarge(item.photo)">
-              <img v-bind="item.photo" alt="" loading="lazy">
-              <span>{{ item.title }} <AppIcon name="expand" /></span>
-            </button>
-          </div>
-          <div class="drawer-links">
-            <a class="text-link" :href="drawerDemo">{{ t('在线体验 FileDraw', 'Try FileDraw online') }} →</a>
-            <a class="text-link" :href="drawerGuide">{{ t('查看设置指南', 'Setup guide') }} ↗</a>
-          </div>
+        <div class="drawer-links">
+          <a class="text-link" :href="drawerDemo">{{ t('在线体验 FileDraw', 'Try FileDraw online') }} →</a>
+          <a class="text-link" :href="drawerGuide">{{ t('查看设置指南', 'Setup guide') }} ↗</a>
         </div>
       </div>
     </section>
@@ -225,7 +233,7 @@ const productIcon = withBase('/apple-touch-icon.png')
     <section id="quick-search" class="search-band">
       <div id="quick-actions" class="wrap search-layout">
         <div class="chapter-copy">
-          <p class="overline">{{ t('快捷搜索', 'Quick Search') }}</p>
+          <p class="overline"><AppIcon name="search" />{{ t('快捷搜索', 'Quick Search') }}</p>
           <h2>{{ t('下一份草稿，', 'A few keys') }}<br><em>{{ t('从键盘开始。', 'to a new draft.') }}</em></h2>
           <p>{{ t('输入模板名，用方向键选中结果，按回车进入草稿。快捷搜索也能找到新建操作、常用位置和设置页。', 'Type a template name, select it with the arrow keys and press Return to open a draft. You can also find creation actions, saved favorites and settings pages.') }}</p>
           <div class="keycaps" role="img" aria-label="Control + Option + K"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>K</kbd></div>
@@ -240,7 +248,7 @@ const productIcon = withBase('/apple-touch-icon.png')
 
     <section id="workflows" class="section-band wrap preview-story">
       <header id="development-preview" class="section-intro">
-        <div><p class="overline">{{ t('常用操作', 'Workflows') }}</p>
+        <div><p class="overline"><AppIcon name="actions" />{{ t('常用操作', 'Workflows') }}</p>
           <h2 id="preview-heading">{{ t('收齐素材，', 'Gather your files.') }}<br><em>{{ t('整理好再交付。', 'Get them ready.') }}</em></h2>
         </div>
         <p>{{ t('从不同文件夹收集照片，统一编号，再导出适合网页的尺寸。选择一项查看步骤。', 'Collect photos from several folders, number them in order and export copies for the web. Choose a task for instructions.') }}</p>
@@ -253,9 +261,10 @@ const productIcon = withBase('/apple-touch-icon.png')
     <section id="filename-rules" class="section-band wrap filename-story">
       <button type="button" class="editor-shot" @click="enlarge(rulePhoto)" :aria-label="rulePhoto.alt">
         <img v-bind="rulePhoto" loading="lazy">
+        <span>{{ t('开发版界面预览', 'Development build preview') }}</span>
       </button>
       <div class="chapter-copy">
-        <p class="overline">{{ t('文件名规则', 'Filename rules') }}</p>
+        <p class="overline"><AppIcon name="file" />{{ t('文件名规则', 'Filename rules') }}</p>
         <h2>{{ t('新建一份简报，', 'Start with') }}<br><em>{{ t('文件名也填好了。', 'a better name.') }}</em></h2>
         <p>{{ t('在文本、Word 或 Excel 模板的文件名里插入项目名、日期或年份。创建时可以临时换项目，也可以直接改文件名。日期和年份使用 UTC。', 'Use the project name, date or year in a text, Word or Excel template’s filename. Change the project for one draft or type a different name. Dates and years use UTC.') }}</p>
         <div class="rule-output">
@@ -266,16 +275,16 @@ const productIcon = withBase('/apple-touch-icon.png')
       </div>
     </section>
 
-    <section id="roadmap" class="section-band wrap directory project-story" aria-labelledby="project-heading">
+    <section id="roadmap" class="section-band wrap project-story" aria-labelledby="project-heading">
       <div class="chapter-copy">
-        <p class="overline">{{ t('项目模板', 'Project templates') }}</p>
+        <p class="overline"><AppIcon name="folder" />{{ t('项目模板', 'Project templates') }}</p>
         <h2 id="project-heading">{{ t('项目目录，', 'New project,') }}<br><em>{{ t('一次建好。', 'familiar folders.') }}</em></h2>
         <p>{{ t('把常用的文件夹、简报和预算表存成一套结构。开启项目变量，填一次客户名和日期，就能预览整套路径和起始文本。', 'Save a folder structure with a brief and a budget sheet. Turn on project variables, enter the client and date once, then preview the paths and starter text together.') }}</p>
         <a class="text-link" :href="guide('project-folders', 'project-folders')">{{ t('查看项目目录示例', 'See a sample project') }} ↗</a>
-        <button class="library-shot" type="button" @click="enlarge(libraryPhoto)" :aria-label="t('放大模板库截图', 'Enlarge template library screenshot')">
-          <img v-bind="libraryPhoto" loading="lazy">
-        </button>
       </div>
+      <button class="library-shot" type="button" @click="enlarge(libraryPhoto)" :aria-label="t('放大模板库截图', 'Enlarge template library screenshot')">
+        <img v-bind="libraryPhoto" loading="lazy">
+      </button>
       <div class="roadmap-content">
         <slot />
         <nav :aria-label="t('创建指南', 'Creation guides')">
@@ -287,7 +296,7 @@ const productIcon = withBase('/apple-touch-icon.png')
     </section>
 
     <section id="file-tools" class="section-band wrap">
-      <header class="section-intro"><div><p class="overline">Finder</p><h2>{{ t('改名前有预览，', 'Review a batch.') }}<br><em>{{ t('下载后能核对。', 'Verify a file.') }}</em></h2></div>
+      <header class="section-intro"><div><p class="overline"><AppIcon name="desktop" />Finder</p><h2>{{ t('改名前有预览，', 'Review a batch.') }}<br><em>{{ t('下载后能核对。', 'Verify a file.') }}</em></h2></div>
         <p>{{ t('在「文件（夹）工具」中启用需要的操作。这两项默认关闭，可以分别添加到 Finder 菜单。', 'Enable the actions you need in File & Folder Tools. Both start off and can be added to Finder independently.') }}</p>
       </header>
       <div class="tool-pair">
@@ -303,7 +312,7 @@ const productIcon = withBase('/apple-touch-icon.png')
     </section>
 
     <section id="features" class="section-band wrap directory">
-      <div id="finder" class="chapter-copy"><p class="overline">FileMint</p><h2>{{ t('Finder 工具箱', 'The Finder toolkit') }}</h2>
+      <div id="finder" class="chapter-copy"><p class="overline"><AppIcon name="grid" />FileMint</p><h2>{{ t('Finder 工具箱', 'The Finder toolkit') }}</h2>
         <a class="text-link" :href="page('guide')">{{ t('打开完整使用指南', 'Open the user guide') }} ↗</a>
       </div>
       <ul><li v-for="action in actions" :id="action.id" :key="action.title"><a :href="action.link">
@@ -312,7 +321,7 @@ const productIcon = withBase('/apple-touch-icon.png')
     </section>
 
     <section id="privacy" class="privacy-band"><div class="wrap privacy-layout">
-      <div><p class="overline">{{ t('隐私与权限', 'Privacy & permissions') }}</p><h2>{{ t('文件留在你的 Mac。', 'Your files stay on your Mac.') }}</h2></div>
+      <div><p class="overline"><AppIcon name="lock" />{{ t('隐私与权限', 'Privacy & permissions') }}</p><h2>{{ t('文件留在你的 Mac。', 'Your files stay on your Mac.') }}</h2></div>
       <div><p>{{ t('新建文件、批量改名、图片处理与 OCR 都在本机完成。FileMint 只在你粘贴或选择从剪贴板新建时读取剪贴板。抽屉按需列出你打开的文件夹。', 'Creation, batch renaming, image processing and OCR run locally. FileMint reads the clipboard only when you paste or create a file from it. FileDraw lists folders as you open them.') }}</p>
         <p>{{ t('无需账号，也不收集使用分析。自动更新检查默认开启，每七天最多一次。你可以在「通用」关闭，也可以自行决定何时下载。', 'No account or usage analytics. Automatic update checks run at most once a week. You can switch them off in General and choose when to download.') }}</p>
         <a class="text-link" :href="page('privacy')">{{ t('阅读隐私说明', 'Read the privacy policy') }} ↗</a>

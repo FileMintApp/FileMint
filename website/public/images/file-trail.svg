@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 132" fill="none">
+  <defs>
+    <linearGradient id="back" x2="0" y2="1">
+      <stop stop-color="#50b4ff"/><stop offset="1" stop-color="#1276ce"/>
+    </linearGradient>
+    <linearGradient id="cover" x2=".3" y2="1">
+      <stop stop-color="#a4e6ff"/><stop offset=".5" stop-color="#6ecaff"/><stop offset="1" stop-color="#3ca4f4"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".2" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#eaf0fa"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#9a99fc"/><stop offset=".67" stop-color="#f4bcdd"/><stop offset="1" stop-color="#ffe6c7"/>
+    </linearGradient>
+    <filter id="shadow" x="-.5" width="2" y="-.5" height="2" color-interpolation-filters="sRGB">
+      <feDropShadow dy="8" stdDeviation="7" flood-color="#1a5148" flood-opacity=".17"/>
+      <feDropShadow dy="2" stdDeviation="1" flood-color="#164b47" flood-opacity=".11"/>
+    </filter>
+    <path id="spark" d="M0-12Q1-2 10 0Q1 2 0 12Q-1 2-10 0Q-1-2 0-12Z"/>
+  </defs>
+  <path d="M80 80C146 80 162 6 187 34S155 69 173 42Q197 10 255 67M314 64C381 118 415 114 431 77Q440 54 479 61"
+    stroke="#62af9b" stroke-opacity=".72" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="4 6"/>
+  <g transform="translate(23 47) rotate(-13 38 31)" filter="url(#shadow)">
+    <path d="M0 7Q0 1 6 1H28Q31 1 34 5L38 9H70Q76 9 76 15V54Q76 60 70 60H6Q0 60 0 54Z" fill="url(#back)"/>
+    <rect x="6" y="13" width="64" height="38" rx="3" fill="#cff5ff"/>
+    <rect x="9" y="16" width="58" height="37" rx="2" fill="white"/>
+    <rect x="-1" y="19" width="78" height="43" rx="6" fill="url(#cover)" stroke="#55b6f4"/>
+    <path d="M0 26Q0 20 6 20H70Q76 20 76 26" stroke="white" stroke-opacity=".65" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(459 22) rotate(14 33 39)" filter="url(#shadow)">
+    <path d="M7 0H43L63 20V71Q63 78 56 78H7Q0 78 0 71V7Q0 0 7 0Z" fill="url(#paper)" stroke="#ffffff" stroke-width="2"/>
+    <path d="M41 0V16Q41 22 47 22H63" fill="#c9d4e1"/>
+    <path d="M42 0V14Q42 20 48 20H63" fill="#e7ecf6"/>
+    <rect x="8" y="27" width="47" height="40" rx="4" fill="url(#sky)"/>
+    <circle cx="20" cy="39" r="5" fill="#fff9d3"/>
+    <path d="M8 56L20 46Q23 44 26 47L44 64H9Z" fill="#8a81dd"/>
+    <path d="M8 61L37 42Q40 40 43 42L55 51V63Q55 67 51 67H12Q8 67 8 63Z" fill="#605cc2"/>
+  </g>
+  <use href="#spark" transform="translate(219 24)" fill="#ffbe47"/>
+  <use href="#spark" transform="translate(202 13) scale(.48)" fill="#ffd467"/>
+  <use href="#spark" transform="translate(368 49) scale(.83)" fill="#36cba0"/>
+  <use href="#spark" transform="translate(537 97) scale(.55)" fill="#ffb56e"/>
+  <circle cx="128" cy="93" r="3.5" fill="#74dcc5"/>
+  <circle cx="439" cy="20" r="3" fill="#a29dff"/>
+</svg>

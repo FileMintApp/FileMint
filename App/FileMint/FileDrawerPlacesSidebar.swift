@@ -92,16 +92,15 @@ struct FileDrawerPlacesSidebar: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 13)).frame(width: 16)
-                    .foregroundStyle(selected ? palette.strong : FileMintStyle.muted)
-                Text(verbatim: title).font(.system(size: 12, weight: selected ? .medium : .regular))
+                    .foregroundStyle(selected ? palette.strong : palette.accent)
+                Text(verbatim: title).font(.system(size: 12, weight: selected ? .semibold : .regular))
                     .lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
                 if let shortcut {
-                    Text(shortcut).font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(FileMintStyle.muted).accessibilityHidden(true)
+                    MintKeycap(text: shortcut, compact: true)
                 }
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             .contentShape(Rectangle())
         }

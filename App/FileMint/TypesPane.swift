@@ -22,6 +22,7 @@ struct TypesPane: View {
     @Environment(\.fileMintPalette) private var palette
     @EnvironmentObject private var model: PreferencesModel
     @FocusState private var libraryFocused: Bool
+    @FocusState private var searchFocused: Bool
     @State private var selection: String?
     @State private var filter = Filter.all
     @State private var group: String?
@@ -89,10 +90,8 @@ struct TypesPane: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .background(FileMintStyle.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 11))
-                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(FileMintStyle.line, lineWidth: 0.7)
-                    .allowsHitTesting(false))
+                .clipShape(RoundedRectangle(cornerRadius: FileMintStyle.radius, style: .continuous))
+                .mintContainer()
             }
         }
         .disabled(model.isMutatingTemplates)
@@ -122,7 +121,7 @@ struct TypesPane: View {
                     Spacer()
                     Button(model.text(.cancel)) { preview = nil }.keyboardShortcut(.cancelAction)
                 }
-            }.padding(24).frame(width: 640, height: 520).background(FileMintStyle.background)
+            }.padding(24).frame(width: 640, height: 520).background(MintCanvas())
         }
         .onChange(of: model.preferences.templatePreviewEnabled) { enabled in if !enabled { preview = nil } }
         .alert(model.text(.restoreConfirm), isPresented: $restoring) {
@@ -152,14 +151,18 @@ struct TypesPane: View {
         let pins = Set(model.preferences.pinnedTemplateIDs)
         return VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(FileMintStyle.muted).accessibilityHidden(true)
+                Image(systemName: "magnifyingglass").foregroundStyle(palette.strong).accessibilityHidden(true)
                 TextField(chinese ? "搜索名称或后缀" : "Search name or extension", text: $query)
+                    .textFieldStyle(.plain).focused($searchFocused)
                     .accessibilityIdentifier("templates.search")
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).accessibilityLabel(chinese ? "清除搜索" : "Clear search")
                 }
-            }.padding(.horizontal, 13).padding(.top, 10)
+            }.padding(.horizontal, 10).frame(height: 29)
+                .background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 14.5, style: .continuous))
+                .overlay(MintFieldOutline(focused: searchFocused, radius: 14.5))
+                .padding(.horizontal, 12).padding(.top, 11)
             HStack {
                 Picker(chinese ? "筛选模板" : "Filter Templates", selection: $filter) {
                     ForEach(Filter.allCases, id: \.self) { Text($0.title(chinese: chinese)).tag($0) }
@@ -175,7 +178,7 @@ struct TypesPane: View {
                 if model.isMutatingTemplates { ProgressView().controlSize(.small) }
                 Text(templates.count.formatted()).font(.system(size: 10, design: .monospaced))
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(FileMintStyle.soft, in: RoundedRectangle(cornerRadius: 4))
+                    .background(FileMintStyle.soft, in: Capsule())
             }.foregroundStyle(FileMintStyle.muted).padding(.horizontal, 13).frame(height: 39)
             Rectangle().fill(FileMintStyle.line).frame(height: 0.7)
             ScrollViewReader { proxy in
@@ -500,10 +503,9 @@ private struct TemplateLibraryRow<Title: View, Reorder: View>: View {
         .padding(.leading, 9).padding(.trailing, 5)
         .foregroundStyle(isSelected ? palette.strong : FileMintStyle.ink)
         .background(isSelected ? palette.selection : hovering ? FileMintStyle.soft : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(
-            palette.accent.opacity(isSelected ? (libraryFocused ? 0.6 : 0.28) : 0), lineWidth: libraryFocused ? 1 : 0.7)
-            .allowsHitTesting(false))
+                    in: RoundedRectangle(cornerRadius: FileMintStyle.rowRadius, style: .continuous))
+        .overlay(MintSelectionOutline(selected: isSelected, focused: isSelected && libraryFocused,
+                                      radius: FileMintStyle.rowRadius))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
     }
@@ -748,7 +750,7 @@ private struct TypeEditor: View {
                 Button(model.text(.save)) { Task { await save() } }.keyboardShortcut(.defaultAction).buttonStyle(MintButtonStyle(primary: true))
                     .disabled(!draft.action.isValid || preview.error != nil)
             }
-        }.disabled(isSaving).padding(26).frame(width: model.preferences.templatePreviewEnabled && !draft.isDocument ? 680 : 470).background(FileMintStyle.background)
+        }.disabled(isSaving).padding(26).frame(width: model.preferences.templatePreviewEnabled && !draft.isDocument ? 680 : 470).background(MintCanvas())
             .onAppear { nameFocused = true; model.hasTemplateModalWork = true }
             .onDisappear { model.hasTemplateModalWork = false }
     }

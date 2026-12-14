@@ -158,7 +158,8 @@ private struct FileDrawerPositionPicker: View {
                 }
                 GridRow {
                     button(.left)
-                    Color.clear.frame(width: 24, height: 13).accessibilityHidden(true)
+                    Image(systemName: "desktopcomputer").font(.system(size: 10)).foregroundStyle(palette.strong)
+                        .frame(width: 24, height: 13).accessibilityHidden(true)
                     button(.right)
                 }
                 GridRow {
@@ -167,8 +168,8 @@ private struct FileDrawerPositionPicker: View {
                     button(.bottomRight)
                 }
             }
-            .padding(3).background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 5))
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(FileMintStyle.line, lineWidth: 0.7)
+            .padding(3).background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(FileMintStyle.line, lineWidth: 0.7)
                 .allowsHitTesting(false))
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -179,7 +180,7 @@ private struct FileDrawerPositionPicker: View {
         return Button {
             selection = position
         } label: {
-            RoundedRectangle(cornerRadius: 2).fill(selected ? palette.accent : FileMintStyle.line)
+            Capsule().fill(selected ? palette.strong : FileMintStyle.muted.opacity(0.42))
                 .frame(width: 16, height: 7)
                 .frame(width: 24, height: 13).contentShape(Rectangle())
         }

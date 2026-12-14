@@ -425,12 +425,8 @@ enum QuickSearchChecks {
         guard let panel = search.panel else { throw Failure(message: "rapid-input search panel missing") }
         _ = try await searchField(in: panel)
         try postKeys([("a", 0), ("b", 11), ("o", 31), ("u", 32), ("t", 17), ("\r", 36)], to: panel)
-        for _ in 0..<100 {
-            if model.selectedPane == .about && search.panel == nil { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        try check(model.selectedPane == .about && search.panel == nil,
-                  "immediate Return executed the previous query instead of About")
+        try await waitForNavigation(.about, search: search, model: model,
+                                    failure: "immediate Return executed the previous query instead of About")
 
         model.selectedPane = .general
         search.show(settings: model, favorites: favorites)
@@ -446,10 +442,12 @@ enum QuickSearchChecks {
                                           search: QuickSearchPanelController,
                                           model: PreferencesModel, failure: String) async throws {
         for _ in 0..<100 {
-            if model.selectedPane == pane && search.panel == nil { return }
+            // A settings result activates a regular window asynchronously. Observe
+            // the completed handoff before starting a separate search invocation.
+            if model.selectedPane == pane && search.panel == nil && window?.isKeyWindow == true && NSApp.isActive { return }
             try await Task.sleep(for: .milliseconds(10))
         }
-        throw Failure(message: failure)
+        throw Failure(message: "\(failure) (pane=\(model.selectedPane), search=\(search.panel != nil), settingsKey=\(window?.isKeyWindow == true), active=\(NSApp.isActive))")
     }
 
     /// Keep shortcuts, edits and Return in one event burst. A deferred SwiftUI
@@ -568,6 +566,7 @@ enum QuickSearchChecks {
         try postKeys([("z", 6)], to: completedPanel)
         try await waitForText("z", in: completedField)
         try await search.execute(.settings("general"), settings: model, favorites: favorites)
+        try await waitForNavigation(.general, search: search, model: model, failure: "General did not open")
         search.show(settings: model, favorites: favorites)
         guard let freshPanel = search.panel else { throw Failure(message: "fresh search panel missing") }
         let freshField = try await searchField(in: freshPanel)

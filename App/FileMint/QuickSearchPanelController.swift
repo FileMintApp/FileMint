@@ -448,7 +448,7 @@ private struct QuickSearchView: View {
                 scrollToSelection(proxy)
             }
         }
-        .foregroundStyle(FileMintStyle.ink).background(FileMintStyle.surface).ignoresSafeArea()
+        .foregroundStyle(FileMintStyle.ink).background(MintCanvas(base: FileMintStyle.surface)).ignoresSafeArea()
         .onReceive(settings.$committedPreferences) { snapshot in rebuild(preferences: snapshot) }
         .onReceive(favorites.$catalog) { snapshot in rebuild(catalog: snapshot) }
     }
@@ -456,7 +456,7 @@ private struct QuickSearchView: View {
     private func searchHeader(move: @escaping (Int) -> Void) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 24, weight: .medium)).foregroundStyle(palette.accent)
+                .font(.system(size: 21, weight: .semibold)).foregroundStyle(palette.strong)
                 .frame(width: 28, height: 37)
                 .accessibilityHidden(true)
             QuickSearchInputField(text: Binding(get: { query }, set: { value in
@@ -476,7 +476,9 @@ private struct QuickSearchView: View {
                 .accessibilityLabel(QuickSearchText.close.text(language))
                 .accessibilityIdentifier("quickSearch.close")
         }
-        .padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 15)
+        .padding(.horizontal, 13).padding(.vertical, 7)
+        .mintPill()
+        .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 10)
     }
 
     private var scopeBar: some View {
@@ -486,7 +488,7 @@ private struct QuickSearchView: View {
                 scopeButton(group, index: index + 2)
             }
             Spacer(minLength: 0)
-        }.padding(.horizontal, 20).padding(.bottom, 13)
+        }.padding(.horizontal, 14).padding(.bottom, 10)
     }
 
     private func scopeButton(_ group: QuickSearchGroup?, index: Int) -> some View {
@@ -511,7 +513,8 @@ private struct QuickSearchView: View {
             Text(scope == nil && isEmptyQuery && group == .actions
                  ? QuickSearchText.suggestions.text(language) : scopeTitle(group))
                 .fontWeight(.semibold)
-            Text("\(count)").monospacedDigit()
+            Text("\(count)").monospacedDigit().fontWeight(.medium)
+                .padding(.horizontal, 5).background(FileMintStyle.soft, in: Capsule())
         }
         .font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
         .padding(.horizontal, 9).padding(.top, 12).padding(.bottom, 3)
@@ -650,10 +653,7 @@ private struct QuickSearchView: View {
     }
 
     private func keycap(_ text: String) -> some View {
-        Text(text).font(.system(size: 10, weight: .medium, design: .monospaced))
-            .padding(.horizontal, 5).frame(height: 20)
-            .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
+        MintKeycap(text: text)
     }
 
     private var actionTitle: String {
@@ -677,11 +677,7 @@ private struct QuickSearchView: View {
             Image(nsImage: FileMintStyle.documentGlyph(String(result.detail.dropFirst())))
                 .resizable().scaledToFit().frame(width: 32, height: 32).accessibilityHidden(true)
         } else {
-            Image(systemName: result.symbol).font(.system(size: 17, weight: .regular))
-                .foregroundStyle(palette.strong).frame(width: 32, height: 32)
-                .background(FileMintStyle.background, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
-                .accessibilityHidden(true)
+            MintSymbolTile(symbol: result.symbol, size: 32)
         }
     }
 
@@ -762,9 +758,8 @@ private struct QuickSearchScopeStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(selected ? palette.strong : FileMintStyle.muted)
-            .background(selected ? palette.selection : hovered ? FileMintStyle.soft : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 7))
-            .overlay(MintSelectionOutline(selected: selected, focused: focused, radius: 7))
+            .background(selected ? FileMintStyle.surface : hovered ? FileMintStyle.soft : Color.clear, in: Capsule())
+            .overlay(MintSelectionOutline(selected: selected, focused: focused, radius: 14))
             .opacity(configuration.isPressed ? 0.7 : 1)
             .onHover { hovered = $0 }
     }

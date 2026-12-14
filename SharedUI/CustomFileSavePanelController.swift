@@ -167,6 +167,7 @@ final class CustomFileSavePanelController: NSObject {
 
     private func applyAccentColor(_ preferences: FileMintPreferences) {
         let palette = FileMintPalette.resolve(preferences.accentColor, customRGB: preferences.customAccentRGB)
+        (panel?.contentView as? CreationCanvas)?.glow = palette.glowNS
         createButton?.bezelColor = palette.accentNS
         (createButton as? CreationFooterButton)?.colors = (palette.strongNS, palette.onStrongNS)
         contentTextView?.insertionPointColor = palette.accentNS
@@ -375,7 +376,7 @@ final class CustomFileSavePanelController: NSObject {
     }
 
     private func makeContentView(for creationPanel: CreationPanel) -> NSView {
-        let container = NSView()
+        let container = CreationCanvas()
 
         let stack = NSStackView()
         stack.orientation = .vertical
@@ -387,7 +388,7 @@ final class CustomFileSavePanelController: NSObject {
         contentStack = stack
 
         let heading = NSTextField(labelWithString: creationPanel.title)
-        heading.font = .systemFont(ofSize: 23, weight: .semibold)
+        heading.font = .systemFont(ofSize: 23, weight: .bold)
         heading.textColor = FileMintStyle.inkNS
         let templateLabel = wrappingLabel(imageData == nil ? templateLabelText
             : FileMintStrings.text(.clipboardImageHint, language: language), maximumNumberOfLines: 2)
@@ -585,12 +586,12 @@ final class CustomFileSavePanelController: NSObject {
         textView.autoresizingMask = [.width]
         textView.textContainer?.widthTracksTextView = true
         scrollView.documentView = textView
-        MintFocusOutline.install(on: scrollView, radius: 7)
+        MintFocusOutline.install(on: scrollView, radius: FileMintStyle.rowRadius)
         contentTextView = textView
         textScrollView = scrollView
         let contentBox = NSView()
         contentBox.wantsLayer = true
-        contentBox.layer?.cornerRadius = 7
+        contentBox.layer?.cornerRadius = FileMintStyle.rowRadius
         contentBox.layer?.masksToBounds = true
         contentBox.translatesAutoresizingMaskIntoConstraints = false
         contentBox.addSubview(scrollView)
@@ -1549,19 +1550,40 @@ private class CreationButton: NSButton {
     override var acceptsFirstResponder: Bool { true }
 }
 
+/// Draw behind the native stack so changing an accent never replaces an editor.
+@MainActor
+private final class CreationCanvas: NSView {
+    var glow = FileMintTheme.shared.palette.glowNS {
+        didSet { needsDisplay = true }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast else { return }
+        let top = NSPoint(x: bounds.minX + bounds.width * 0.25, y: bounds.maxY)
+        NSGradient(starting: glow.withAlphaComponent(0.84), ending: glow.withAlphaComponent(0))?
+            .draw(fromCenter: top, radius: 0, toCenter: top, radius: 300, options: [])
+    }
+}
+
 @MainActor
 private final class CreationFooterButton: CreationButton {
     var colors: (fill: NSColor, text: NSColor)? { didSet { needsDisplay = true } }
 
     override func draw(_ dirtyRect: NSRect) {
-        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
+        let radius = bounds.height / 2
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius)
         let fill = colors?.fill ?? FileMintStyle.surfaceNS
         fill.withAlphaComponent(isEnabled ? (isHighlighted ? 0.76 : 1) : 0.45).setFill()
         shape.fill()
         let focused = isEnabled && window?.isKeyWindow == true && window?.firstResponder === self
         if focused || colors == nil {
             let accent = colors?.text ?? FileMintTheme.shared.palette.accentNS
-            FileMintStyle.drawFieldOutline(in: bounds, radius: 6, accent: focused ? accent : nil)
+            FileMintStyle.drawFieldOutline(in: bounds, radius: radius, accent: focused ? accent : nil)
         }
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 12, weight: .medium),

@@ -1930,6 +1930,17 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         controller.panel == nil && !model.presented && model.directory == nil && model.previewURL == nil
     }
 
+    // Returning from a nonactivating panel to a regular settings window also
+    // requires activation of the host app. Only drive the fixture window here.
+    func focusSettings(_ owner: NSWindow, for step: String) async throws {
+        NSApp.activate(ignoringOtherApps: true)
+        owner.makeKeyAndOrderFront(nil)
+        do { try await wait("Settings focus") { NSApp.isActive && owner.isKeyWindow } }
+        catch {
+            throw failure("Settings did not become key for \(step) (active=\(NSApp.isActive), visible=\(owner.isVisible), canKey=\(owner.canBecomeKey))")
+        }
+    }
+
     func checkDrawerSettingsControls() async throws {
         let owner = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 700, height: 640),
                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -1942,20 +1953,13 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             checkDiskRootAccess: checkFixtureGrant).environmentObject(settings).fileMintTheme())
         host.sizingOptions = []
         owner.contentView = host
-        // Activation at fixture startup is asynchronous. Establish the settings
-        // host before inspecting controls, without interfering with drawer focus.
-        NSApp.activate(ignoringOtherApps: true)
-        owner.makeKeyAndOrderFront(nil)
         defer {
             controller.panel?.close()
             model.placesVisible = true
             owner.close()
         }
 
-        do { try await wait("The isolated settings host did not become key") { owner.isKeyWindow } }
-        catch {
-            throw failure("The isolated settings host did not become key (active=\(NSApp.isActive), visible=\(owner.isVisible), canKey=\(owner.canBecomeKey))")
-        }
+        try await focusSettings(owner, for: "drawer controls")
         try await wait("Open File Drawer was not disabled while the module was off") {
             guard let button = axElement("drawer.open", in: host),
                   button.responds(to: NSSelectorFromString("isAccessibilityEnabled")) else { return false }
@@ -2021,14 +2025,12 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                         "Opening with the default setting did not start Genie")
         }
         model.pinned = true
-        owner.makeKeyAndOrderFront(nil)
-        try await wait("Settings could not take focus again") { owner.isKeyWindow }
+        try await focusSettings(owner, for: "opening the existing drawer")
         try await press("drawer.open", in: host)
         try await wait("Open File Drawer did not focus the existing drawer") {
             controller.panel === opened && opened.isKeyWindow
         }
-        owner.makeKeyAndOrderFront(nil)
-        try await wait("Settings could not take focus for the position grid") { owner.isKeyWindow }
+        try await focusSettings(owner, for: "position grid")
         let previousResponder = owner.firstResponder
         for position in FileDrawerPreferences.Position.allCases {
             let id = "drawer.position.\(position.rawValue)"
@@ -2106,7 +2108,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                 abs(a.blueComponent - b.blueComponent))
         }
         let activeFill = try backgroundColors()
-        owner.makeKeyAndOrderFront(nil)
+        try await focusSettings(owner, for: "pinned drawer background")
         try await wait("A pinned drawer did not relinquish focus while staying visible") {
             owner.isKeyWindow && opened.isVisible && !opened.isKeyWindow && !outline.isSearchFocused
         }
@@ -2141,9 +2143,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             print("PASS drawer dismissal: the search editor released focus before Genie and reversal restored file input")
         }
 
-        NSApp.activate(ignoringOtherApps: true)
-        owner.makeKeyAndOrderFront(nil)
-        try await wait("Settings could not retake focus for width controls") { owner.isKeyWindow }
+        try await focusSettings(owner, for: "width controls")
         try await checkWidthGrip(on: opened, settingsView: host)
     }
 
@@ -2644,14 +2644,14 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         let owner = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 700, height: 640),
                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
         owner.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: FileDrawerSettingsPane().environmentObject(settings))
+        let host = NSHostingView(rootView: FileDrawerSettingsPane().environmentObject(settings).fileMintTheme())
         host.sizingOptions = []
         owner.contentView = host
-        owner.makeKeyAndOrderFront(nil)
         defer {
             owner.close()
             model.window?.makeKeyAndOrderFront(nil)
         }
+        try await focusSettings(owner, for: "location memory")
         try await wait("Drawer settings did not expose separate browsing and root access controls") {
             owner.isKeyWindow && axElement("drawer.chooseDefaultLocation", in: host) != nil &&
                 axElement("diskRootAccess.authorize", in: host) != nil
@@ -2679,9 +2679,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         }.padding().environmentObject(settings).fileMintTheme())
         host.sizingOptions = []
         owner.contentView = host
-        NSApp.activate(ignoringOtherApps: true)
-        owner.makeKeyAndOrderFront(nil)
-        try await wait("Size settings owner did not become key") { owner.isKeyWindow }
+        try await focusSettings(owner, for: "size settings")
         defer { owner.close() }
 
         // Exercise the production settings controls and their real AppKit field editor.

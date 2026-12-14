@@ -59,7 +59,7 @@ struct FileDrawerPathBar: View {
             }
             .padding(.horizontal, 4).frame(minHeight: 25).contentShape(Rectangle())
             .background(model.pathMenu?.component.id == component.id ? FileMintStyle.soft : .clear,
-                        in: RoundedRectangle(cornerRadius: 5))
+                        in: RoundedRectangle(cornerRadius: FileMintStyle.rowRadius, style: .continuous))
         }
         .id(component.id)
         .fixedSize()
@@ -144,7 +144,7 @@ struct FileDrawerPathDropdown: View {
                                         .padding(.horizontal, 6).frame(height: 31)
                                         .contentShape(Rectangle())
                                         .background(item.url == current?.url ? palette.selection : .clear,
-                                                    in: RoundedRectangle(cornerRadius: 5))
+                                                    in: RoundedRectangle(cornerRadius: FileMintStyle.rowRadius, style: .continuous))
                                     }
                                     .buttonStyle(.plain)
                                     .id(item.url)
@@ -169,9 +169,7 @@ struct FileDrawerPathDropdown: View {
                 .accessibilityIdentifier("drawer.path.go")
         }
         .padding(10)
-        .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(FileMintStyle.line))
-        .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+        .mintPopover()
         .onAppear { if !menu.component.isAuthorized { focusAuthorize = true } }
         .onExitCommand { model.closePathMenu(menu.id) }
     }

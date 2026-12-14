@@ -28,7 +28,7 @@ struct ContentView: View {
                 }
             }
             .padding(.horizontal, 28).padding(.top, 25).padding(.bottom, 30)
-            .background(FileMintStyle.background)
+            .background(MintCanvas())
         }
         .foregroundStyle(FileMintStyle.ink)
         .environment(\.finderMenuIconStyle, model.preferences.finderMenuIconStyle)
@@ -43,19 +43,23 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Image(nsImage: NSApplication.shared.applicationIconImage)
-                    .resizable().frame(width: 34, height: 34).accessibilityHidden(true)
-                Text("FileMint").font(.system(size: 18, weight: .semibold)).tracking(-0.6)
+                    .resizable().frame(width: 36, height: 36)
+                    .rotationEffect(.degrees(-6))
+                    .shadow(color: FileMintStyle.shadow.opacity(0.15), radius: 3, y: 2)
+                    .accessibilityHidden(true)
+                Text("FileMint").font(.system(size: 19, weight: .bold)).tracking(-0.6)
+                Image(systemName: "sparkle").font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(palette.accent).offset(x: -4, y: -7).accessibilityHidden(true)
             }.padding(.horizontal, 16).padding(.top, 38).padding(.bottom, 10)
             Button {
                 quickSearch.show(settings: model, favorites: favoriteLocations)
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    Image(systemName: "magnifyingglass").foregroundStyle(palette.strong).accessibilityHidden(true)
                     Text(QuickSearchText.title.text(model.preferences.language)).lineLimit(1)
                     Spacer(minLength: 0)
                     // The File menu owns this binding, independently of the optional global hotkey.
-                    Text("⇧⌘K").font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
-                        .accessibilityHidden(true)
+                    MintKeycap(text: "⇧⌘K", compact: true)
                 }
             }
             .buttonStyle(MintButtonStyle())
@@ -139,12 +143,12 @@ struct ContentView: View {
                             Image(systemName: "doc.badge.plus").accessibilityHidden(true)
                             Text(model.text(.customNewFile)).lineLimit(1)
                             Spacer(minLength: 2)
-                            Text("⌘N").font(.system(size: 11)).foregroundStyle(FileMintStyle.muted)
+                            Text("⌘N").font(.system(size: 11)).foregroundStyle(palette.strong)
                                 .accessibilityHidden(true)
                         }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 10).frame(height: 28)
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("settings.newFile")
-                    Divider().frame(height: 18)
+                    Rectangle().fill(palette.accent.opacity(0.4)).frame(width: 1, height: 16)
                     Menu {
                         Button(model.text(.newFileFromClipboard)) { model.newFileFromClipboard() }
                         Button(model.text(.pasteImageFile)) { model.pasteImageFile() }
@@ -156,8 +160,9 @@ struct ContentView: View {
                         .accessibilityLabel(model.preferences.language.resolved() == .chinese ? "更多新建操作" : "More Creation Actions")
                         .accessibilityIdentifier("settings.moreCreation")
                 }
-                .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
+                .foregroundStyle(palette.strong)
+                .background(palette.glow, in: Capsule())
+                .overlay(Capsule().strokeBorder(palette.accent.opacity(0.38), lineWidth: 0.8).allowsHitTesting(false))
                 Button { model.selectedPane = .folders } label: {
                     HStack(spacing: 6) {
                         Image(systemName: model.extensionEnabled ? "checkmark.circle.fill" : "puzzlepiece.extension")
@@ -172,7 +177,7 @@ struct ContentView: View {
                     .frame(minHeight: 20).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }.padding(.horizontal, 12).padding(.vertical, 10)
-        }.frame(width: 192).background(FileMintStyle.sidebar)
+        }.frame(width: 192).background(MintCanvas(base: FileMintStyle.sidebar))
     }
 
     @ViewBuilder private var page: some View {
@@ -231,7 +236,9 @@ private struct SettingsSidebarButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 13, weight: .medium))
-                    .frame(width: 16).foregroundStyle(isSelected ? palette.strong : FileMintStyle.muted)
+                    .frame(width: 19, height: 19)
+                    .foregroundStyle(isSelected ? palette.strong : FileMintStyle.muted)
+                    .background(isSelected ? FileMintStyle.surface : Color.clear, in: Circle())
                     .accessibilityHidden(true)
                 Text(title).font(.system(size: 12, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? palette.strong : FileMintStyle.ink)
@@ -240,17 +247,17 @@ private struct SettingsSidebarButton: View {
             }
             .padding(.horizontal, 10).frame(height: 29)
             .background {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(isSelected ? palette.selection : isHovered ? FileMintStyle.soft : Color.clear)
+                RoundedRectangle(cornerRadius: FileMintStyle.rowRadius, style: .continuous)
+                    .fill(isSelected ? palette.glow : isHovered ? FileMintStyle.soft : Color.clear)
             }
-            .overlay(MintSelectionOutline(selected: isSelected, focused: isFocused, radius: 6))
+            .overlay(MintSelectionOutline(selected: isSelected, focused: isFocused, radius: FileMintStyle.rowRadius))
             .overlay(alignment: .leading) {
                 if isSelected {
                     Capsule().fill(palette.accent).frame(width: 3, height: 15)
                         .padding(.leading, 3).accessibilityHidden(true)
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: FileMintStyle.rowRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }

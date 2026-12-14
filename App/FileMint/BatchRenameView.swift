@@ -44,6 +44,7 @@ struct BatchRenameView: View {
             }
         }
         .padding(.horizontal, 24).padding(.vertical, 19)
+        .background(MintCanvas(base: FileMintStyle.surface))
     }
 
     private var inspector: some View {

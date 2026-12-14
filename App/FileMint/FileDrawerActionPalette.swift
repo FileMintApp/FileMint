@@ -86,11 +86,7 @@ struct FileDrawerActionPalette: View {
         }
         .padding(9)
         .font(.system(size: 13))
-        .background {
-            RoundedRectangle(cornerRadius: 11).fill(FileMintStyle.surface)
-                .shadow(color: .black.opacity(0.20), radius: 9, y: 3)
-        }
-        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(FileMintStyle.line))
+        .mintPopover()
         .onExitCommand {
             guard !model.writing else { return }
             if model.applicationList != nil { model.backFromApplications() }
@@ -138,13 +134,13 @@ struct FileDrawerActionPalette: View {
                                         Spacer(minLength: 2)
                                         if showsHints {
                                             Group {
-                                                if selected == action { Text("↩") }
+                                                if selected == action { MintKeycap(text: "↩") }
                                                 else if let binding = FileDrawerCommand.bindings.first(where: {
                                                     $0.paletteAction == (action == .copyDirectoryPath ? .copyPaths : action)
                                                 }) {
-                                                    Text(binding.keys)
+                                                    MintKeycap(text: binding.keys)
                                                 }
-                                            }.font(.system(size: 12)).foregroundStyle(.secondary).accessibilityHidden(true)
+                                            }
                                         }
                                     }
                                     .padding(.horizontal, 7).frame(minHeight: 31)

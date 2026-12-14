@@ -51,18 +51,18 @@ struct FileInfoView: View {
                     }
                 }
             }.padding(.horizontal, 22).padding(.vertical, 12).background(FileMintStyle.background)
-        }.buttonStyle(MintButtonStyle()).foregroundStyle(FileMintStyle.ink).background(FileMintStyle.surface)
+        }.buttonStyle(MintButtonStyle()).foregroundStyle(FileMintStyle.ink).background(MintCanvas(base: FileMintStyle.surface))
     }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 15) {
-                let symbol = model.metadata?.kind == .directory ? FileMintStyle.folderGlyph
+                let symbol = model.metadata?.kind == .directory ? palette.folderGlyph
                     : FileMintStyle.documentGlyph(model.selection?.source.pathExtension ?? "")
                 Image(nsImage: symbol).resizable().scaledToFit().frame(width: 43, height: 47).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.selection?.source.lastPathComponent ?? text(.title))
-                        .font(.system(size: 23, weight: .semibold)).tracking(-0.45).textSelection(.enabled)
+                        .font(.system(size: 23, weight: .bold)).tracking(-0.45).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("fileInfo.name")
                         .accessibilityAddTraits(.isHeader)
                     Text(typeDescription).font(.system(size: 12)).foregroundStyle(FileMintStyle.muted)

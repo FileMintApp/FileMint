@@ -59,7 +59,7 @@ struct QRCodeScanView: View {
                     .buttonStyle(MintButtonStyle()).keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("scanQRCode.close")
             }.padding(.horizontal, 20).padding(.vertical, 14)
-        }.foregroundStyle(FileMintStyle.ink).background(FileMintStyle.background)
+        }.foregroundStyle(FileMintStyle.ink).background(MintCanvas())
     }
 
     private var status: String {

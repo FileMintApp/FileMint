@@ -23,7 +23,7 @@ struct TemplateImportReviewView: View {
     @State private var selectedID: String?
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(model.workflowText(.importPackage)).font(.title2)
+            MintPanelHeading(title: model.workflowText(.importPackage), symbol: "square.and.arrow.down")
             Text("\(review.plan.acceptedCount) \(model.workflowText(.add)) · \(review.plan.rows.filter { $0.choice == .skip }.count) \(model.workflowText(.skip))")
                 .foregroundStyle(.secondary)
             ScrollView {
@@ -80,7 +80,7 @@ struct TemplateImportReviewView: View {
                 Button(model.workflowText(.confirmImport)) { Task { await model.confirmTemplateImport(review) } }
                     .keyboardShortcut(.defaultAction).disabled(!review.canConfirm || model.isMutatingTemplates)
             }
-        }.padding(24).frame(width: 630, height: 550).background(FileMintStyle.background)
+        }.padding(24).frame(width: 630, height: 550).background(MintCanvas())
             .onAppear { model.hasTemplateModalWork = true }
             .onDisappear { model.hasTemplateModalWork = false }
     }
@@ -115,7 +115,7 @@ struct TemplateExportSelectionView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(model.workflowText(.exportSelection)).font(.title2)
+            MintPanelHeading(title: model.workflowText(.exportSelection), symbol: "square.and.arrow.up")
             Picker(model.workflowText(.exportSelection), selection: $scope) {
                 Text(model.workflowText(.selected)).tag(TemplateWorkflowText.selected)
                 Text(model.workflowText(.enabled)).tag(TemplateWorkflowText.enabled)
@@ -141,7 +141,7 @@ struct TemplateExportSelectionView: View {
                     Task { await model.exportTemplatePackage(ids: selection) }
                 }.keyboardShortcut(.defaultAction).disabled(ids.isEmpty)
             }
-        }.padding(24).frame(width: 480, height: 420).background(FileMintStyle.background)
+        }.padding(24).frame(width: 480, height: 420).background(MintCanvas())
             .onAppear { customIDs = selectedID.map { [$0] } ?? []; model.hasTemplateModalWork = true }
             .onDisappear { model.hasTemplateModalWork = false }
     }

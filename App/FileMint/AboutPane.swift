@@ -11,9 +11,12 @@ struct AboutPane: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .center, spacing: 16) {
                     Image(nsImage: NSApplication.shared.applicationIconImage)
-                        .resizable().frame(width: 72, height: 72).accessibilityHidden(true)
+                        .resizable().frame(width: 72, height: 72)
+                        .rotationEffect(.degrees(-6))
+                        .shadow(color: FileMintStyle.shadow.opacity(0.16), radius: 5, y: 3)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("FileMint").font(.system(size: 27, weight: .semibold))
+                        Text("FileMint").font(.system(size: 27, weight: .bold)).tracking(-0.65)
                         Text("\(model.text(.version)) \(updater.currentVersion) (\(updater.buildNumber))")
                             .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                     }

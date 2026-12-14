@@ -482,10 +482,20 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
     private func captureWebsite(root: URL, favorites: FavoriteLocationsModel, search: QuickSearchPanelController) async throws {
         let output = root.appendingPathComponent("website", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
+        func captureFailure(_ message: String) -> NSError {
+            NSError(domain: "FileMintCapture", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+        }
         func capture(_ owner: NSWindow?, _ name: String) async throws {
             try await Task.sleep(for: .milliseconds(400))
-            guard let owner, owner.isVisible, let source = try await SCShareableContent.currentProcess.windows
-                .first(where: { $0.windowID == CGWindowID(owner.windowNumber) }) else { throw ResourceError.failed }
+            guard let owner, owner.isVisible else { throw captureFailure("Window closed before \(name)") }
+            let id = CGWindowID(owner.windowNumber)
+            var source: SCWindow?
+            for _ in 0..<20 {
+                source = try await SCShareableContent.currentProcess.windows.first(where: { $0.windowID == id })
+                if source != nil { break }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            guard let source else { throw captureFailure("Window unavailable to ScreenCaptureKit for \(name)") }
             let config = SCStreamConfiguration()
             config.width = Int(owner.frame.width * 2)
             config.height = Int(owner.frame.height * 2)
@@ -539,9 +549,18 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
             try await capture(panel.panel, "create-" + suffix)
             panel.panel?.close()
             _ = try await favorites.add([directory.appendingPathComponent(project + ".md"), directory.appendingPathComponent(other[0])])
+            // Finish closing the draft before presenting a nonactivating panel.
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            for _ in 0..<100 where !window.isKeyWindow || !NSApp.isActive { try await Task.sleep(for: .milliseconds(20)) }
+            guard window.isKeyWindow && NSApp.isActive else { throw captureFailure("Settings did not regain focus") }
             search.show(settings: model, favorites: favorites)
-            try await Task.sleep(for: .milliseconds(200))
-            guard let editor = search.panel?.firstResponder as? NSTextView else { throw ResourceError.failed }
+            for _ in 0..<100 where search.panel?.isKeyWindow != true || !(search.panel?.firstResponder is NSTextView) {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            guard search.panel?.isKeyWindow == true, let editor = search.panel?.firstResponder as? NSTextView else {
+                throw captureFailure("Quick Search did not acquire keyboard focus")
+            }
             editor.insertText(zh ? "项目" : "Project", replacementRange: editor.selectedRange())
             try await capture(search.panel, "search-" + suffix)
             search.close()
@@ -550,22 +569,29 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
             let drawer = FileDrawerController(settings: model, favorites: favorites, placeHome: root,
                 lastLocationKey: UUID().uuidString, pasteboard: board, reduceMotion: { true })
             drawer.show()
+            // Keep the same drawer across all three photographs, even if
+            // another window temporarily becomes key during capture.
+            drawer.model.pinned = true
             for _ in 0..<100 where drawer.model.entries.count != 8 { try await Task.sleep(for: .milliseconds(30)) }
             guard let selected = drawer.model.entries.first(where: { $0.name == project + ".md" }) else { throw ResourceError.failed }
             drawer.model.selection = [selected.url]
             try await capture(drawer.panel, "drawer-" + suffix)
             func children(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(children) }
-            guard let host = drawer.panel?.contentView, let field = children(host).first(where: {
-                $0.accessibilityIdentifier() == "drawer.filter"
-            }) as? NSTextField else { throw ResourceError.failed }
-            field.selectText(nil)
-            guard let filter = field.currentEditor() as? NSTextView else { throw ResourceError.failed }
+            guard let drawerWindow = drawer.panel, let host = drawerWindow.contentView,
+                  let field = children(host).compactMap({ $0 as? NSTextField }).first(where: {
+                      $0.accessibilityIdentifier() == "drawer.filter"
+                  }) else { throw captureFailure("Missing drawer search field") }
+            drawerWindow.makeKeyAndOrderFront(nil)
+            guard drawerWindow.makeFirstResponder(field), let filter = field.currentEditor() as? NSTextView,
+                  filter === drawerWindow.firstResponder else { throw captureFailure("Cannot focus drawer search") }
             filter.insertText(zh ? "项目" : "Project", replacementRange: filter.selectedRange())
             for _ in 0..<100 where drawer.model.visibleEntries.count != 2 { try await Task.sleep(for: .milliseconds(30)) }
-            guard drawer.model.visibleEntries.count == 2 else { throw ResourceError.failed }
-            try await capture(drawer.panel, "drawer-search-" + suffix)
+            guard drawer.model.visibleEntries.count == 2 else { throw captureFailure("Expected two filtered entries") }
+            try await capture(drawerWindow, "drawer-search-" + suffix)
+            drawer.model.selection = [selected.url]
             drawer.model.toggleActionPalette()
-            try await capture(drawer.panel, "drawer-actions-" + suffix)
+            guard drawer.model.actionPalette != nil else { throw captureFailure("Missing selected file actions") }
+            try await capture(drawerWindow, "drawer-actions-" + suffix)
             drawer.model.closeActionPalette()
             drawer.model.close()
         }

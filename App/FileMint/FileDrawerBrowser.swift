@@ -51,7 +51,7 @@ struct FileDrawerSearchField: NSViewRepresentable {
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = .systemFont(ofSize: 12)
+        field.font = .systemFont(ofSize: 13)
         field.textColor = FileMintStyle.inkNS
         field.usesSingleLineMode = true
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -143,7 +143,7 @@ final class FileDrawerSearchOutlineView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        FileMintStyle.drawFieldOutline(in: bounds, radius: 6, accent: isSearchFocused ? accentColor : nil)
+        FileMintStyle.drawFieldOutline(in: bounds, radius: FileMintStyle.searchRadius, accent: isSearchFocused ? accentColor : nil)
     }
 }
 
@@ -703,7 +703,8 @@ private final class DrawerFileCell: NSCollectionViewItem, NSTextFieldDelegate {
     override func loadView() {
         view = DrawerCellBackground()
         view.wantsLayer = true
-        view.layer?.cornerRadius = 6
+        view.layer?.cornerRadius = FileMintStyle.rowRadius
+        view.layer?.cornerCurve = .continuous
         for field in [name, size, date] {
             field.lineBreakMode = .byTruncatingMiddle
             field.maximumNumberOfLines = 1

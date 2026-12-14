@@ -3,6 +3,8 @@ defineProps({ name: { type: String, required: true } })
 
 // Outline glyphs shared by the website workspaces and the FileDraw demo.
 const paths = {
+  pointer: 'M3 2.5 21.5 14l-8.7 1.2L8 22Z',
+  lock: 'M7 10V7a5 5 0 1 1 10 0v3M5 10h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm7 4v3',
   drawer: 'M3 5h18v14H3zM15 5v14m2-9h1m-1 3h1',
   sidebar: 'M3 4h18v16H3zM9 4v16M5.5 8h1m-1 3h1',
   close: 'M6 6l12 12M18 6 6 18',

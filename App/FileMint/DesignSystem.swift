@@ -24,20 +24,23 @@ enum FileMintStyle {
         }
     }
 
-    static let backgroundNS = adaptive(0xF8F9F5, 0x202521)
-    static let surfaceNS = adaptive(0xFFFEFA, 0x292E2A)
-    static let hoverNS = adaptive(0xE9EDE6, 0x343D36)
-    static let inkNS = adaptive(0x242B28, 0xECF0E9)
-    static let mutedNS = adaptive(0x58645E, 0xA5B1A8)
+    static let backgroundNS = adaptive(0xF7FAF9, 0x191E22)
+    static let surfaceNS = adaptive(0xFFFFFF, 0x252B30)
+    static let hoverNS = adaptive(0xEBF1F2, 0x343C43)
+    static let inkNS = adaptive(0x14212B, 0xF2F6F7)
+    static let mutedNS = adaptive(0x50616B, 0xB6C4CA)
     static let background = Color(nsColor: backgroundNS)
     static let surface = Color(nsColor: surfaceNS)
     static let ink = Color(nsColor: inkNS)
     static let muted = Color(nsColor: mutedNS)
-    static let sidebar = Color(nsColor: adaptive(0xF1F3ED, 0x252B27))
+    static let sidebar = Color(nsColor: adaptive(0xF0F5F5, 0x20262B))
     static let soft = Color(nsColor: hoverNS)
-    static let lineNS = adaptive(0xD9DFD9, 0x424942)
+    static let lineNS = adaptive(0xD8E3E3, 0x424C54)
     static let line = Color(nsColor: lineNS)
-    static let radius: CGFloat = 11
+    static let radius: CGFloat = 15
+    static let rowRadius: CGFloat = 10
+    static let searchRadius: CGFloat = 15
+    static let shadow = Color(nsColor: adaptive(0x123D42, 0x000000))
 
     static func outlineWidth(focused: Bool, increased: Bool) -> CGFloat {
         focused ? (increased ? 2 : 1.5) : (increased ? 1 : 0.7)
@@ -58,20 +61,23 @@ enum FileMintStyle {
     static func documentGlyph(_ suffix: String) -> NSImage {
         let format = String(suffix.prefix(5)).uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
         let colors: (badge: UInt32, paper: UInt32) = switch format {
-        case "MD", "TXT", "PAGES": (0x397560, 0xD6E8DA)
-        case "JS", "JSON", "YAML", "CSV", "HTML": (0x91662C, 0xF3E4C9)
-        case "PDF", "DOC", "DOCX": (0x9E5248, 0xF1D5CE)
-        case "PNG", "JPG", "JPEG", "HEIC", "WEBP": (0x696296, 0xE2DBED)
-        case "SWIFT", "CSS", "TS", "PY": (0x3B6C91, 0xD3E5EF)
+        case "MD", "TXT", "PAGES": (0x08765D, 0xBDF6E0)
+        case "JS", "JSON", "YAML", "CSV", "HTML": (0x925219, 0xFFE2AA)
+        case "PDF", "DOC", "DOCX": (0xB74446, 0xFFD2CE)
+        case "PNG", "JPG", "JPEG", "HEIC", "WEBP": (0x6354AF, 0xDDD5FF)
+        case "SWIFT", "CSS", "TS", "PY": (0x246AA3, 0xC6EBFF)
         default: (0x60717C, 0xDEE4E8)
         }
         return NSImage(size: NSSize(width: 32, height: 36), flipped: false) { _ in
             let paper = NSBezierPath()
-            paper.move(to: .init(x: 3, y: 1.5))
-            paper.line(to: .init(x: 29, y: 1.5))
+            paper.move(to: .init(x: 3, y: 5))
+            paper.curve(to: .init(x: 6.5, y: 1.5), controlPoint1: .init(x: 3, y: 2.5), controlPoint2: .init(x: 4, y: 1.5))
+            paper.line(to: .init(x: 25.5, y: 1.5))
+            paper.curve(to: .init(x: 29, y: 5), controlPoint1: .init(x: 28, y: 1.5), controlPoint2: .init(x: 29, y: 2.5))
             paper.line(to: .init(x: 29, y: 26))
             paper.line(to: .init(x: 20, y: 34.5))
-            paper.line(to: .init(x: 3, y: 34.5))
+            paper.line(to: .init(x: 6.5, y: 34.5))
+            paper.curve(to: .init(x: 3, y: 31), controlPoint1: .init(x: 4, y: 34.5), controlPoint2: .init(x: 3, y: 33.5))
             paper.close()
             let badge = srgbColor(colors.badge)
             let tint = srgbColor(colors.paper)
@@ -95,7 +101,7 @@ enum FileMintStyle {
                 let size = label.size(withAttributes: attributes)
                 let rect = NSRect(x: 16 - size.width / 2 - 2.5, y: 8, width: size.width + 5, height: 11)
                 badge.setFill()
-                NSBezierPath(roundedRect: rect, xRadius: 1.5, yRadius: 1.5).fill()
+                NSBezierPath(roundedRect: rect, xRadius: 3, yRadius: 3).fill()
                 label.draw(at: .init(x: 16 - size.width / 2, y: rect.midY - size.height / 2), withAttributes: attributes)
             }
             return true
@@ -103,9 +109,6 @@ enum FileMintStyle {
     }
 
     private typealias FolderColors = (tab: NSColor, top: NSColor, bottom: NSColor, edge: NSColor)
-    @MainActor static let folderGlyph = drawFolder {
-        (srgbColor(0x779F89), srgbColor(0xB7D0BF), srgbColor(0x88AD98), srgbColor(0x6F9681).withAlphaComponent(0.55))
-    }
 
     static func folderGlyph(accent: NSColor, selection: NSColor) -> NSImage {
         let image = drawFolder {
@@ -115,7 +118,8 @@ enum FileMintStyle {
             func tone(_ fraction: CGFloat) -> NSColor {
                 accent.blended(withFraction: fraction, of: selection) ?? accent
             }
-            return (tone(dark ? 0.64 : 0.22), tone(dark ? 0.24 : 0.80), tone(0.48), accent.withAlphaComponent(0.72))
+            let highlight = accent.blended(withFraction: dark ? 0.2 : 0.58, of: .white) ?? selection
+            return (tone(dark ? 0.68 : 0.04), highlight, tone(dark ? 0.42 : 0.14), accent.withAlphaComponent(0.68))
         }
         image.cacheMode = .never
         return image
@@ -135,7 +139,9 @@ enum FileMintStyle {
             tab.close()
             colors.tab.setFill()
             tab.fill()
-            let front = NSBezierPath(roundedRect: NSRect(x: 0.7, y: 1, width: 34.6, height: 20.5), xRadius: 2.8, yRadius: 2.8)
+            NSColor.white.withAlphaComponent(0.9).setFill()
+            NSBezierPath(roundedRect: NSRect(x: 4, y: 16, width: 28, height: 5.5), xRadius: 1.5, yRadius: 1.5).fill()
+            let front = NSBezierPath(roundedRect: NSRect(x: 0.7, y: 1, width: 34.6, height: 18.7), xRadius: 3.5, yRadius: 3.5)
             NSGradient(starting: colors.top, ending: colors.bottom)?.draw(in: front, angle: -65)
             colors.edge.setStroke()
             front.lineWidth = 0.7
@@ -161,6 +167,10 @@ final class FileMintPalette: Sendable {
         return image
     }
 
+    // Decorations can be brighter than the selection fill without changing control contrast.
+    private static let mintGlow = FileMintStyle.adaptive(0xC8F6E7, 0x16413C)
+    var glowNS: NSColor { self === Self.mint ? Self.mintGlow : selectionNS }
+    var glow: Color { Color(nsColor: glowNS) }
     var accent: Color { Color(nsColor: accentNS) }
     var selection: Color { Color(nsColor: selectionNS) }
     var strong: Color { Color(nsColor: strongNS) }
@@ -264,23 +274,34 @@ private struct MintTextFieldStyle: TextFieldStyle {
 private struct MintTextFieldFrame: ViewModifier {
     nonisolated init() {}
 
-    @Environment(\.fileMintPalette) private var palette
-    @Environment(\.controlActiveState) private var active
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.controlSize) private var size
     @Environment(\.isEnabled) private var enabled
     @FocusState private var editing: Bool
 
     func body(content: Content) -> some View {
-        let focused = editing && enabled && active == .key
-        let increased = contrast == .increased
-        let shape = RoundedRectangle(cornerRadius: 6)
+        let focused = editing && enabled
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         content.focused($editing)
             .padding(.horizontal, 6).padding(.vertical, size == .large ? 6 : 4)
-            .background(Color(nsColor: .textBackgroundColor), in: shape)
-            .overlay(shape.strokeBorder(focused ? palette.accent : increased ? FileMintStyle.muted : FileMintStyle.line,
-                lineWidth: FileMintStyle.outlineWidth(focused: focused, increased: increased))
-                .allowsHitTesting(false).accessibilityHidden(true))
+            .background(FileMintStyle.surface, in: shape)
+            .overlay(MintFieldOutline(focused: focused, radius: 8))
+    }
+}
+
+struct MintFieldOutline: View {
+    @Environment(\.fileMintPalette) private var palette
+    @Environment(\.controlActiveState) private var active
+    @Environment(\.colorSchemeContrast) private var contrast
+    let focused: Bool
+    let radius: CGFloat
+
+    var body: some View {
+        let editing = focused && active == .key
+        let increased = contrast == .increased
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(editing ? palette.accent : increased ? FileMintStyle.muted : FileMintStyle.line,
+                          lineWidth: FileMintStyle.outlineWidth(focused: editing, increased: increased))
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -351,6 +372,62 @@ final class MintFocusOutline: NSView {
     }
 }
 
+/// A stationary wash behind the heading. The base stays opaque for readability.
+struct MintCanvas: View {
+    @Environment(\.fileMintPalette) private var palette
+    @Environment(\.colorSchemeContrast) private var contrast
+    var base = FileMintStyle.background
+    var body: some View {
+        base.overlay {
+            if contrast != .increased {
+                RadialGradient(colors: [palette.glow.opacity(0.84), palette.glow.opacity(0)],
+                               center: UnitPoint(x: 0.25, y: 0), startRadius: 0, endRadius: 300)
+            }
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+struct MintSymbolTile: View {
+    @Environment(\.fileMintPalette) private var palette
+    let symbol: String
+    let size: CGFloat
+
+    var body: some View {
+        let color = palette.strong
+        let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.51, weight: .semibold))
+            .foregroundStyle(color).frame(width: size, height: size)
+            .background {
+                shape.fill(FileMintStyle.surface)
+                    .shadow(color: FileMintStyle.shadow.opacity(0.10), radius: size * 0.08, y: size * 0.06)
+                    .overlay(shape.fill(LinearGradient(colors: [color.opacity(0.04), color.opacity(0.17)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .overlay(shape.strokeBorder(color.opacity(0.16), lineWidth: 0.7))
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+struct MintKeycap: View {
+    let text: String
+    var compact = false
+
+    var body: some View {
+        Text(verbatim: text).font(.system(size: 10, weight: .medium, design: .monospaced))
+            .foregroundStyle(FileMintStyle.muted)
+            .padding(.horizontal, compact ? 3 : 5).frame(height: compact ? 16 : 20)
+            .background {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(FileMintStyle.surface)
+                    .shadow(color: FileMintStyle.line, radius: 0, y: 1)
+            }
+            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
+            .accessibilityHidden(true)
+    }
+}
+
 struct MintButtonStyle: ButtonStyle {
     var primary = false
     @Environment(\.fileMintPalette) private var palette
@@ -364,16 +441,18 @@ struct MintButtonStyle: ButtonStyle {
         let border = increased ? FileMintStyle.muted : FileMintStyle.line
         let active = focused && enabled && windowState == .key
         let edge = primary ? (hovered && enabled ? palette.onStrong.opacity(0.4) : Color.clear) : border
-        configuration.label.font(.system(size: 12, weight: .medium))
+        configuration.label.font(.system(size: 12, weight: primary ? .semibold : .medium))
             .padding(.horizontal, 11).padding(.vertical, 5).frame(minHeight: 28)
             .foregroundStyle(configuration.role == .destructive ? Color.red : primary ? palette.onStrong : FileMintStyle.ink)
-            .background(primary ? palette.strong : hovered && enabled ? FileMintStyle.soft : FileMintStyle.surface,
-                        in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(
+            .background {
+                Capsule().fill(primary ? palette.strong : hovered && enabled ? FileMintStyle.soft : FileMintStyle.surface)
+                    .shadow(color: FileMintStyle.shadow.opacity(primary ? 0.16 : 0.08), radius: 2, y: 1)
+            }
+            .overlay(Capsule().strokeBorder(
                 active ? (primary ? palette.onStrong : palette.accent) : edge,
                 lineWidth: FileMintStyle.outlineWidth(focused: active || primary, increased: increased))
                 .allowsHitTesting(false))
-            .contentShape(RoundedRectangle(cornerRadius: 7))
+            .contentShape(Capsule())
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
             .onHover { hovered = $0 }
     }
@@ -419,8 +498,8 @@ struct MintSelectionRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(selected ? palette.selection : hovered ? FileMintStyle.soft : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 8))
-            .overlay(MintSelectionOutline(selected: selected, focused: focused, radius: 8))
+                        in: RoundedRectangle(cornerRadius: FileMintStyle.rowRadius, style: .continuous))
+            .overlay(MintSelectionOutline(selected: selected, focused: focused, radius: FileMintStyle.rowRadius))
             .opacity(configuration.isPressed ? 0.75 : 1)
             .onHover { hovered = $0 }
     }
@@ -438,8 +517,35 @@ extension View {
 
     func mintSurface(padding: CGFloat = 14) -> some View {
         self.padding(padding).frame(maxWidth: .infinity, alignment: .leading)
-            .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: FileMintStyle.radius))
-            .overlay(RoundedRectangle(cornerRadius: FileMintStyle.radius).strokeBorder(FileMintStyle.line, lineWidth: 0.7))
+            .mintContainer()
+    }
+
+    /// Apply shadows to the surface only, never to text, controls or scrollers.
+    func mintContainer() -> some View {
+        let shape = RoundedRectangle(cornerRadius: FileMintStyle.radius, style: .continuous)
+        return background {
+            shape.fill(FileMintStyle.surface)
+                .shadow(color: FileMintStyle.shadow.opacity(0.065), radius: 5, y: 2)
+        }
+        .overlay(shape.strokeBorder(FileMintStyle.line, lineWidth: 0.7).allowsHitTesting(false))
+    }
+
+    func mintPopover() -> some View {
+        let shape = RoundedRectangle(cornerRadius: FileMintStyle.radius, style: .continuous)
+        return background {
+            MintCanvas(base: FileMintStyle.surface)
+                .clipShape(shape)
+                .shadow(color: .black.opacity(0.20), radius: 9, y: 3)
+        }
+        .overlay(shape.strokeBorder(FileMintStyle.line).allowsHitTesting(false))
+    }
+
+    func mintPill() -> some View {
+        background {
+            Capsule().fill(FileMintStyle.surface)
+                .shadow(color: FileMintStyle.shadow.opacity(0.09), radius: 2, y: 1)
+        }
+        .overlay(Capsule().strokeBorder(FileMintStyle.line, lineWidth: 0.7).allowsHitTesting(false))
     }
 }
 
@@ -452,15 +558,12 @@ struct MintPanelHeading: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 20, weight: .medium))
-                .foregroundStyle(palette.strong).frame(width: 38, height: 38)
-                .background(palette.selection, in: RoundedRectangle(cornerRadius: 10))
-                .accessibilityHidden(true)
+            MintSymbolTile(symbol: symbol, size: group == nil ? 40 : 46)
             VStack(alignment: .leading, spacing: 4) {
                 if let group {
-                    Text(group).font(.system(size: 11, weight: .medium)).foregroundStyle(FileMintStyle.muted)
+                    Text(group).font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.strong)
                 }
-                Text(title).font(.system(size: 25, weight: .semibold)).tracking(-0.5)
+                Text(title).font(.system(size: 25, weight: .bold)).tracking(-0.55)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
                     Text(subtitle).font(.system(size: 12)).foregroundStyle(FileMintStyle.muted)

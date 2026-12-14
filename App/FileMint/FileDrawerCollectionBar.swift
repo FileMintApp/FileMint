@@ -32,7 +32,7 @@ struct FileDrawerCollectionBar: View {
                     if !compact { Text(drag) }
                 }
                 .padding(.horizontal, 6).frame(minHeight: 26)
-                .background(palette.selection, in: RoundedRectangle(cornerRadius: 6))
+                .background(palette.glow, in: Capsule())
                 .foregroundStyle(palette.strong)
                 .overlay(CollectionDragHandle(model: model))
                 .accessibilityElement(children: .ignore).accessibilityLabel(drag)

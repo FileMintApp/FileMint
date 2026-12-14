@@ -3,6 +3,16 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## FileMint and FileDraw appearance — 2026-12-14
+
+The primary working tree based on `938e725` passed offline verification,
+the unsigned Release build and local website checks on arm64 macOS 27.2.1
+with Xcode 27.2. Ten native suites passed in `run.27yxkr5k`. Following
+intermittent focus failures and a locked-session diagnostic, FileDraw and
+Quick Search passed separately after unlock in `run.zeuua8zr`. These are
+isolated fixture results. Installed Finder and persistent access remain
+unverified. See [visual review and earlier failures](tasks/native-visual-refresh.md).
+
 ## FileMint 1.0.0 distribution — 2026-12-14
 
 [FileMint 1.0.0 (35)](https://github.com/FileMintApp/FileMint/releases/tag/v1.0.0)

@@ -67,7 +67,7 @@ struct ResourceToolsPane: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     SettingsSectionTitle(title: InterfaceText.useTools.text(model.preferences.language))
-                    let outline = RoundedRectangle(cornerRadius: FileMintStyle.radius)
+                    let outline = RoundedRectangle(cornerRadius: FileMintStyle.radius, style: .continuous)
                     VStack(spacing: 0) {
                         ForEach(ResourceTool.allCases) { tool in
                             if tool != ResourceTool.allCases.first { Divider() }
@@ -75,9 +75,8 @@ struct ResourceToolsPane: View {
                                 customization: model.preferences.menuIcons[tool.menuIconSlot.rawValue]) { launchTool(tool) }
                         }
                     }
-                    .background(FileMintStyle.surface)
                     .clipShape(outline)
-                    .overlay(outline.strokeBorder(FileMintStyle.line, lineWidth: 0.7).allowsHitTesting(false))
+                    .mintContainer()
                 }
                 Label(model.preferences.language.resolved() == .chinese
                     ? "图片在这台 Mac 上处理，原文件保留。" : "Images are processed on this Mac. Originals are preserved.",
@@ -139,7 +138,7 @@ struct ResourceToolsView: View {
             MintPanelHeading(title: model.tool.title(model.language).replacingOccurrences(of: "…", with: ""),
                 subtitle: model.tool.summary(model.language), symbol: model.tool.symbol)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 20)
-                .background(FileMintStyle.surface)
+                .background(MintCanvas(base: FileMintStyle.surface))
             Divider()
             HStack(spacing: 0) {
                 preview.frame(maxWidth: .infinity, maxHeight: .infinity)
