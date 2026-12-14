@@ -27,7 +27,7 @@
   <a href="https://filemintapp.github.io/FileMint/en/">Website</a> &nbsp; · &nbsp;
   <a href="#install-filemint">Install</a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/en/guide.html">User guide</a> &nbsp; · &nbsp;
-  <a href="#development-preview">Development preview</a> &nbsp; · &nbsp;
+  <a href="#workflows">Workflows</a> &nbsp; · &nbsp;
   <a href="https://github.com/FileMintApp/FileMint/issues">Feedback</a>
 </p>
 
@@ -57,6 +57,8 @@ brew install --cask filemintapp/tap/filemint
 <p align="center"><kbd>⌘</kbd> <kbd>F</kbd> Filter this folder &nbsp; · &nbsp; <kbd>Space</kbd> Quick Look &nbsp; · &nbsp; <kbd>⌘</kbd> <kbd>K</kbd> File actions</p>
 
 **On your Mac**, turn on **Extensions → File Drawer**. It starts off. While FileMint is running, press <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>D</kbd> (Control–Option–D) and choose a folder. Grant access if prompted. You can place the drawer at any edge or corner.
+
+When you find the photo you want, [drag it straight onto the Preview icon][drawer-drag] to open it, or drop it into an open app window. You don’t need to add it to the collection first.
 
 **In your browser**, [try the interactive demo](https://filemintapp.github.io/FileMint/en/filedraw-demo.html). Move the drawer, filter a folder or preview a file. The simulation uses sample files and leaves your Mac’s files and clipboard alone.
 
@@ -126,11 +128,12 @@ Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd> in FileMint to search creation 
 
 Batch Rename, File Info and Copy File Contents are off by default. Enable them in **Extensions → File & Folder Tools**. You can use image tools directly in FileMint or turn on their Finder menu separately.
 
-## Development preview
+## Workflows
 
-These features are available in development builds only. The stable DMG and Homebrew package don’t include them yet. Follow each link for instructions.
+Choose a task for step-by-step instructions, including which options to turn on.
 
 <!-- #region preview -->
+- [**Drag directly from FileDraw**][drawer-drag] Drop files or folders onto an app icon or into an open window. Drag any selected item to take the whole selection. The receiving app decides whether to open, preview or import it.
 - [**Collect across folders**][drawer-collection] Press ⇧⌘S in FileDraw to collect files. Drag them into Finder or choose **Copy Here** in another folder. Closing the drawer clears the collection and keeps the originals.
 - [**Reuse rename presets**][rename-presets] Save a numbering rule and sort order. Load the preset for your next batch of photos and review names like `Coast-001.jpg` before you rename them.
 - [**Export multiple image sizes**][resize-sets] Choose **Web** in Resize Image for copies with longest edges of 480, 960 and 1920 px. FileMint never enlarges an image and exports each resulting size just once.
@@ -139,6 +142,7 @@ These features are available in development builds only. The stable DMG and Home
 - [**External disk menus**][external-disks] Enable this option in Finder & Folders to see FileMint menus when you connect a supported drive. File access still requires permission.
 <!-- #endregion preview -->
 
+[drawer-drag]: https://filemintapp.github.io/FileMint/en/guide.html#drawer-drag
 [drawer-collection]: https://filemintapp.github.io/FileMint/en/guide.html#drawer-collection
 [rename-presets]: https://filemintapp.github.io/FileMint/en/guide.html#rename-presets
 [resize-sets]: https://filemintapp.github.io/FileMint/en/guide.html#resize-sets
@@ -147,8 +151,6 @@ These features are available in development builds only. The stable DMG and Home
 [external-disks]: https://filemintapp.github.io/FileMint/en/guide.html#external-disks
 
 ## Filename rules
-
-> **Development preview** · This feature is not in the stable download yet.
 
 Give a text or Office template a naming pattern. For a project called Coastal Journal, `{{project}}-{{date}}.md` becomes **Coastal Journal-2026-01-01.md** on January 1, 2026 UTC.
 
@@ -159,8 +161,6 @@ Give a text or Office template a naming pattern. For a project called Coastal Jo
 Both `{{date}}` and `{{year}}` use UTC. Set a default `{{project}}` or enter one for a single draft. If the project is missing, Finder opens the draft so you can fill it in and confirm. Type a complete filename to override the rule for that file. [Explore filename rules](https://filemintapp.github.io/FileMint/en/guide.html#filename-rules)
 
 ## Project folders and templates
-
-> **Development preview** · The following project setup and creation tools are available in development builds only.
 
 <p align="center">
   <a href="website/public/images/current/library-en.png"><img src="website/public/images/current/library-en.png" width="54%" alt="Template library with search, a group filter and the pinned Project Brief"></a>

@@ -27,7 +27,7 @@
   <a href="https://filemintapp.github.io/FileMint/">官网</a> &nbsp; · &nbsp;
   <a href="#安装-filemint">安装</a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/guide.html">使用指南</a> &nbsp; · &nbsp;
-  <a href="#开发预览">开发预览</a> &nbsp; · &nbsp;
+  <a href="#常用操作">常用操作</a> &nbsp; · &nbsp;
   <a href="https://github.com/FileMintApp/FileMint/issues">反馈</a>
 </p>
 
@@ -57,6 +57,8 @@ brew install --cask filemintapp/tap/filemint
 <p align="center"><kbd>⌘</kbd> <kbd>F</kbd> 筛选当前文件夹 &nbsp; · &nbsp; <kbd>空格</kbd> 快速查看 &nbsp; · &nbsp; <kbd>⌘</kbd> <kbd>K</kbd> 操作所选文件</p>
 
 **在 Mac 上开启。** 文件抽屉默认关闭。在 **扩展功能 → 文件抽屉** 开启后，保持 FileMint 运行，按 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>D</kbd>（Control + Option + D）唤出抽屉。选一个文件夹，按系统提示授权。屏幕的四条边、四个角都能放置抽屉。
+
+找到想要的照片后，可以[直接拖到「预览」图标上打开][drawer-drag]，也可以拖进已打开的 App 窗口。无需先加入收集区。
 
 **在浏览器里体验。** [打开交互演示](https://filemintapp.github.io/FileMint/filedraw-demo.html)，换个位置拉开抽屉，试试筛选和预览。网页只使用示例文件，不访问你 Mac 上的文件和剪贴板。
 
@@ -126,11 +128,12 @@ https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
 
 「批量重命名」「文件信息」和「拷贝文件内容」默认关闭，在 **扩展功能 → 文件（夹）工具** 中按需开启。图片工具可以在 FileMint 里直接使用，也可以单独开启 Finder 菜单。
 
-## 开发预览
+## 常用操作
 
-以下功能已在开发版中实现，正式版 DMG 和 Homebrew 安装包暂未包含。点击功能名查看操作步骤。
+点击功能名查看操作步骤和需要开启的选项。
 
 <!-- #region preview -->
+- [**从 FileDraw 直接拖出**][drawer-drag] 把文件或文件夹拖到 App 图标或已打开的窗口。多选后拖动任一选中项即可一起拖出。接收 App 决定如何打开、预览或导入。
 - [**跨文件夹收集**][drawer-collection] 在 FileDraw 中选中素材，按 ⇧⌘S 加入收集区。把整组拖到 Finder，或在目标目录选「拷贝到此处」。关闭抽屉即清空收集区，原件保留。
 - [**复用重命名预设**][rename-presets] 把编号规则和排序存成预设。下次选中一批照片，载入预设，核对 `海岸-001.jpg` 等新名称后再确认。
 - [**一次导出多个尺寸**][resize-sets] 在「调整图片尺寸」选择「网页配图」，按 480、960、1920 像素三档长边导出副本。小图不放大，相同尺寸只导出一份。
@@ -139,6 +142,7 @@ https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
 - [**在外接磁盘显示右键菜单**][external-disks] 在「Finder 与文件夹」开启后，接入支持的磁盘就能看到 FileMint 菜单。实际读写仍需授权。
 <!-- #endregion preview -->
 
+[drawer-drag]: https://filemintapp.github.io/FileMint/guide.html#drawer-drag
 [drawer-collection]: https://filemintapp.github.io/FileMint/guide.html#drawer-collection
 [rename-presets]: https://filemintapp.github.io/FileMint/guide.html#rename-presets
 [resize-sets]: https://filemintapp.github.io/FileMint/guide.html#resize-sets
@@ -147,8 +151,6 @@ https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
 [external-disks]: https://filemintapp.github.io/FileMint/guide.html#external-disks
 
 ## 文件名规则
-
-> **开发预览** · 该功能尚未包含在正式版中。
 
 给文本或 Office 模板设好命名规则。比如项目叫「海岸手记」，在 UTC 时间 2026 年 1 月 1 日使用 `{{project}}-{{date}}.md`，预览的文件名就是 **海岸手记-2026-01-01.md**。
 
@@ -159,8 +161,6 @@ https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
 日期 `{{date}}` 和年份 `{{year}}` 都按 UTC 计算。项目名 `{{project}}` 可以预设，也能只为这份草稿改一次。项目名留空时，从 Finder 快速创建也会先打开草稿，等你补全并确认。手填完整文件名会覆盖本次规则。[了解文件名规则](https://filemintapp.github.io/FileMint/guide.html#filename-rules)
 
 ## 项目目录与模板
-
-> **开发预览** · 从准备项目到保存第一份文件，以下功能仅在开发版中可用。
 
 <p align="center">
   <a href="website/public/images/current/library-zh.png"><img src="website/public/images/current/library-zh.png" width="54%" alt="模板库显示搜索和分组筛选，「项目资料」分组的项目简报已置顶"></a>

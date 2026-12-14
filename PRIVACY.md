@@ -43,7 +43,7 @@ sharing service only when you explicitly choose it.
   A prepared move, permanent deletion or AirDrop request keeps only its captured
   item identities and required scoped-folder bookmarks for the explicit operation.
   This state is not uploaded, logged as telemetry or used to inspect file content.
-- Development builds store project structures (relative paths and starter
+- FileMint stores project structures (relative paths and starter
   template references), template groups, pin order and guide visibility locally.
   Exported template packages include group names and omit pins and project
   structures. Project destination selection is temporary. Template library

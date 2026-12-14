@@ -48,8 +48,6 @@ To reuse your own report or budget sheet, import a `.docx` or `.xlsx` under **Te
 
 ## Start a brief or a whole project
 
-<p class="doc-preview">Development preview · These features are not yet in the stable release</p>
-
 For a single brief, set a [filename rule](./guide#filename-rules) on the template. Choose it in Finder to include the project name and UTC date in the filename. If the project name is missing, a draft opens so you can enter it before creating the file.
 
 Need an assets folder and a budget too? In FileMint, save a [project structure](./guide#project-folders) under **Templates & Types → Project Folders**. Enable [project variables](./guide#project-variables), enter the client and project, then review the paths and starter text before creating them together.

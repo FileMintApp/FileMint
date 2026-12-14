@@ -201,7 +201,7 @@ function activateDesktop(event) {
         <img :src="appIcon" alt="" width="50" height="50">
         <div>
           <h1>FileDraw <span>{{ t('交互预览', 'Interactive preview') }}</span></h1>
-          <p>{{ t('开发版网页模拟，仅使用示例文件。', 'Browser simulation of a development build with sample files only.') }}</p>
+          <p>{{ t('网页模拟，仅使用示例文件。', 'Browser simulation with sample files only.') }}</p>
         </div>
       </div>
       <nav class="fd-reference-links" :aria-label="t('FileDraw 相关链接', 'More about FileDraw')">

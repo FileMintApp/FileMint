@@ -1,6 +1,6 @@
 ---
 title: FileMint 使用指南
-description: 设置 FileDraw 和 Finder 菜单，创建文档、批量改名或处理图片。另附开发版收集区、项目变量、重命名预设、多尺寸导出、二维码扫描和外接磁盘菜单的用法。
+description: 设置 FileDraw 和 Finder 菜单，拖出文件、从模板创建项目、复用重命名预设、扫描二维码，或一次导出多种图片尺寸。
 pageClass: guide-page
 ---
 
@@ -21,7 +21,7 @@ import { withBase } from 'vitepress'
 
 从屏幕边缘打开文件夹，在 Finder 里新建文档，或用键盘找到一份模板。选择你手头的任务，从对应步骤开始。
 
-<small class="doc-build-note">部分截图来自开发版，使用示例文件和设置。标有「开发预览」的功能尚未包含在正式版中。<a href="./#development-preview">查看开发预览</a></small>
+<small class="doc-build-note">部分截图来自开发版，使用示例文件和设置。</small>
 
 <nav class="doc-jumps" aria-label="常用任务">
   <a href="#file-drawer">浏览文件</a>
@@ -57,9 +57,24 @@ import { withBase } from 'vitepress'
 
 在 **文件抽屉 → 外观 → 出现位置** 选择屏幕边缘或角落，宽度和高度可分别调整。抽屉默认记住上次位置，也可以设定每次打开时的目录。在文件列表按 ⌘⌥1、⌘⌥2、⌘⌥3 可切换图标、列表和紧凑列表。
 
+### 从 FileDraw 直接拖到 App {#drawer-drag}
+
+<p class="doc-tip">仅在 Mac 版 FileDraw 中提供</p>
+
+在图标、列表或紧凑列表中，按住文件或文件夹就能拖出，无需先加入收集区。多选后，从任一选中项开始拖动即可拖出整组。从未选中的项目开始拖动，只会拖出这一项。
+
+| 拖到哪里 | 会发生什么 |
+| --- | --- |
+| App 图标 | 用该 App 打开它支持的项目。例如，把 PNG 图片拖到 Finder 里的「预览」图标上打开。 |
+| 已打开的 App 窗口 | 拖到窗口内接受文件的区域。能否打开、预览或导入，取决于接收 App 和放下的位置。 |
+| Finder 目标文件夹的空白处 | 拷贝到目标文件夹，原件留在原处。 |
+| FileDraw 内的子文件夹 | 将所选项目移入该文件夹。 |
+
+直接拖出支持本机可用的普通文件和文件夹。选区里有替身、符号链接、程序包或未下载项时，整组都无法拖到其他 App。请先取消选择这些项目，或等下载完成后再拖。拖动时按 **Esc** 可取消。
+
 ### 跨文件夹收集 {#drawer-collection}
 
-<p class="doc-preview">开发预览 · 仅在 Mac 版 FileDraw 中提供，网页演示不含收集区</p>
+<p class="doc-tip">仅在 Mac 版 FileDraw 中提供，网页演示不含收集区</p>
 
 1. 在文件列表中选中项目，按 ⇧⌘S 或选择 **加入收集区**。切换到其他文件夹继续添加。点击抽屉底部的收集数量可展开名称和来源。建议固定抽屉，方便在多个窗口之间操作。
 2. 要在 Finder 中拷贝，先打开目标文件夹，再按住抽屉底部的 **整组拖出**，拖到 Finder 窗口的空白处。拖放后原件和收集区中的项目都会保留。
@@ -67,7 +82,7 @@ import { withBase } from 'vitepress'
 
 同一会话最多 100 项，重复加入同一项只保留一份。支持本地可用的普通文件与文件夹，排除替身、链接、应用包和未下载项。关闭抽屉即清空收集区。移除或清空收集项不会删除原件。
 
-**等待下载完成时**，可以让开发版抽屉停在「下载」目录。文件名变化后，当前列表会自动刷新，并保留筛选和排序。切换目录或关闭抽屉后就会停止关注原目录。
+**等待下载完成时**，可以让抽屉停在「下载」目录。文件名变化后，当前列表会自动刷新，并保留筛选和排序。切换目录或关闭抽屉后就会停止关注原目录。
 
 ## 让 Finder 显示 FileMint 菜单 {#先完成首次设置}
 
@@ -81,15 +96,13 @@ import { withBase } from 'vitepress'
 
 ### 在外接磁盘上使用 Finder 菜单 {#external-disks}
 
-<p class="doc-preview">开发预览 · 默认关闭</p>
+<p class="doc-tip">默认关闭</p>
 
 在 **Finder 与文件夹** 打开 **在外接磁盘显示右键菜单**。接入支持的本地外接硬盘或 U 盘后，在 Finder 打开盘上的文件夹并右键。Finder 可能会更改磁盘的侧栏图标。
 
 这个开关只控制菜单显示范围。处理文件时仍可能需要授权。磁盘映像和网络共享不会自动加入，可按需手动添加工作目录。关闭开关后，手动添加的位置仍然保留。
 
 ### 创建第一个文件 {#first-file}
-
-<p class="doc-preview">开发预览 · 正式版暂未提供此引导</p>
 
 在 **通用 → 创建第一个文件** 查看步骤。已有配置的用户点击 **查看步骤** 即可展开。按提示去系统设置启用 Finder 扩展，回到 FileMint 查看实际状态。若现在不方便设置，可点击 **稍后继续**。
 
@@ -136,8 +149,6 @@ import { withBase } from 'vitepress'
 
 ### 给模板分组、置顶和搜索 {#template-library}
 
-<p class="doc-preview">开发预览 · 正式版暂未提供这些模板库控件</p>
-
 <a class="doc-shot" :href="withBase('/images/current/library-zh.png')" target="_blank" rel="noopener noreferrer">
   <img :src="withBase('/images/current/library-zh.png')" width="2080" height="1440" loading="lazy" alt="项目简报已置顶，模板库上方显示搜索和分组筛选">
   <span>查看原图 <span aria-hidden="true">↗</span></span>
@@ -148,8 +159,6 @@ import { withBase } from 'vitepress'
 3. 选中已启用的模板，点击 **置顶**。用拖动手柄或 **管理 → 上移 / 下移** 调整置顶项之间的顺序。置顶不会改变 Finder 顺序和默认模板。停用或移除模板会取消置顶。
 
 ### 一次创建项目目录和起始文件 {#project-folders}
-
-<p class="doc-preview">开发预览 · 正式版暂未提供项目目录模板</p>
 
 打开 **模板与类型 → 项目目录**。首次使用会直接进入编辑器，已有目录模板时选择 **新建结构**。在 **目录模板名称** 中填入「采风项目」，修改示例行，用 **添加一行** 补齐下表内容。
 
@@ -169,7 +178,7 @@ import { withBase } from 'vitepress'
 
 ### 用项目变量填写路径和正文 {#project-variables}
 
-<p class="doc-preview">开发预览 · 每套项目目录模板可单独开启</p>
+<p class="doc-tip">每套项目目录模板可单独开启</p>
 
 1. 在 **模板与类型 → 项目目录** 编辑[上面的目录模板](#project-folders)，勾选 **使用项目变量**。根目录名称必须包含 <code v-pre>{{project}}</code>，例如 <code v-pre>{{client}}-{{project}}</code>。
 2. 把简报的相对路径改为 <code v-pre>{{year}}/{{project}}-{{date}}.md</code>，保留固定的文件后缀。起始文本模板也可使用这四个变量。Word 和 Excel 只替换路径中的变量，文档内容保持原样。
@@ -183,8 +192,6 @@ import { withBase } from 'vitepress'
 引用客户变量时必须填写客户名。修改输入后需重新预览。未开启变量的结构仍按原样使用路径。单个文件的[文件名规则](#filename-rules)仅支持项目名、日期和年份。
 
 ### 用日期和项目名生成文件名 {#filename-rules}
-
-<p class="doc-preview">开发预览 · 正式版暂未提供文件名规则</p>
 
 1. 在 **模板与类型** 选中文本或 Office 模板，点击 **编辑模板**。在 **默认文件名** 下点击 **日期**、**年份** 或 **项目**，也可以直接输入 <code v-pre>{{date}}</code>、<code v-pre>{{year}}</code> 或 <code v-pre>{{project}}</code>。日期与年份按 UTC 计算。
 2. 例如，把规则设为 <code v-pre>简报-{{project}}-{{date}}.md</code>，默认项目填「海岸」。在示例日期 2026 年 1 月 1 日，文件名会显示为 **简报-海岸-2026-01-01.md**。
@@ -218,7 +225,7 @@ import { withBase } from 'vitepress'
 
 ⌘1 至 ⌘5 切换「全部」及四个分类。Esc 收起面板并保留这次查询，成功执行操作后清空。搜索只匹配 FileMint 已有的项目。
 
-**开发预览。** 也可以从设置侧栏顶部打开快捷搜索。搜「文件名规则」可进入「模板与类型」，搜「扫码」可进入「文件（夹）工具」。实际[扫描二维码](#scan-qr-code)需要在 Finder 里选中图片。
+也可以从设置侧栏顶部打开快捷搜索。搜「文件名规则」可进入「模板与类型」，搜「扫码」可进入「文件（夹）工具」。实际[扫描二维码](#scan-qr-code)需要在 Finder 里选中图片。
 
 ### 开启全局快捷键
 
@@ -252,7 +259,7 @@ import { withBase } from 'vitepress'
 
 ### 复用批量重命名预设 {#rename-presets}
 
-<p class="doc-preview">开发预览 · 最多保存 32 个本机预设</p>
+<p class="doc-tip">最多保存 32 个本机预设</p>
 
 在 Finder 里选中照片并打开[批量重命名](#批量重命名)。在 **规则 → 预设** 选择 **照片连续编号**，把 **统一主体** 改为「海岸」，就能预览 `海岸-001.jpg` 等名称。选择 **另存为预设…**，保存规则与原名排序。下次载入时，FileMint 会针对新选中的文件重新检查冲突。确认前不会改名。
 
@@ -275,7 +282,7 @@ import { withBase } from 'vitepress'
 
 ### 扫描图片中的二维码 {#scan-qr-code}
 
-<p class="doc-preview">开发预览 · 仅从 Finder 启动，默认关闭</p>
+<p class="doc-tip">仅从 Finder 启动，默认关闭</p>
 
 1. 在 **扩展功能 → 文件（夹）工具** 打开总开关并启用 **扫描二维码**。此操作独立于「资源工具」里的 OCR。
 2. 在 Finder 菜单覆盖的目录中选中 **1–100 张已下载的本地图片**，右键选择 **扫描二维码** 即开始识别。若提示授权，选择所选图片或其直接上层文件夹，授予读取权限。
@@ -312,7 +319,7 @@ import { withBase } from 'vitepress'
 
 ### 一次导出多个图片尺寸 {#resize-sets}
 
-<p class="doc-preview">开发预览 · 每张原图最多导出 5 档尺寸</p>
+<p class="doc-tip">每张原图最多导出 5 档尺寸</p>
 
 在 **资源工具** 中打开 **调整图片尺寸…**，选好图片。在 **尺寸组** 选择 **网页配图**（480、960、1920 像素）或 **缩略图**（160、320、640 像素）。也可用中英文逗号分隔，输入 1–5 个不同的长边整数值（1–16,384 像素）。切换缩略图查看每张图实际输出的长边，再选好格式和保存位置，点击 **处理图片**。
 
@@ -329,8 +336,6 @@ import { withBase } from 'vitepress'
 ## 遇到问题时
 
 ### 创建失败后保留草稿 {#creation-recovery}
-
-<p class="doc-preview">开发预览 · 正式版暂未提供完整的恢复指引</p>
 
 保留当前面板，按提示处理后再创建。取消授权不会清空草稿。改选保存位置后，先核对名称、正文和新位置，再点 **创建**。
 

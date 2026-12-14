@@ -238,12 +238,12 @@ const productIcon = withBase('/apple-touch-icon.png')
       </div>
     </section>
 
-    <section class="section-band wrap preview-story">
+    <section id="workflows" class="section-band wrap preview-story">
       <header id="development-preview" class="section-intro">
-        <div><p class="overline">{{ t('开发预览', 'Development preview') }}</p>
+        <div><p class="overline">{{ t('常用操作', 'Workflows') }}</p>
           <h2 id="preview-heading">{{ t('收齐素材，', 'Gather your files.') }}<br><em>{{ t('整理好再交付。', 'Get them ready.') }}</em></h2>
         </div>
-        <p>{{ t('以下功能仅在开发版中提供，正式版 DMG 和 Homebrew 安装包暂未包含。选择一项查看操作步骤。', 'These tools are in development builds only. The stable DMG and Homebrew package don’t include them yet. Choose a task for instructions.') }}</p>
+        <p>{{ t('从不同文件夹收集照片，统一编号，再导出适合网页的尺寸。选择一项查看步骤。', 'Collect photos from several folders, number them in order and export copies for the web. Choose a task for instructions.') }}</p>
       </header>
       <nav class="preview-links" aria-labelledby="preview-heading">
         <slot name="preview" />
@@ -255,7 +255,7 @@ const productIcon = withBase('/apple-touch-icon.png')
         <img v-bind="rulePhoto" loading="lazy">
       </button>
       <div class="chapter-copy">
-        <p class="overline">{{ t('文件名规则 · 开发预览', 'Filename rules · Development preview') }}</p>
+        <p class="overline">{{ t('文件名规则', 'Filename rules') }}</p>
         <h2>{{ t('新建一份简报，', 'Start with') }}<br><em>{{ t('文件名也填好了。', 'a better name.') }}</em></h2>
         <p>{{ t('在文本、Word 或 Excel 模板的文件名里插入项目名、日期或年份。创建时可以临时换项目，也可以直接改文件名。日期和年份使用 UTC。', 'Use the project name, date or year in a text, Word or Excel template’s filename. Change the project for one draft or type a different name. Dates and years use UTC.') }}</p>
         <div class="rule-output">
@@ -263,13 +263,12 @@ const productIcon = withBase('/apple-touch-icon.png')
           <span><AppIcon name="arrow" />{{ t('海岸手记', 'Coastal Journal') }}-2026-01-01.md</span>
         </div>
         <a class="text-link" :href="guide('filename-rules', 'filename-rules')">{{ t('了解文件名规则', 'Explore filename rules') }} ↗</a>
-        <p class="shortcut-note">{{ t('此功能尚未包含在正式版中。', 'Not yet available in the stable release.') }}</p>
       </div>
     </section>
 
     <section id="roadmap" class="section-band wrap directory project-story" aria-labelledby="project-heading">
       <div class="chapter-copy">
-        <p class="overline">{{ t('开发预览', 'Development preview') }}</p>
+        <p class="overline">{{ t('项目模板', 'Project templates') }}</p>
         <h2 id="project-heading">{{ t('项目目录，', 'New project,') }}<br><em>{{ t('一次建好。', 'familiar folders.') }}</em></h2>
         <p>{{ t('把常用的文件夹、简报和预算表存成一套结构。开启项目变量，填一次客户名和日期，就能预览整套路径和起始文本。', 'Save a folder structure with a brief and a budget sheet. Turn on project variables, enter the client and date once, then preview the paths and starter text together.') }}</p>
         <a class="text-link" :href="guide('project-folders', 'project-folders')">{{ t('查看项目目录示例', 'See a sample project') }} ↗</a>

@@ -1,6 +1,6 @@
 ---
 title: FileMint User Guide
-description: Set up FileDraw and Finder, create files and edit images. Learn how to try collections, project variables, rename presets, size sets, QR scanning and external disk menus in development builds.
+description: Set up FileDraw and Finder, drag files into apps, create projects from templates, reuse rename presets, scan QR codes and export images in multiple sizes.
 pageClass: guide-page
 ---
 
@@ -21,7 +21,7 @@ import { withBase } from 'vitepress'
 
 Open a folder from the edge of your screen, start a document in Finder or find a template from the keyboard. Pick a task to get started.
 
-<small class="doc-build-note">Some screenshots show development builds with sample files and settings. Features marked “Development preview” are not yet in the stable release. <a href="./#development-preview">Explore the preview</a></small>
+<small class="doc-build-note">Some screenshots show development builds with sample files and settings.</small>
 
 <nav class="doc-jumps" aria-label="Common tasks">
   <a href="#file-drawer">Browse files</a>
@@ -57,9 +57,24 @@ Open a folder from the edge of your screen, start a document in Finder or find a
 
 Choose an edge or a corner under **File Drawer → Appearance → Screen position**. You can set width and height separately. The drawer remembers the last folder by default, or you can set a location to use each time. In the file list, ⌘⌥1, ⌘⌥2 and ⌘⌥3 switch between icons, list and compact list.
 
+### Drag directly from FileDraw into an app {#drawer-drag}
+
+<p class="doc-tip">Available in FileDraw on Mac only</p>
+
+Drag a file or folder straight from icon, list or compact list view. You can skip the collection. To drag several items together, select them and start dragging any selected item. Starting from an unselected item drags only that item.
+
+| Drop destination | What happens |
+| --- | --- |
+| An app icon | The app opens items it supports. For example, drag a PNG onto the Preview icon in Finder to open it. |
+| An open app window | Drop the items in an area that accepts files. The app and the drop location determine whether the items open, appear in a preview or get imported. |
+| An empty spot in a Finder folder | Finder copies the items into that folder. The originals stay in place. |
+| A subfolder inside FileDraw | FileDraw moves the selection into that folder. |
+
+You can drag locally available regular files and folders into other apps. An alias, symbolic link, package or undownloaded item blocks the whole selection. Deselect those items or wait for downloads to finish, then try again. Press **Esc** during a drag to cancel.
+
 ### Collect items across folders {#drawer-collection}
 
-<p class="doc-preview">Development preview · Available in FileDraw on Mac only. The web demo uses sample files without a collection.</p>
+<p class="doc-tip">Available in FileDraw on Mac only. The web demo uses sample files without a collection.</p>
 
 1. In the file list, select items and press ⇧⌘S or choose **Add to Collection**. Visit another folder and add more. Click the count at the bottom to review names and source folders. Pin the drawer to keep it open when switching windows.
 2. To copy into Finder, open the destination folder. Grab the **Drag All** handle at the bottom of the drawer and drop it on an empty spot in the Finder window. The originals and the collection stay in place.
@@ -67,7 +82,7 @@ Choose an edge or a corner under **File Drawer → Appearance → Screen positio
 
 Collect up to 100 available local files or ordinary folders. Repeated additions count once. Links, aliases, packages and undownloaded items are excluded. Closing the drawer clears the collection. Removing items or clearing the collection leaves the originals untouched.
 
-**Waiting for a download?** Leave Downloads open in the development build. FileDraw refreshes the listing when the filename changes and keeps your filter and sort order. It stops watching that folder when you leave it or close the drawer.
+**Waiting for a download?** Leave Downloads open in FileDraw. FileDraw refreshes the listing when the filename changes and keeps your filter and sort order. It stops watching that folder when you leave it or close the drawer.
 
 ## Enable the Finder menu {#complete-the-first-time-setup}
 
@@ -81,15 +96,13 @@ You can also use **New File…** from the app sidebar, or choose images directly
 
 ### Show Finder menus on external disks {#external-disks}
 
-<p class="doc-preview">Development preview · Off by default</p>
+<p class="doc-tip">Off by default</p>
 
 In **Finder & Folders**, turn on **Show Finder menus on external disks**. Connect a supported external drive or USB stick, open one of its folders in Finder and right-click. Finder may change the disk’s sidebar icon.
 
 The switch controls where menus appear. FileMint may still ask for permission to work with files. For disk images and network shares, add the working folder manually. Turning off automatic menus keeps any locations you added yourself.
 
 ### Create your first file {#first-file}
-
-<p class="doc-preview">Development preview · The walkthrough is not yet in the stable release</p>
 
 Open **General → Create your first file**. If you already use FileMint, choose **Show steps**. Enable the Finder extension in System Settings, then return to FileMint to check its status. Choose **Maybe later** to hide the steps and resume when ready.
 
@@ -136,8 +149,6 @@ To make your own project brief template, click **New Template**, enter `md` as t
 
 ### Group, pin and search templates {#template-library}
 
-<p class="doc-preview">Development preview · These library controls are not yet in the stable release</p>
-
 <a class="doc-shot" :href="withBase('/images/current/library-en.png')" target="_blank" rel="noopener noreferrer">
   <img :src="withBase('/images/current/library-en.png')" width="1920" height="1360" loading="lazy" alt="Library search and group filters above a pinned Project Brief template">
   <span>View full size <span aria-hidden="true">↗</span></span>
@@ -148,8 +159,6 @@ To make your own project brief template, click **New Template**, enter `md` as t
 3. Select an enabled template and click **Pin**. Drag the handles or use **Manage → Move Up / Move Down** to reorder pins. Pinning leaves the Finder order and defaults unchanged. Disabling or removing a template clears its pin.
 
 ### Create a project folder with starter files {#project-folders}
-
-<p class="doc-preview">Development preview · Project folder templates are not yet in the stable release</p>
 
 Open **Templates & Types → Project Folders**. The editor opens on first use. Otherwise choose **New Structure**. Enter “Field trip” under **Structure name**, edit the sample rows and use **Add Row** to complete the example.
 
@@ -169,7 +178,7 @@ You can cancel before the final rename. If another app changes a temporary item,
 
 ### Fill in paths and starter text with project variables {#project-variables}
 
-<p class="doc-preview">Development preview · Enable separately for each project structure</p>
+<p class="doc-tip">Enable separately for each project structure</p>
 
 1. Open **Templates & Types → Project Folders**, edit [the example structure](#project-folders) and turn on **Use project variables**. The root folder name must include <code v-pre>{{project}}</code>. Try <code v-pre>{{client}}-{{project}}</code>.
 2. Set the brief’s relative path to <code v-pre>{{year}}/{{project}}-{{date}}.md</code>. Keep the extension literal. You can use the same four variables in starter text. For Word and Excel, only the paths change. Document contents stay intact.
@@ -183,8 +192,6 @@ You can cancel before the final rename. If another app changes a temporary item,
 Enter a client whenever the structure or text refers to one. Preview again after editing. Structures with variables turned off use literal paths. Single-file [filename rules](#filename-rules) support only the project, date and year.
 
 ### Name files by project and date {#filename-rules}
-
-<p class="doc-preview">Development preview · Filename rules are not yet in the stable release</p>
 
 1. In **Templates & Types**, select a text or Office template and click **Edit Template**. Under **Default File Name**, click **Date**, **Year** or **Project**. You can also type <code v-pre>{{date}}</code>, <code v-pre>{{year}}</code> or <code v-pre>{{project}}</code>. Dates and years use UTC.
 2. Try <code v-pre>Brief-{{project}}-{{date}}.md</code> with **Default project** set to “Coast”. For the example date of January 1, 2026, the editor shows **Brief-Coast-2026-01-01.md**.
@@ -218,7 +225,7 @@ In FileMint, press <span class="doc-chord"><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>K<
 
 ⌘1 through ⌘5 switch between All and the four categories. Esc dismisses the panel and keeps the query for this session. Running an action clears it. Results come from items already available in FileMint.
 
-**Development preview.** Open Quick Search from the top of the settings sidebar. Search for “filename rules” to find Templates & Types or “scan QR code” to find File & Folder Tools. To [scan a QR code](#scan-qr-code), select images in Finder.
+Open Quick Search from the top of the settings sidebar. Search for “filename rules” to find Templates & Types or “scan QR code” to find File & Folder Tools. To [scan a QR code](#scan-qr-code), select images in Finder.
 
 ### Enable the global shortcut
 
@@ -252,7 +259,7 @@ Go to **Extensions → File & Folder Tools**. Enable the master switch, then cho
 
 ### Reuse Batch Rename presets {#rename-presets}
 
-<p class="doc-preview">Development preview · Save up to 32 presets on this Mac</p>
+<p class="doc-tip">Save up to 32 presets on this Mac</p>
 
 Select your photos in Finder and open [Batch Rename](#batch-rename). Choose **Rules → Presets → Numbered Photos**. Change **Unified Body** to **Coast** to preview names like `Coast-001.jpg`. Choose **Save as Preset…** to keep the rules and original-name sort order. Loading a preset checks your new selection for conflicts. Review and confirm before any names change.
 
@@ -275,7 +282,7 @@ Enable **Copy File Contents** and right-click one ordinary local text file to co
 
 ### Scan QR codes in images {#scan-qr-code}
 
-<p class="doc-preview">Development preview · Finder only · Off by default</p>
+<p class="doc-tip">Finder only · Off by default</p>
 
 1. Go to **Extensions → File & Folder Tools**. Turn on the main switch and enable **Scan QR Code**. This command works independently of OCR in Resource Tools.
 2. In a folder where FileMint menus appear, select **1–100 downloaded images** in Finder. Right-click and choose **Scan QR Code** to start. If prompted for read access, choose the image or its immediate parent folder.
@@ -312,7 +319,7 @@ To convert, compress or resize, review the image, parameters and output location
 
 ### Export multiple image sizes {#resize-sets}
 
-<p class="doc-preview">Development preview · Up to five sizes per image</p>
+<p class="doc-tip">Up to five sizes per image</p>
 
 In **Resource Tools**, open **Resize Image…** and select your images. Under **Size sets**, choose **Web** (480, 960, 1920 px) or **Thumbnails** (160, 320, 640 px). You can also enter 1–5 different longest edges as whole numbers from 1 to 16,384 pixels, separated by commas. Click each thumbnail to check its output sizes. Choose the format and destination, then click **Process images**.
 
@@ -329,8 +336,6 @@ In **General → Appearance**, choose a light or dark appearance, accent color, 
 ## If something is not working
 
 ### Recover a draft after a failed save {#creation-recovery}
-
-<p class="doc-preview">Development preview · The full recovery guidance is not yet in the stable release</p>
 
 Keep the panel open while you resolve the issue. Cancelling an authorization prompt preserves the draft. If you change the save location, check the name, text and destination before choosing **Create** again.
 

@@ -3,6 +3,16 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## FileMint 1.0.0 FileDraw release checks — 2026-12-14
+
+On arm64 macOS 27.2.1 with Xcode 27.2, the checkout based on `acc385f`
+passed the full drawer and cadence suites in `run.rb8us0ih` using signed
+fixture `run.hghh7r`. The 36 transitions passed on a fixed 60 Hz display.
+The two first right-edge openings each had a maximum interval of 33.33 ms.
+Earlier 120 Hz timing and intermittent focus failures remain unexplained.
+The direct drag checks used an isolated pasteboard and emitted sandbox
+warnings. [Release checks](tasks/release-1.0.0.md).
+
 ## FileDraw direct dragging — 2026-12-14
 
 On arm64 macOS 27.2.1 with Xcode 27.2, the primary checkout based on
@@ -59,6 +69,20 @@ temporary path. After correcting the expectation, `run.9zc_drqi` timed out
 waiting for Command-F focus. The passing run reused the same signed build
 `run.wAba4z`. The intermittent focus issue remains unexplained. The macOS 13
 menu heading fallback was not exercised.
+
+## FileMint 1.0.0 local preflight — 2026-12-13
+
+On arm64 macOS 27.2.1 with Xcode 27.2, the primary worktree based on
+`d3dc830` with version 1.0.0 (35) passed offline verification and ad hoc DMG
+and ZIP checks. Native run `run.mx23zjmg` passed 15 of 16 suites. On the
+120 Hz display the first right-edge solid Genie opening failed its motion
+and endpoint check. The focused run `run.od3o6jq3` reused the same signed
+fixture `run.EdMugi` and passed all 36 transitions. The first right-edge
+glass opening still had a 175 ms frame interval. The cause remains unresolved.
+The fixed 60 Hz threshold did not apply. Quick Look returned unavailable for
+DOCX and XLSX. Installed Finder delivery, external drives and grants after
+restart remain unverified. No production signing, notarization or publication
+was performed. [Local results and limitations](tasks/release-1.0.0.md).
 
 ## FileDraw delivery, projects and batch operations — 2026-12-13
 

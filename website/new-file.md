@@ -48,8 +48,6 @@ import { LATEST_RELEASE_URL } from './.vitepress/theme/release.mjs'
 
 ## 从一份简报到整个项目
 
-<p class="doc-preview">开发预览 · 以下功能尚未包含在正式版中</p>
-
 只需要一份简报时，给模板设置[文件名规则](./guide#filename-rules)。从 Finder 选择它，文件名就能带上项目名和 UTC 日期。缺少项目名时会先打开草稿，等你填好再创建。
 
 还需要资料目录和预算表时，在 FileMint 的 **模板与类型 → 项目目录** 保存[项目目录模板](./guide#project-folders)。开启[项目变量](./guide#project-variables)，输入客户和项目名，预览路径和起始文本后一次创建。

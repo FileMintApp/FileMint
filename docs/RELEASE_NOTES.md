@@ -1,6 +1,110 @@
 <!-- Future releases after 0.8.0 use docs/RELEASE_NOTES_TEMPLATE.md.
 Keep released entries unchanged; add the next version only during release preparation. -->
 
+# FileMint 1.0.0
+
+## 更新摘要
+
+用模板建好项目目录，用 FileDraw 收集素材。
+
+- 填一次项目名、客户和日期，预览整套目录、文件名和起始文本，再确认创建。
+- 从 FileDraw 直接把文件或文件夹拖到 App 图标或已打开的窗口。素材分散在多个目录时，按 ⇧⌘S 收集后一起拖出。
+- 保存常用的批量重命名规则和排序。处理图片时，一次可导出最多五种尺寸。
+- 在 Finder 右键扫描本地图片中的二维码，也可以让 FileMint 菜单随外接磁盘接入而出现。
+
+## 开始使用
+
+第一次使用时，打开 **通用 → 创建第一个文件**，按提示启用 Finder 扩展并授权工作文件夹。已有用户可以点 **查看步骤** 展开引导，也可以直接试用以下功能。
+
+1. **建好项目。** 打开 **模板与类型 → 项目目录**，保存一套结构，例如文件夹 `资料`、Markdown 简报 `笔记/简报.md` 和 Excel 工作簿 `预算.xlsx`。给文件选好已启用的模板，填写新目录名，选择本机可写的上层文件夹。点 **预览** 核对路径，确认后点 **创建项目**。
+2. **把素材拖进 App。** 在 **扩展功能 → 文件抽屉** 启用 FileDraw。FileMint 运行时，默认按 **⌃⌥D** 打开抽屉，按提示授权文件夹。试着把一张图片直接拖到「预览」图标上打开，无需先加入收集区。
+3. **处理文件。** 在 **扩展功能 → 文件（夹）工具** 打开总开关，按需启用 **批量重命名** 或 **扫描二维码**，再到 Finder 右键所选项目。调整尺寸可直接从 **资源工具 → 调整图片尺寸…** 选择图片，无需开启资源工具的 Finder 菜单。
+
+## 详细改进
+
+[项目目录示例](https://filemintapp.github.io/FileMint/guide.html#project-folders) · [直接拖出](https://filemintapp.github.io/FileMint/guide.html#drawer-drag) · [跨文件夹收集](https://filemintapp.github.io/FileMint/guide.html#drawer-collection) · [批量重命名预设](https://filemintapp.github.io/FileMint/guide.html#rename-presets) · [多尺寸导出](https://filemintapp.github.io/FileMint/guide.html#resize-sets)
+
+### 模板与创建
+
+- **项目变量。** 编辑目录结构时勾选 **使用项目变量**。例如根目录用 `{{client}}-{{project}}`，简报用 `{{year}}/{{project}}-{{date}}.md`。客户填「松林」、项目填「海岸」、UTC 日期选 2026 年 1 月 1 日，预览会显示 `松林-海岸/2026/海岸-2026-01-01.md`。文本模板可复用这些变量，Word 和 Excel 保留模板原文和格式。修改输入后需重新预览，同名项目不会合并或覆盖。
+- **单个文件的命名。** 在 **模板与类型 → 编辑模板 → 默认文件名** 使用 `{{project}}`、`{{date}}` 和 `{{year}}`，日期和年份按 UTC 计算。需要项目名而未设默认值时，Finder 快速创建会先打开草稿。可以补填项目或手动指定这一次的文件名。分享模板包前请检查默认项目，它也会随规则一起导出。
+- **模板库。** 用分组、启用状态和名称或后缀一起筛选模板。可以单独排列置顶项，Finder 菜单顺序和默认模板保持不变。
+- **保存失败。** 原目录已失效、授权无法恢复或磁盘空间不足时，面板会保留草稿并给出相应提示。更换保存位置后，核对目标并再次点 **创建**。
+
+### FileDraw 与 Finder
+
+- **直接拖出。** 图标、列表和紧凑列表都支持拖出本机可用的普通文件和文件夹。多选后拖动任一选中项即可带走整组。拖进已打开的窗口时，由接收 App 决定能否打开、预览或导入。拖到 Finder 文件夹会拷贝，拖到抽屉内的子文件夹会移动。
+- **跨文件夹收集。** 在不同目录选中素材，按 **⇧⌘S** 加入收集区，最多 100 项。用 **整组拖出** 拖到 Finder 后会保留收集项。进入项目的 `资料` 文件夹，点 **拷贝到此处**，FileDraw 会先检查同名冲突，只移除拷贝成功的收集项。关闭抽屉会清空收集区，原件保留。
+- **当前目录。** 右键点按选中的文件或文件夹，在 **当前目录** 下可以新建文件或文件夹、复制当前目录路径或筛选当前目录，无需取消选择。
+- **目录刷新。** 下载完成、文件改名或目录内容变化时，打开的抽屉会刷新列表，保留筛选、排序和仍匹配的选区。正在改名时会等编辑结束再刷新。按 **⌘⌫** 后可用回车确认移到废纸篓，或按 **Esc** 取消。
+- **外接磁盘。** 在 **Finder 与文件夹 → 在外接磁盘显示右键菜单** 开启自动显示。支持的本地外接硬盘和 U 盘接入后即可纳入菜单范围。网络共享和磁盘映像仍需手动添加。菜单范围和文件访问授权分别管理。
+- **二维码。** 在 Finder 中选中 1–100 张支持的本地静态图片，右键选择 **扫描二维码**。识别在 Mac 上完成，结果按图片分组，可逐条拷贝。链接不会自动打开，原图保持不变。
+
+### 批量处理与操作保护
+
+- **重命名预设。** 在本机可写 APFS 卷的同一文件夹中选中 2–1,000 个普通文件或文件夹，打开 **批量重命名 → 规则 → 预设**。最多可在本机保存 32 个预设，包含规则和原名排序。载入时会用当前选区重新预览并检查重名，确认后才执行。预设不保存文件路径或名称列表。
+- **多尺寸导出。** 选择 **尺寸组 → 网页配图** 可按 480、960、1920 像素三档长边导出，也可以输入 1–5 个不同尺寸。小图不会放大，相同的输出尺寸会合并。例如长边 800 像素的图片只生成 480 和 800 像素两份副本。
+- **目标复核。** 当原文件或目标文件夹在确认期间被同名项目替换时，相关的覆盖、移动和图片导出操作会停止，避免写到其他位置。收藏列表筛选后，批量操作只处理仍可见的选中项。
+- **键盘操作。** 设置侧栏顶部可直接打开快捷搜索（**⌘⇧K**）。输入「文件名规则」或「扫码」可找到对应设置。文本框的焦点边框收进控件内部，滚动到边缘时也能看清。
+
+## 升级须知
+
+- 支持搭载 Apple M 系列芯片、运行 macOS 13.0 或更新版本的 Mac。快捷指令与启动器要求 macOS 13.3 或更新版本。支持 Intel Mac 的最后一个版本为 0.5.10。
+- 从 0.9.0 升级时，先保存草稿并完成文件操作，再打开 **关于 → 检查更新… → 更新并重启**。偏好、模板和已保存的目录授权会保留。macOS 可能要求重新启用 Finder 扩展或确认授权。
+- 旧模板文件名中的花括号仍按原文处理。要启用命名规则，请在模板编辑器勾选 **展开变量**。外接磁盘自动菜单和二维码扫描默认关闭。
+- 使用 0.5.7、0.5.8 或不支持应用内安装的旧版时，请手动安装一次。使用 0.3.0–0.5.0 时，请用浏览器重新下载 DMG。[旧版升级与校验说明](https://github.com/FileMintApp/FileMint/blob/main/docs/INSTALL.md)
+
+## Highlights
+
+Start a project from a template. Collect files in FileDraw.
+
+- Enter the project, client and date once. Preview the folders, filenames and starter text before creating anything.
+- Drag files and folders straight from FileDraw onto an app icon or into an open window. Press ⇧⌘S to gather items from different folders and drag them together.
+- Reuse batch rename rules and sort order. Export up to five sizes of each image in one pass.
+- Scan QR codes in local images from Finder and choose whether FileMint menus appear on connected external drives.
+
+## Getting started
+
+Open **General → Create your first file** for help enabling the Finder extension and granting access to a working folder. If you already use FileMint, choose **Show steps** to expand the guide or start with any of these tasks.
+
+1. **Set up a project.** In **Templates & Types → Project Folders**, save a structure with an `Assets` folder, a Markdown brief at `Notes/Brief.md` and an Excel workbook at `Budget.xlsx`. Assign an enabled template to each file. Name the new folder, choose a writable local parent folder and click **Preview**. Check the paths, then click **Create Project**.
+2. **Drag a file into an app.** Turn on **Extensions → File Drawer**. While FileMint is running, open FileDraw with the default shortcut **⌃⌥D** and grant folder access if prompted. Drag an image straight onto the Preview icon to open it without adding it to the collection first.
+3. **Work with a selection.** Turn on **Extensions → File & Folder Tools** and enable **Batch Rename** or **Scan QR Code**. Right-click your selection in Finder. To resize images directly in FileMint, choose **Resource Tools → Resize Image…**. This works even with the Resource Tools menu in Finder turned off.
+
+## Details
+
+[Project folder example](https://filemintapp.github.io/FileMint/en/guide.html#project-folders) · [Drag into an app](https://filemintapp.github.io/FileMint/en/guide.html#drawer-drag) · [Collect across folders](https://filemintapp.github.io/FileMint/en/guide.html#drawer-collection) · [Rename presets](https://filemintapp.github.io/FileMint/en/guide.html#rename-presets) · [Multiple image sizes](https://filemintapp.github.io/FileMint/en/guide.html#resize-sets)
+
+### Templates and creation
+
+- **Project variables.** Turn on **Use project variables** in the structure editor. Try `{{client}}-{{project}}` for the root and `{{year}}/{{project}}-{{date}}.md` for the brief. With Pine as the client, Coast as the project and January 1, 2026 UTC as the date, the preview shows `Pine-Coast/2026/Coast-2026-01-01.md`. Starter text can use the same variables. Word and Excel documents keep their original content and formatting. Preview again after editing. An existing project with the same name stays intact.
+- **Single-file naming.** In **Templates & Types → Edit Template → Default File Name**, use `{{project}}`, `{{date}}` and `{{year}}`. Dates and years use UTC. If a required project has no default, quick creation in Finder opens a draft. Fill in the project or type a filename for this file only. Check the default project before sharing a template package. The export includes it along with the rule.
+- **Template library.** Combine group and enabled-state filters with a name or extension search. Reorder pinned templates independently of Finder menu order and default templates.
+- **Save errors.** If the folder disappears, saved access fails or the disk fills up, the panel keeps the draft and explains what happened. After changing the destination, review it and click **Create** again.
+
+### FileDraw and Finder
+
+- **Drag directly from FileDraw.** Drag locally available files and folders from icon, list or compact list view. To drag a selection together, start from any selected item. The receiving app decides whether it can open, preview or import the items. Dropping into a Finder folder copies them. Dropping onto a subfolder inside FileDraw moves them.
+- **Collect across folders.** Select items in different folders and press **⇧⌘S** in each to collect up to 100 items. **Drag All** to Finder keeps the collection intact. Open the project's `Assets` folder and click **Copy Here** to check for name conflicts and copy the items. Only successful copies leave the collection. Closing FileDraw clears the collection and leaves the originals in place.
+- **Current Folder.** Right-click a selected file or folder and use **Current Folder** to create a file or folder, copy the current folder's path or filter its contents without clearing your selection.
+- **Folder refresh.** The open drawer picks up completed downloads, renames and other directory changes while keeping the filter, sort order and matching selections. Refresh waits for inline editing to finish. After **⌘⌫**, press Return to confirm moving to the Trash or **Esc** to cancel.
+- **External disks.** Turn on **Finder & Folders → Show Finder menus on external disks** to include supported local drives and USB sticks as they connect. Add folders on network shares and disk images manually. File access still requires permission.
+- **QR codes.** Select 1–100 supported local still images in Finder, right-click and choose **Scan QR Code**. FileMint scans them on your Mac and groups the results by image. Copy individual codes as needed. FileMint never opens links automatically or modifies the originals.
+
+### Batch tools and file protection
+
+- **Rename presets.** Select 2–1,000 regular files or folders in the same folder on a writable local APFS volume and choose **Batch Rename → Rules → Presets**. Save up to 32 local presets with their rules and original-name sort order. Loading a preset previews the current selection and checks for conflicts before you confirm. Presets omit paths and name lists.
+- **Multiple image sizes.** Choose **Size sets → Web** for longest edges of 480, 960 and 1920 pixels, or enter one to five distinct sizes. FileMint caps each size at the original dimensions and combines duplicates. An image with an 800-pixel longest edge produces just two copies at 480 and 800 pixels.
+- **Target checks.** If a different item takes the place of a file or destination folder during confirmation, affected replacements, moves and image exports stop. After filtering favorites, batch actions apply only to selected items still in view.
+- **Keyboard navigation.** Open Quick Search from the top of the settings sidebar or press **⌘⇧K**. Search for “filename rules” or “scan QR code” to find the corresponding settings. Focus outlines now sit inside text fields so they remain visible at scroll edges.
+
+## Before you update
+
+- FileMint supports Apple M-series Macs running macOS 13.0 or later. Shortcuts and Launchers require macOS 13.3 or later. The last release for Intel Macs was 0.5.10.
+- To update from 0.9.0, save drafts and finish file operations, then choose **About → Check for Updates… → Update and Restart**. Your preferences, templates and saved folder access carry over. macOS may ask you to enable the Finder extension or grant access again.
+- Braces in existing template filenames remain literal until you turn on **Use variables** in the editor. Automatic external disk menus and QR scanning are off by default.
+- If you use 0.5.7, 0.5.8 or an older version without in-app installation, install this release manually once. For 0.3.0–0.5.0, download a fresh DMG in your browser. [Legacy upgrade paths and checksum instructions](https://github.com/FileMintApp/FileMint/blob/main/docs/INSTALL.md)
+
 # FileMint 0.9.0
 
 ## 更新摘要

@@ -86,7 +86,7 @@
 }
 .VPDoc .doc-actions :is(.new-file-download, .latest-release):hover { background: var(--site-button-hover); }
 .VPDoc .vp-doc .doc-meta, .VPDoc .new-file-menu figcaption { font-size: .875rem; line-height: 1.6; color: var(--vp-c-text-2); }
-.VPDoc .vp-doc .doc-preview {
+.VPDoc .vp-doc .doc-tip {
   margin-block: .8rem 1.25rem;
   padding: .6rem .9rem;
   border-inline-start: 3px solid var(--site-highlight);
