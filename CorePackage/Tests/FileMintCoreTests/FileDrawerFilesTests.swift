@@ -223,6 +223,27 @@ struct FileDrawerFilesTests {
         }
     }
 
+    @Test func trashNeighborUsesVisibleOrderAndCapturedIdentity() throws {
+        try workspace { root, drawer in
+            for name in ["A.txt", "B.md", "C.txt", "D.txt"] {
+                try Data().write(to: root.appendingPathComponent(name))
+            }
+            let index = try FileDrawerSearchIndex(drawer.list(), sort: .name, ascending: false)
+            let results = try index.matching(".txt")
+            let first = try #require(results.entries.first)
+            let last = try #require(results.entries.last)
+            #expect(first.name == "D.txt" && last.name == "A.txt")
+            #expect(results.preceding(first) == nil)
+            #expect(results.preceding(last)?.name == "C.txt")
+            #expect(try index.matching("A.txt").preceding(last) == nil)
+            #expect(FileDrawerSearchResults.empty.preceding(last) == nil)
+
+            try Data([1]).write(to: last.url, options: .atomic)
+            let replacement = try #require(drawer.list().first { $0.url == last.url })
+            #expect(results.preceding(replacement) == nil)
+        }
+    }
+
     @Test func modificationTimeMixesFoldersAndFilesUnlessPinned() throws {
         try workspace { root, drawer in
             let names = ["报价-C.pdf", "报价归档", "报价-B.pdf", "报价-A.pdf"]

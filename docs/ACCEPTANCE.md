@@ -3,6 +3,20 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## FileDraw keyboard navigation after Trash — 2026-12-15
+
+The primary checkout based on `968033a` passed `make verify` and the unsigned
+Release build on arm64 macOS 27.2.1 with Xcode 27.2. Logs are in
+`build/filedraw-trash-navigation-verify.log` and `build/filedraw-trash-navigation-build.log`.
+
+`make verify-native-affected` passed the drawer suite with signed Design QA
+build `run.ZbkXnX` in `build/native-checks.noindex/run.0gbi_p2g/`. Moving a
+temporary file out of the filtered compact list simulated a successful Trash
+handoff. The production refresh selected index 3 after removing index 4.
+Separate Down and Up key events reached the new index 4 and index 2 respectively.
+The native confirmation checks covered cancellation and a rejected replacement.
+The successful handoff did not use system Trash or an installed app.
+
 ## FileMint and FileDraw appearance — 2026-12-14
 
 The primary working tree based on `938e725` passed offline verification,

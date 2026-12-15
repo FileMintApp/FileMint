@@ -636,12 +636,21 @@ final class FileDrawerModel: ObservableObject {
 
     func refreshAfterRename(_ original: FileDrawerEntry, to url: URL) {
         guard let location else { return }
-        load(index: historyIndex, renamed: (original, url)) { location }
+        load(index: historyIndex, preserving: (original, url)) { location }
+    }
+
+    func refreshAfterTrash(_ items: [FileDrawerEntry], completed: Int) {
+        guard completed == 1, items.count == 1, let item = items.first,
+              let location, !isSearching, selection == [item.url], let previous = results.preceding(item) else {
+            refresh()
+            return
+        }
+        load(index: historyIndex, preserving: (previous, previous.url)) { location }
     }
 
     private func load(index: Int? = nil, selecting item: FileDrawerEntry? = nil, resetFilter: Bool = false,
                       returningFrom child: FileDrawerDirectory? = nil,
-                      renamed: (entry: FileDrawerEntry, url: URL)? = nil,
+                      preserving: (entry: FileDrawerEntry, url: URL)? = nil,
                       onFailure: ((Error) -> Void)? = nil,
                       _ resolve: @escaping @Sendable () throws -> FileDrawerLocation) {
         guard presented, !writing else { return }
@@ -650,7 +659,7 @@ final class FileDrawerModel: ObservableObject {
         dismissPathMenu()
         let token = UUID()
         navigation = token
-        let preserved = renamed.map { [$0.url: $0.entry] }
+        let preserved = preserving.map { [$0.url: $0.entry] }
             ?? (index == historyIndex && !resetFilter ? Dictionary(uniqueKeysWithValues: selectedEntries.map { ($0.url, $0) }) : [:])
         cancelSearch()
         closePreview()

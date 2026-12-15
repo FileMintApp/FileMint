@@ -102,7 +102,7 @@ extension FileDrawerModel {
     func newFolder() {
         guard !busy, let source = location else { return }
         askName(title: text("New Folder", "新建文件夹"), initial: text("Untitled Folder", "未命名文件夹")) { name in
-            self.batch([name], work: { try source.folder.createFolder(named: $0) }, finished: { _ in })
+            self.batch([name], work: { try source.folder.createFolder(named: $0) }, finished: { _ in self.refresh() })
         }
     }
 
@@ -215,6 +215,7 @@ extension FileDrawerModel {
                 return item.url
             }
         }, handleResult: handleResult, finished: { completed in
+            self.refresh()
             if fromClipboard, request.move {
                 let done = Set(completed)
                 let pending = request.items.filter { !done.contains($0.url) }
@@ -264,6 +265,7 @@ extension FileDrawerModel {
             self.interacting = false
             guard self.presented, response == .alertFirstButtonReturn else { return }
             self.batch(items, work: { try source.folder.trash($0) }, finished: { receipts in
+                self.refreshAfterTrash(items, completed: receipts.count)
                 let available = receipts.compactMap { $0 }
                 if !available.isEmpty { self.trashReceipts.append((available, source.grant)) }
                 if available.count < receipts.count {
@@ -281,6 +283,7 @@ extension FileDrawerModel {
             try item.directory.restore(item)
             return item.originalURL
         }, finished: { results in
+            self.refresh()
             let remaining = Array(receipts.dropFirst(results.count))
             self.trashReceipts.removeLast()
             if !remaining.isEmpty { self.trashReceipts.append((remaining, grant)) }
@@ -307,7 +310,6 @@ extension FileDrawerModel {
             } catch { return (values, error) }
         }) { values, error in
             if handleResult?(values, error) == true { return }
-            self.refresh()
             finished(values)
             if let error {
                 self.message = self.text("Completed \(values.count)/\(items.count). ", "已完成 \(values.count)/\(items.count) 项。") + self.errorText(error)

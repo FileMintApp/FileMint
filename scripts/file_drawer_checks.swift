@@ -1152,7 +1152,8 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     NSApp.postEvent(try drawerKeyEvent("\r", 36, [], in: paletteTrashSheet), atStart: false)
     let rejectedTrash = model.text("Completed 0/1. ", "已完成 0/1 项。") + model.errorText(FileMoveError.sourceChanged)
     try await wait("Return did not confirm Trash through the existing identity check") {
-        window.attachedSheet == nil && !model.interacting && !model.busy && model.message == rejectedTrash
+        window.attachedSheet == nil && !model.interacting && !model.busy && !model.isSearching &&
+            model.message == rejectedTrash && model.selection.isEmpty
     }
     try require(try Data(contentsOf: targetFile.url) == replacement && Data(contentsOf: retained) == notes,
                 "Confirming Trash changed the replacement or the original")
@@ -2936,6 +2937,30 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         try require(model.selectedEntries.first?.name == "Item-00.txt", "Down wrapped to an item outside the filtered results")
         try arrow(126)
         try require(model.selectedEntries.first?.name == "Item-09.txt", "Up wrapped to an item outside the filtered results")
+
+        // Simulate a completed handoff without sending fixture files to the user's Trash.
+        let removed = model.visibleEntries[4]
+        let staged = root.appendingPathComponent(removed.name)
+        for (key, index, name) in [(UInt16(125), 4, "Item-05.txt"), (UInt16(126), 2, "Item-02.txt")] {
+            model.selection = [removed.url]
+            try await waitForArrowScroll(to: 4)
+            try FileManager.default.moveItem(at: removed.url, to: staged)
+            model.refreshAfterTrash([removed], completed: 1)
+            try await wait("Trash did not select the previous visible file") {
+                !model.busy && !model.isSearching && model.visibleEntries.count == 9 &&
+                    model.selectedEntries.first?.name == "Item-03.txt"
+            }
+            try await waitForArrowScroll(to: 3)
+            try arrow(key)
+            try require(model.selectedEntries.first?.name == name, "Arrow restarted the filtered list after Trash")
+            try await waitForArrowScroll(to: index)
+            try FileManager.default.moveItem(at: staged, to: removed.url)
+            model.refresh()
+            try await wait("Could not restore the filtered Trash fixture") {
+                !model.busy && !model.isSearching && model.visibleEntries.count == 10
+            }
+        }
+        print("PASS drawer Trash navigation: Down and Up continued from the previous visible file")
         model.query = ""
         try await wait("Clearing the arrow filter did not restore the list") {
             !model.isSearching && model.visibleEntries.count == 51

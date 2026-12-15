@@ -12,6 +12,11 @@ public struct FileDrawerSearchResults: Sendable {
 
     public func index(of url: URL) -> Int? { positions[url] }
     public func entry(at url: URL) -> FileDrawerEntry? { positions[url].map { entries[$0] } }
+
+    public func preceding(_ item: FileDrawerEntry) -> FileDrawerEntry? {
+        guard let index = positions[item.url], index > 0, entries[index].isSameItem(as: item) else { return nil }
+        return entries[index - 1]
+    }
 }
 
 /// An in-memory snapshot of a single listing. Queries operate on prepared names

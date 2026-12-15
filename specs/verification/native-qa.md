@@ -98,7 +98,9 @@ The Trash confirmation check opens the sheet from Command-Delete and from the
 action panel. It checks native sheet focus, the primary default button, Escape
 cancellation, key repeat and a fresh Return. It replaces the captured fixture
 before confirming. Identity validation rejects the write before the system
-Trash call.
+Trash call. The arrow fixture simulates a successful handoff by moving a
+temporary file outside the displayed folder. It checks the previous visible
+selection after refresh and the first Down and Up in separate filtered runs.
 The signed `open-with` suite checks delivery of file and folder URLs to a receiver.
 The drawer fixture creates a file from
 an unpinned drawer, edits a filename in place, checks collision and stale-identity
