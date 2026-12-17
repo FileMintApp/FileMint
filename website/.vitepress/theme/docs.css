@@ -104,7 +104,7 @@
 
 .VPDoc .new-file-menu { margin-block: var(--doc-gap); }
 .VPDoc .new-file-menu a, .VPDoc .doc-shot { display: block; cursor: zoom-in; }
-.VPDoc .new-file-menu img, .VPDoc .doc-shot img {
+.VPDoc .new-file-menu video, .VPDoc .new-file-menu img, .VPDoc .doc-shot img {
   display: block;
   inline-size: 100%;
   block-size: auto;

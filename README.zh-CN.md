@@ -5,14 +5,15 @@
 <p align="center"><img src="Resources/IconSource/FileMint-AppIcon-1024.png" width="88" height="88" alt=""></p>
 <h1 align="center">FileMint</h1>
 <p align="center">
-  <strong>项目文件夹，就在 Mac 屏幕边缘。</strong><br>
-  写到一半想查资料，拉开 FileDraw 就能看。<br>
-  在 Finder 里用模板新建简报，给照片批量改名，再把配图另存为副本。
+  <strong>在 Mac 屏幕边缘，给项目文件夹留个位置。</strong><br>
+  写稿时想找张配图？拉开 FileDraw，按空格预览，把选好的照片拖进文档。<br>
+  FileMint 也能让你在 Finder 里右键新建文件、套用模板、批量改名和调整图片尺寸。
 </p>
 <p align="center">
   <a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>下载 Mac 版</strong></a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/filedraw-demo.html"><strong>在线体验 FileDraw</strong></a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo">观看 21 秒实机演示</a>
+  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo">抽屉演示 · 17 秒</a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/new-file.html#finder-demo">右键工具 · 25 秒</a>
 </p>
 <p align="center">
   <sub>M 系列 Mac &nbsp; · &nbsp; macOS 13.0 及以上 &nbsp; · &nbsp; 非商业使用免费</sub>
@@ -31,21 +32,16 @@
   <a href="https://github.com/FileMintApp/FileMint/issues">反馈</a>
 </p>
 
-## 安装 FileMint
-
-[下载最新正式版 DMG](https://github.com/FileMintApp/FileMint/releases/latest)，把 **FileMint** 拖进「应用程序」后打开。安装包已使用 Developer ID 签名，通过 Apple 公证并附有公证票据。
-
-首次安装也可以使用 [FileMint 官方 Homebrew tap](https://github.com/FileMintApp/homebrew-tap)。
-
-```sh
-brew install --cask filemintapp/tap/filemint
-```
-
-[安装指南](https://filemintapp.github.io/FileMint/install.html) &nbsp; · &nbsp; [Intel Mac、旧版兼容性与下载校验](docs/INSTALL.md)
-
 ## FileDraw
 
-**边写边看，资料就在文档旁边。** 固定抽屉，打开项目文件夹，按空格快速查看照片。用方向键翻到想要的那张，再把路径拷贝回文档。
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo"><img src="website/public/images/current/walkthrough-poster.webp" width="840" alt="播放 FileDraw 实机演示，画面正在快速查看海岸照片"></a><br>
+  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo"><strong>观看 FileDraw 实机演示</strong></a> &nbsp; · &nbsp;
+  <a href="website/public/videos/filedraw-walkthrough-en.mp4">下载 MP4</a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/guide.html#file-drawer">设置与快捷键</a>
+</p>
+
+开发版实录，英文界面，无声。跟着画面上的按键提示，在「Coastal Journal」里输入 `coast`，预览海岸照片，查看文件操作，再收起并重新打开抽屉。
 
 <p align="center">
   <a href="website/public/images/current/drawer-zh.webp"><img src="website/public/images/current/drawer-zh.webp" width="30%" alt="文件抽屉左侧是常用位置，右侧是「海岸手记」的文件列表"></a>
@@ -62,23 +58,19 @@ brew install --cask filemintapp/tap/filemint
 
 **在浏览器里体验。** [打开交互演示](https://filemintapp.github.io/FileMint/filedraw-demo.html)，换个位置拉开抽屉，试试筛选和预览。网页只使用示例文件，不访问你 Mac 上的文件和剪贴板。
 
-<p align="center">
-  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo"><img src="website/public/images/current/walkthrough-poster.webp" width="540" alt="播放 FileDraw 实机演示，画面正在快速查看发布清单"></a><br>
-  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo"><strong>观看 FileDraw 实机演示</strong></a> &nbsp; · &nbsp;
-  <a href="website/public/videos/filedraw-walkthrough-en.mp4">下载 MP4</a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/guide.html#file-drawer">设置与快捷键</a>
-</p>
+喜欢 FileDraw？欢迎在 GitHub 右上角点 **Star** 支持 FileMint。
 
-这段 21 秒的无声录屏使用英文界面，画面会标出每一步的按键。从进入文件夹、筛选文件，到快速查看、选择操作，最后收起抽屉，再从屏幕边缘唤出。
+## 安装 FileMint
 
-<details>
-<summary>在 GitHub 内播放旧版 FileDraw 界面演示</summary>
+[下载最新正式版 DMG](https://github.com/FileMintApp/FileMint/releases/latest)，把 **FileMint** 拖进「应用程序」后打开。安装包已使用 Developer ID 签名，通过 Apple 公证并附有公证票据。
 
-https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
+首次安装也可以使用 [FileMint 官方 Homebrew tap](https://github.com/FileMintApp/homebrew-tap)。
 
-[旧版录屏 MP4](website/public/videos/file-drawer-en.mp4)
+```sh
+brew install --cask filemintapp/tap/filemint
+```
 
-</details>
+[安装指南](https://filemintapp.github.io/FileMint/install.html) &nbsp; · &nbsp; [Intel Mac、旧版兼容性与下载校验](docs/INSTALL.md)
 
 ## 快捷搜索
 
@@ -95,6 +87,14 @@ https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
 ## 在 Finder 当前目录新建文档
 
 [启用 Finder 扩展](https://filemintapp.github.io/FileMint/guide.html#先完成首次设置)，在「Finder 与文件夹」中选好工作目录。在文件夹空白处点右键，选择 **新建文件 → Markdown (.md)**，文件就建在这里。遇到同名文件，默认自动编号。
+
+视频从新建手记开始，再给七张照片批量编号、压缩一张配图，最后用 OCR 提取拍摄计划。菜单取自 Finder，工具窗口录自开发版。
+
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/new-file.html#finder-demo"><img src="website/public/images/current/finder-poster.webp" width="840" alt="Finder 资源工具菜单中选中压缩图片"></a><br>
+  <a href="https://filemintapp.github.io/FileMint/new-file.html#finder-demo"><strong>观看四种右键操作 · 25 秒</strong></a> &nbsp; · &nbsp;
+  <a href="website/public/videos/filemint-finder-zh.mp4">MP4</a>
+</p>
 
 <p align="center">
   <a href="website/public/images/current/templates-zh.webp"><img src="website/public/images/current/templates-zh.webp" width="55%" alt="「模板与类型」中选中「项目简报」，右侧显示 Markdown 小标题和清单"></a>

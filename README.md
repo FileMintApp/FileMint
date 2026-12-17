@@ -5,14 +5,15 @@
 <p align="center"><img src="Resources/IconSource/FileMint-AppIcon-1024.png" width="88" height="88" alt=""></p>
 <h1 align="center">FileMint</h1>
 <p align="center">
-  <strong>Keep a project folder at the edge of your Mac.</strong><br>
-  Pull out FileDraw to check a reference while you write.<br>
-  Create a brief from a template in Finder, rename photos in batches and resize copies for the web.
+  <strong>Keep a project folder at the edge of your Mac screen.</strong><br>
+  Need a photo for your draft? Open FileDraw, press Space to preview a shot, then drag it into your document.<br>
+  FileMint also adds Finder shortcuts to create files from templates, rename batches and resize images.
 </p>
 <p align="center">
   <a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>Download for Mac</strong></a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/en/filedraw-demo.html"><strong>Try FileDraw online</strong></a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo">Watch the 21-second demo</a>
+  <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo">FileDraw · 17s</a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/en/new-file.html#finder-demo">Finder tools · 25s</a>
 </p>
 <p align="center">
   <sub>M-series Macs &nbsp; · &nbsp; macOS 13.0 or later &nbsp; · &nbsp; Free for non-commercial use</sub>
@@ -31,21 +32,16 @@
   <a href="https://github.com/FileMintApp/FileMint/issues">Feedback</a>
 </p>
 
-## Install FileMint
-
-[Download the latest stable DMG](https://github.com/FileMintApp/FileMint/releases/latest), drag **FileMint** into **Applications** and open it. The installer is Developer ID signed and includes a stapled Apple notarization ticket.
-
-For a fresh installation, you can also use the [official FileMint Homebrew tap](https://github.com/FileMintApp/homebrew-tap).
-
-```sh
-brew install --cask filemintapp/tap/filemint
-```
-
-[Installation guide](https://filemintapp.github.io/FileMint/en/install.html) &nbsp; · &nbsp; [Intel Macs, older releases and download verification](docs/INSTALL.md)
-
 ## FileDraw
 
-**Look something up without losing your place.** Pin the drawer beside your document. Browse a project folder, scan a few photos with Quick Look and copy the path of the one you want.
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo"><img src="website/public/images/current/walkthrough-poster.webp" width="840" alt="Play the FileDraw walkthrough showing Quick Look for a coastal photograph"></a><br>
+  <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo"><strong>Watch FileDraw in action</strong></a> &nbsp; · &nbsp;
+  <a href="website/public/videos/filedraw-walkthrough-en.mp4">MP4</a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/en/guide.html#file-drawer">Setup and shortcuts</a>
+</p>
+
+Follow the on-screen keys to filter Coastal Journal by `coast`, preview a photograph and see its file actions. Close the drawer and reopen it in the same folder. Recorded silently in a development build with the English interface.
 
 <p align="center">
   <a href="website/public/images/current/drawer-en.webp"><img src="website/public/images/current/drawer-en.webp" width="30%" alt="Browse Coastal Journal with FileDraw’s locations sidebar and file list"></a>
@@ -62,23 +58,19 @@ When you find the photo you want, [drag it straight onto the Preview icon][drawe
 
 **In your browser**, [try the interactive demo](https://filemintapp.github.io/FileMint/en/filedraw-demo.html). Move the drawer, filter a folder or preview a file. The simulation uses sample files and leaves your Mac’s files and clipboard alone.
 
-<p align="center">
-  <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo"><img src="website/public/images/current/walkthrough-poster.webp" width="540" alt="Play the FileDraw walkthrough showing Quick Look for a release checklist"></a><br>
-  <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo"><strong>Watch FileDraw in action</strong></a> &nbsp; · &nbsp;
-  <a href="website/public/videos/filedraw-walkthrough-en.mp4">MP4</a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/en/guide.html#file-drawer">Setup and shortcuts</a>
-</p>
+If FileDraw makes your work easier, give FileMint a **Star** on GitHub.
 
-In this silent 21-second recording, follow the on-screen keys to open a folder, filter by name, preview a file and see its actions. The drawer closes and reopens at the end.
+## Install FileMint
 
-<details>
-<summary>Earlier FileDraw interface · GitHub video</summary>
+[Download the latest stable DMG](https://github.com/FileMintApp/FileMint/releases/latest), drag **FileMint** into **Applications** and open it. The installer is Developer ID signed and includes a stapled Apple notarization ticket.
 
-https://github.com/user-attachments/assets/bd80a10b-bd88-4e44-87bc-08375e12ef22
+For a fresh installation, you can also use the [official FileMint Homebrew tap](https://github.com/FileMintApp/homebrew-tap).
 
-[Earlier recording (MP4)](website/public/videos/file-drawer-en.mp4)
+```sh
+brew install --cask filemintapp/tap/filemint
+```
 
-</details>
+[Installation guide](https://filemintapp.github.io/FileMint/en/install.html) &nbsp; · &nbsp; [Intel Macs, older releases and download verification](docs/INSTALL.md)
 
 ## Quick Search
 
@@ -95,6 +87,14 @@ Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd> in FileMint to search creation 
 ## Start a document right in Finder
 
 [Enable the Finder extension](https://filemintapp.github.io/FileMint/en/guide.html#complete-the-first-time-setup) and choose your working folders in **Finder & Folders**. Right-click a folder’s background and pick **New File → Markdown (.md)**. The file appears there, with a number added by default if the name is taken.
+
+Create a note, number seven photos, compress a copy and extract a schedule with OCR. The demo pairs Finder menus with tool windows from a development build.
+
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/en/new-file.html#finder-demo"><img src="website/public/images/current/finder-poster.webp" width="840" alt="Compress Image selected in the Finder Resource Tools menu"></a><br>
+  <a href="https://filemintapp.github.io/FileMint/en/new-file.html#finder-demo"><strong>Watch four Finder actions · 25s</strong></a> &nbsp; · &nbsp;
+  <a href="website/public/videos/filemint-finder-zh.mp4">MP4</a>
+</p>
 
 <p align="center">
   <a href="website/public/images/current/templates-en.webp"><img src="website/public/images/current/templates-en.webp" width="55%" alt="Templates &amp; Types with the Project Brief template and its Markdown headings"></a>

@@ -23,6 +23,15 @@ Right-click the background of a Finder folder and pick TXT, Markdown, Word or Ex
 
 <p class="doc-meta">M-series Macs · macOS 13.0 or later · Free for personal and non-commercial use</p>
 
+<figure id="finder-demo" class="new-file-menu">
+  <video controls playsinline preload="none" width="1920" height="1080" aria-label="Finder file creation, batch rename, image compression and OCR" aria-describedby="finder-description"
+    :poster="withBase('/images/current/finder-poster.webp')">
+    <source :src="withBase('/videos/filemint-finder-zh.mp4')" type="video/mp4">
+    <a :href="withBase('/videos/filemint-finder-zh.mp4')">MP4</a>
+  </video>
+  <figcaption id="finder-description">25 seconds · Chinese UI with English captions · Silent. Create a Markdown file, batch rename photos, compress an image and extract text with OCR. The last three sections pair Finder menu screenshots with recordings of a development build. Enable the corresponding actions in File & Folder Tools and Resource Tools.</figcaption>
+</figure>
+
 <figure class="new-file-menu">
   <a :href="withBase('/images/finder-create-menu-en.jpg')" target="_blank" rel="noopener noreferrer">
     <img :src="withBase('/images/finder-create-menu-en.jpg')" width="920" height="365" fetchpriority="high" alt="View the full-size New File submenu in Finder’s context menu, showing Text and Markdown options.">

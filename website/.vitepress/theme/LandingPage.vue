@@ -205,8 +205,8 @@ const productIcon = withBase('/apple-touch-icon.png')
           <a :href="video">{{ t('打开 MP4', 'Open MP4') }}</a>
         </video>
         <figcaption><strong id="film-name">{{ t('FileDraw 操作实录', 'FileDraw in action') }}</strong>
-          <span>{{ t('21 秒 · 英文界面 · 无声', '21 seconds · English UI · Silent') }}</span></figcaption>
-        <p id="film-description">{{ t('打开文件夹，按名称筛选，预览文件并查看操作，最后收起并重新打开抽屉。', 'Open a folder, filter by name, preview a file and explore its actions. Close and reopen the drawer.') }}</p>
+          <span>{{ t('17 秒 · 开发版英文界面 · 无声', '17 seconds · Development build · English UI · Silent') }}</span></figcaption>
+        <p id="film-description">{{ t('在 Coastal Journal 里筛选海岸照片，按空格预览，查看文件操作，再收起和重新打开抽屉。', 'Filter Coastal Journal by name, preview a photo with Space and explore its actions. Close and reopen the drawer.') }}</p>
       </figure>
       <div class="drawer-guide chapter-copy">
         <p class="overline"><AppIcon name="drawer" />FileDraw</p>

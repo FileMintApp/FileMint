@@ -23,6 +23,15 @@ import { LATEST_RELEASE_URL } from './.vitepress/theme/release.mjs'
 
 <p class="doc-meta">M 系列 Mac · macOS 13.0 及以上 · 个人及非商业使用免费</p>
 
+<figure id="finder-demo" class="new-file-menu">
+  <video controls playsinline preload="none" width="1920" height="1080" aria-label="Finder 右键新建、批量重命名、图片压缩和 OCR" aria-describedby="finder-description"
+    :poster="withBase('/images/current/finder-poster.webp')">
+    <source :src="withBase('/videos/filemint-finder-zh.mp4')" type="video/mp4">
+    <a :href="withBase('/videos/filemint-finder-zh.mp4')">MP4</a>
+  </video>
+  <figcaption id="finder-description">25 秒 · 中文界面，无声。先右键新建 Markdown 文件，再批量重命名照片、压缩图片、提取图片文字。后三段结合 Finder 菜单截图与开发版窗口实录。请先在「文件（夹）工具」和「资源工具」中启用相应菜单。</figcaption>
+</figure>
+
 <figure class="new-file-menu">
   <a :href="withBase('/images/finder-create-menu-zh.jpg')" target="_blank" rel="noopener noreferrer">
     <img :src="withBase('/images/finder-create-menu-zh.jpg')" width="920" height="365" fetchpriority="high" alt="查看原图。Finder 右键菜单展开了「新建文件」子菜单，其中有文本和 Markdown 选项。">
