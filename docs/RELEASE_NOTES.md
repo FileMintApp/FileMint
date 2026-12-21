@@ -1,6 +1,54 @@
 <!-- Future releases after 0.8.0 use docs/RELEASE_NOTES_TEMPLATE.md.
 Keep released entries unchanged; add the next version only during release preparation. -->
 
+# FileMint 1.0.1
+
+## 更新摘要
+
+在 FileDraw 里逐个清理文件时，移到废纸篓后可以接着用方向键浏览。
+
+- 移走单个项目后，FileDraw 会选中仍可见的上一项，按向下键即可查看原来的下一项。
+- 设置、新建文件窗口、快速搜索和 FileDraw 采用统一的配色与选中样式。
+
+## 开始使用
+
+界面更新会自动生效。首次使用 FileDraw 时，在 **扩展功能 → 文件抽屉** 中启用它。FileMint 运行时，默认按 **⌃⌥D** 打开抽屉，按提示授权文件夹。
+
+## 详细改进
+
+- 在文件列表中选中一项，按 **⌘⌫** 并确认移到废纸篓。FileDraw 会按当前筛选和排序找到上一项，刷新后仍能看到它时就选中它。如果移走的是第一项，选区会清空，按 **↓** 即可选中新列表的第一项。多选操作保持原有行为。
+- 调整了设置页的分组、搜索结果的高亮和抽屉工具栏的按钮样式。
+
+## 升级须知
+
+- 支持搭载 Apple M 系列芯片、运行 macOS 13.0 或更新版本的 Mac。快捷指令与启动器要求 macOS 13.3 或更新版本。支持 Intel Mac 的最后一个版本为 0.5.10。
+- 从 1.0.0 升级时，先保存草稿并完成文件操作，再打开 **关于 → 检查更新… → 更新并重启**。偏好、模板和已保存的目录授权会保留。macOS 可能要求重新启用 Finder 扩展或确认授权。
+- 旧模板文件名中的花括号仍按原文处理。要启用命名规则，请在模板编辑器勾选 **展开变量**。外接磁盘自动菜单和二维码扫描默认关闭。
+- 使用 0.5.7、0.5.8 或不支持应用内安装的旧版时，请手动安装一次。使用 0.3.0–0.5.0 时，请用浏览器重新下载 DMG。[旧版升级与校验说明](https://github.com/FileMintApp/FileMint/blob/main/docs/INSTALL.md)
+
+## Highlights
+
+Keep browsing with the arrow keys after moving a file to the Trash in FileDraw.
+
+- FileDraw selects the previous visible item after you remove a single item. Press Down to reach the one that followed it.
+- Settings, the new file window, Quick Search and FileDraw now share a consistent color palette and selection styles.
+
+## Getting started
+
+The visual changes apply automatically. To use FileDraw for the first time, turn on **Extensions → File Drawer**. With FileMint running, press **⌃⌥D** by default to open the drawer and grant folder access if prompted.
+
+## Details
+
+- Select one item in the file list, press **⌘⌫** and confirm Move to Trash. FileDraw selects the preceding item in the current filter and sort order if it remains visible after refresh. Removing the first item clears the selection. Press **Down** to select the new first item. Multiple selections behave as before.
+- Updated the grouping in Settings, highlighting in search results and buttons in the drawer toolbar.
+
+## Before you update
+
+- FileMint supports Apple M-series Macs running macOS 13.0 or later. Shortcuts and Launchers require macOS 13.3 or later. The last release for Intel Macs was 0.5.10.
+- To update from 1.0.0, save drafts and finish file operations, then choose **About → Check for Updates… → Update and Restart**. Your preferences, templates and saved folder access carry over. macOS may ask you to enable the Finder extension or grant access again.
+- Braces in existing template filenames remain literal until you turn on **Use variables** in the editor. Automatic external disk menus and QR scanning are off by default.
+- If you use 0.5.7, 0.5.8 or an older version without in-app installation, install this release manually once. For 0.3.0–0.5.0, download a fresh DMG in your browser. [Legacy upgrade paths and checksum instructions](https://github.com/FileMintApp/FileMint/blob/main/docs/INSTALL.md)
+
 # FileMint 1.0.0
 
 ## 更新摘要
