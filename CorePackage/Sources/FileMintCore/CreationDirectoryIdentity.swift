@@ -176,23 +176,55 @@ enum PinnedCreationWriter {
             if index > 1 && contentDependsOnName { identity = try stageBytes(for: target) }
             try validatePath()
             guard ownsOutput() else { throw FileMintError.destinationChanged }
-            let result = renameatx_np(stage, "output", parent, target.lastPathComponent, UInt32(RENAME_EXCL))
-            if result == 0 {
+            if try publishExclusive(from: stage, "output", to: parent, target.lastPathComponent) {
                 published = true
                 return FileCreationResult(createdURL: target, usedCollisionFallback: index > 1,
                                           identity: identity, contentKind: kind)
             }
-            let failure = errno
-            if failure == EEXIST {
-                if collision == .increment { index += 1; continue }
-                let entry = try? ReplacementVersion.at(target.lastPathComponent, in: parent)
-                let replacement = entry.flatMap { entry in
-                    entry.entry.isDirectory ? nil : FileReplacementTarget(url: target, directoryIdentity: pinned, entryIdentity: entry)
-                }
-                throw FileMintError.fileAlreadyExists(target, replacement: replacement)
+            // The name is taken.
+            if collision == .increment { index += 1; continue }
+            let entry = try? ReplacementVersion.at(target.lastPathComponent, in: parent)
+            let replacement = entry.flatMap { entry in
+                entry.entry.isDirectory ? nil : FileReplacementTarget(url: target, directoryIdentity: pinned, entryIdentity: entry)
             }
+            throw FileMintError.fileAlreadyExists(target, replacement: replacement)
+        }
+    }
+
+    /// Publish `source/name` under `target` without replacing an existing entry.
+    /// Returns `false` when the target already exists.
+    ///
+    /// `renameatx_np(RENAME_EXCL)` is the atomic fast path on APFS/HFS+. Network
+    /// filesystems such as smbfs reject it with ENOTSUP (their `linkat` is also
+    /// unsupported), so fall back to reserving the name exclusively and then
+    /// replacing our own reservation with `renameat`.
+    private static func publishExclusive(from source: Int32, _ name: String,
+                                         to target: Int32, _ targetName: String) throws -> Bool {
+        if renameatx_np(source, name, target, targetName, UInt32(RENAME_EXCL)) == 0 { return true }
+        var failure = errno
+        if failure == EEXIST { return false }
+        guard failure == ENOTSUP || failure == ENOSYS else { throw posix(failure) }
+
+        let reservation = openat(target, targetName,
+                                 O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o666)
+        if reservation < 0 {
+            failure = errno
+            if failure == EEXIST { return false }
             throw posix(failure)
         }
+        var reserved = stat()
+        let ownsReservation = fstat(reservation, &reserved) == 0
+        close(reservation)
+        if renameat(source, name, target, targetName) == 0 { return true }
+        failure = errno
+        if ownsReservation {
+            var current = stat()
+            if fstatat(target, targetName, &current, AT_SYMLINK_NOFOLLOW) == 0,
+               current.st_dev == reserved.st_dev, current.st_ino == reserved.st_ino {
+                _ = unlinkat(target, targetName, 0)
+            }
+        }
+        throw posix(failure)
     }
 
     /// Both creation and package export stage a complete "output". Claim the old
