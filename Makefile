@@ -6,7 +6,7 @@ DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 export DEVELOPER_DIR
 export DEVELOPMENT_TEAM
 
-verify: verify-context verify-debug-install verify-fork-sync verify-github-token verify-image-compression test harness verify-harness-cli verify-appcast verify-release-metadata verify-release-notarization verify-release-publication verify-homebrew verify-signing-entitlements verify-native-qa verify-native-checks-runner verify-launcher-probe verify-batch-rename-capture verify-batch-rename-access verify-file-info-capture
+verify: verify-context verify-debug-install verify-fork-sync verify-ci-retry verify-github-token verify-image-compression test harness verify-harness-cli verify-appcast verify-release-metadata verify-release-notarization verify-release-publication verify-homebrew verify-signing-entitlements verify-native-qa verify-native-checks-runner verify-launcher-probe verify-batch-rename-capture verify-batch-rename-access verify-file-info-capture
 
 .PHONY: install-debug verify-debug-install
 install-debug:
@@ -59,6 +59,10 @@ homebrew-publish:
 .PHONY: verify-fork-sync
 verify-fork-sync:
 	python3 scripts/test_fork_sync.py
+
+.PHONY: verify-ci-retry
+verify-ci-retry:
+	python3 scripts/test_ci_retry.py
 
 .PHONY: verify-github-token verify-github-token-live
 verify-github-token:

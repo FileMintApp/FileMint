@@ -1,0 +1,69 @@
+name: Retry unassigned macOS runners
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1 && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Do not check out or execute source with the retry token.
+      - name: Retry only confirmed hosted runner acquisition failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        shell: python3 {0}
+        run: |
+          import json
+          import os
+          import subprocess
+
+          repo = "repos/" + os.environ["GITHUB_REPOSITORY"]
+          run = f"{repo}/actions/runs/{os.environ['RUN_ID']}"
+
+          def get(path):
+              return json.loads(subprocess.check_output(["gh", "api", path]))
+
+          # The latest jobs may already include a manual rerun.
+          result = get(f"{run}/jobs")
+          jobs = result["jobs"]
+          if result["total_count"] != 3 or any(job["run_attempt"] != 1 for job in jobs):
+              raise SystemExit(0)
+          aggregate = [job for job in jobs if job["name"] == "Verify core behavior"]
+          if len(aggregate) != 1 or aggregate[0]["conclusion"] != "failure":
+              raise SystemExit(0)
+          mac = [job for job in jobs if job["name"] != "Verify core behavior"]
+          if sorted(job["labels"] for job in mac) != [["macos-15"], ["macos-26"]]:
+              raise SystemExit(0)
+
+          # GitHub reports an abandoned matrix leg as cancelled in the jobs API.
+          retry = []
+          for job in mac:
+              if job["conclusion"] == "success":
+                  continue
+              if job["conclusion"] != "cancelled" or job["runner_id"] != 0 or job["steps"]:
+                  raise SystemExit(0)
+              annotations = get(f"{repo}/check-runs/{job['id']}/annotations")
+              if not any("The job was not acquired by Runner of type hosted" in item["message"]
+                         for item in annotations):
+                  raise SystemExit(0)
+              retry.append(job["id"])
+
+          if retry:
+              # Rerunning one job includes its aggregate. Retry the whole run only if both were lost.
+              target = f"{repo}/actions/jobs/{retry[0]}" if len(retry) == 1 else run
+              print(f"Retrying unassigned macOS jobs {retry}")
+              subprocess.run(["gh", "api", "--method", "POST", f"{target}/rerun"], check=True)

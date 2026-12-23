@@ -144,7 +144,14 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   one must not cancel the other. Keep the stable `Verify core behavior` check
   as an aggregate that runs even when a dependency fails, is cancelled or is
   skipped, and succeeds only when every matrix job succeeds. Log the actual OS,
-  architecture and Xcode/Swift versions with each run. This is the conservative
+  architecture and Xcode/Swift versions with each run.
+  For a failed first CI attempt on a main push, retry unstarted macOS jobs
+  once if GitHub confirms hosted runner acquisition failed and the remaining
+  matrix jobs passed. Reuse the original run and its aggregate check. Never
+  retry test or build failures, user cancellations or subsequent attempts.
+  Keep retry permissions isolated from source CI and do not check out code
+  in the retry job.
+  This is the conservative
   source-CI baseline; local acceptance selects checks by actual changes using
   [HARNESS](../HARNESS.md#choose-checks-by-change). The unsigned build checks
   compilation, linking, resources and embedding, not runtime behavior or release
