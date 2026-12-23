@@ -83,6 +83,8 @@ extension ResourceError {
         case .inputTooLarge: ("The input is empty or exceeds 64 MiB.", "输入文件为空或超过 64 MiB。")
         case .dimensionsTooLarge: ("The image or canvas exceeds processing limits. Reduce the requested size.", "图片或画布超过处理上限，请减小目标尺寸。")
         case .invalidOptions: ("Enter a valid size between 1 and 16384 pixels and choose a supported format.", "请输入 1–16384 像素的有效尺寸，并选择支持的格式。")
+        case .unsupportedVolume: (PublicationFailure.unsupported.message(.english), PublicationFailure.unsupported.message(.chinese))
+        case .incompleteOutput: (PublicationFailure.incomplete.message(.english), PublicationFailure.incomplete.message(.chinese))
         case .unsupportedOutput: ("This system cannot write that format. Compression supports JPEG, HEIC, PNG and TIFF.", "当前系统无法写入该格式；压缩仅支持 JPEG、HEIC、PNG 和 TIFF。")
         case .encodingFailed: ("Could not encode the result. Try another image or output format.", "无法编码结果，请尝试其他图片或输出格式。")
         case .accessDenied: ("The output folder is unavailable or not writable. Choose it again.", "输出文件夹不可用或不可写，请重新选择。")

@@ -746,6 +746,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             let alert = NSAlert()
             alert.messageText = text(.sendAliasToDesktop)
             alert.informativeText = String(format: text(.desktopAliasFailedCount), failure.completed, failure.total - failure.completed)
+            if let issue = failure.publication { alert.informativeText += "\n" + issue.message(currentPreferences.language) }
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()
             return
@@ -754,6 +755,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             let alert = NSAlert()
             alert.messageText = text(.permanentDelete)
             alert.informativeText = String(format: text(.deleteFailedCount), failure.completed, failure.total - failure.completed)
+            if let issue = failure.publication { alert.informativeText += "\n" + issue.message(currentPreferences.language) }
             if let url = failure.recoveryURL {
                 alert.informativeText += "\n" + String(format: text(.fileOperationRecoveryPath), url.path)
             }
@@ -807,7 +809,8 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         } else {
             let alert = NSAlert()
             alert.messageText = FileMintStrings.text(operationTitle, language: currentPreferences.language)
-            alert.informativeText = error.localizedDescription
+            alert.informativeText = PublicationFailure.issue(for: error)?.message(currentPreferences.language)
+                ?? error.localizedDescription
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()
         }

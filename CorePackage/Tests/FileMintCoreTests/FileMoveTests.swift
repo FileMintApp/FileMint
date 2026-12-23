@@ -15,6 +15,75 @@ struct FileMoveTests {
         try body(root, source, target, PendingFileMoveStore(file: root.appendingPathComponent("state/pending.json")))
     }
 
+    @Test("A descriptor-published move resumes from the actual copy without overwriting it")
+    func descriptorMove() throws {
+        try workspace { root, source, target, store in
+            let file = source.appendingPathComponent("test")
+            let output = target.appendingPathComponent("test")
+            let retired = root.appendingPathComponent("retired")
+            try Data([77]).write(to: file)
+            let pending = try PendingFileMove.capture(selection: [file])
+            try store.save(pending)
+            var service = FileMoveService()
+            service.forceCopy = true
+            service.publisher = .withoutAtomicPublication
+            service.retire = { try FileManager.default.moveItem(at: $0, to: retired) }
+            service.checkpoint = { if $0 == .published { throw InterruptedFileMove() } }
+            #expect(throws: InterruptedFileMove.self) {
+                try service.perform(batchID: pending.id, to: target, store: store) { _ in true }
+            }
+            let original = try CreatedFileIdentity.capture(output)
+            #expect(try store.load()?.progress?.publishedFile?.item.inode == original.inode)
+            service.checkpoint = nil
+            try service.perform(batchID: pending.id, to: target, store: store) { _ in true }
+            #expect(try CreatedFileIdentity.capture(output) == original)
+            #expect(try Data(contentsOf: output) == Data([77]))
+            #expect(try Data(contentsOf: retired) == Data([77]))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: target.path) == ["test"])
+            #expect(try store.load() == nil)
+        }
+    }
+
+    @Test("A late destination collision restores the original and keeps the arriving file")
+    func lateCopyCollision() throws {
+        try workspace { _, source, target, _ in
+            let file = source.appendingPathComponent("test")
+            let output = target.appendingPathComponent("test")
+            try Data([77]).write(to: file)
+            var service = FileMoveService()
+            service.publisher = .withoutAtomicPublication
+            service.retire = { _ in Issue.record("Must keep the source") }
+            service.checkpoint = { if $0 == .copied { try Data([88]).write(to: output, options: .withoutOverwriting) } }
+            #expect(throws: FileMoveError.destinationExists) {
+                try service.move(item: FileMoveItem.capture(file), to: target, forceCopy: true)
+            }
+            #expect(try Data(contentsOf: file) == Data([77]))
+            #expect(try Data(contentsOf: output) == Data([88]))
+        }
+    }
+
+    @Test("A partial descriptor copy never retires the source or reports success")
+    func interruptedDescriptorCopy() throws {
+        try workspace { _, source, target, _ in
+            let file = source.appendingPathComponent("test")
+            let output = target.appendingPathComponent("test")
+            try Data([77, 88]).write(to: file)
+            var service = FileMoveService()
+            service.publisher = .withoutAtomicPublication
+            service.publisher.copy = { _, fd, _ in
+                try FileHandle(fileDescriptor: fd, closeOnDealloc: false).write(contentsOf: Data([77]))
+                throw POSIXError(.ENOSPC)
+            }
+            service.retire = { _ in Issue.record("Must keep the source") }
+            #expect(throws: PublicationFailure.incomplete) {
+                try service.move(item: FileMoveItem.capture(file), to: target, forceCopy: true)
+            }
+            #expect(try Data(contentsOf: file) == Data([77, 88]))
+            #expect(try Data(contentsOf: output) == Data([77]))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: target.path) == ["test"])
+        }
+    }
+
     @Test("pending items persist, new selections replace them, disabled switches preserve state")
     func persistence() throws {
         try workspace { _, source, _, store in

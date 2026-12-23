@@ -268,7 +268,7 @@ public final class FileDrawerDirectory: Sendable {
     }
 
     func transfer(_ entry: FileDrawerEntry, to destination: FileDrawerDirectory, move: Bool,
-                  beforeClaim: () throws -> Void) throws {
+                  publisher: StagedFilePublisher = .init(), beforeClaim: () throws -> Void) throws {
         try validateTransfer([entry], to: destination, move: move)
         if move {
             try moveEntry(entry, into: destination, named: entry.name, beforeClaim: beforeClaim)
@@ -276,49 +276,56 @@ public final class FileDrawerDirectory: Sendable {
         }
         let stage = try destination.makeStage()
         defer { destination.removeEmptyStage(stage) }
-        do {
-            try Self.copyEntry(entry.name, from: handle.fd, to: stage.fd, expected: entry.identity)
-            try validate(entry)
+        let staged = try Self.copyEntry(entry.name, from: handle.fd, to: stage.fd, expected: entry.identity)
+        defer { staged.discard(in: stage.fd) }
+        try validate(entry)
+        func publish(_ name: String) throws {
             try destination.validate()
-            if handle.identity == destination.identity {
-                var index = 2
-                while true {
-                    let name = entry.isDirectory ? entry.name + " " + String(index)
-                        : FilenamePolicy.candidateURL(for: entry.url, index: index).lastPathComponent
-                    do {
-                        try renameExclusive(from: entry.name, in: stage.fd, to: name, in: destination.handle.fd)
-                        break
-                    } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == Int(EEXIST) {
-                        index += 1
-                    }
+            guard try BatchRenameIdentity.at(entry.name, in: stage.fd) == staged.identity else { throw FileMoveError.sourceChanged }
+            try publisher.publish(entry.name, in: stage.fd, expected: staged.identity, to: name,
+                                  in: destination.handle.fd, preservingMetadata: true)
+        }
+        if handle.identity == destination.identity {
+            var index = 2
+            while true {
+                let name = entry.isDirectory ? entry.name + " " + String(index)
+                    : FilenamePolicy.candidateURL(for: entry.url, index: index).lastPathComponent
+                do {
+                    try publish(name)
+                    break
+                } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == Int(EEXIST) {
+                    index += 1
                 }
-            } else {
-                try renameExclusive(from: entry.name, in: stage.fd, to: entry.name, in: destination.handle.fd)
             }
-        } catch {
-            // The staging FD still names our private directory if a parent
-            // moved. Never follow a substituted path during failure cleanup.
-            try? Self.discardUnpublishedCopy(entry.name, in: stage.fd)
-            throw error
+        } else {
+            try publish(entry.name)
         }
     }
 
-    private static func discardUnpublishedCopy(_ name: String, in parent: Int32) throws {
-        guard let captured = try BatchRenameIdentity.at(name, in: parent) else { return }
-        if captured.isDirectory {
-            let fd = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-            guard fd >= 0 else { throw renamePOSIXError() }
-            defer { close(fd) }
-            guard try BatchRenameIdentity.descriptor(fd) == captured else { throw FileMoveError.sourceChanged }
-            try enumerate(fd) { child in try discardUnpublishedCopy(child, in: fd) }
+    /// Keep the names and identities actually created, never discover new
+    /// cleanup candidates by enumerating staging after a failed transfer.
+    private struct StagedCopy {
+        let name: String
+        var identity: BatchRenameIdentity
+        var children: [StagedCopy] = []
+
+        func discard(in parent: Int32) {
+            if identity.isDirectory {
+                let fd = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+                guard fd >= 0 else { return }
+                defer { close(fd) }
+                guard (try? BatchRenameIdentity.descriptor(fd)) == identity else { return }
+                for child in children { child.discard(in: fd) }
+            }
+            guard (try? BatchRenameIdentity.at(name, in: parent)) == identity else { return }
+            _ = unlinkat(parent, name, identity.isDirectory ? AT_REMOVEDIR : 0)
         }
-        guard try BatchRenameIdentity.at(name, in: parent) == captured else { throw FileMoveError.sourceChanged }
-        guard unlinkat(parent, name, captured.isDirectory ? AT_REMOVEDIR : 0) == 0 else { throw renamePOSIXError() }
     }
 
     /// FDs pin the actual input and output at each level. Recursion happens
     /// only for an explicit directory copy. Special nodes and links never open.
-    private static func copyEntry(_ name: String, from source: Int32, to target: Int32, expected: BatchRenameIdentity) throws {
+    private static func copyEntry(_ name: String, from source: Int32, to target: Int32,
+                                  expected: BatchRenameIdentity) throws -> StagedCopy {
         guard expected.isRegular || expected.isDirectory else { throw FileInfoError.unsupported }
         try Task.checkCancellation()
         let input = openat(source, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | (expected.isDirectory ? O_DIRECTORY : 0))
@@ -337,17 +344,27 @@ public final class FileDrawerDirectory: Sendable {
         }
         guard output >= 0 else { throw renamePOSIXError() }
         defer { close(output) }
+        var staged = StagedCopy(name: name, identity: try BatchRenameIdentity.descriptor(output))
+        var complete = false
+        defer {
+            if !complete { staged.discard(in: target) }
+        }
         if expected.isDirectory {
             try enumerate(input) { child in
                 guard let id = try BatchRenameIdentity.at(child, in: input) else { throw FileMoveError.sourceChanged }
-                try copyEntry(child, from: input, to: output, expected: id)
+                staged.children.append(try copyEntry(child, from: input, to: output, expected: id))
             }
         }
         let flags = copyfile_flags_t(expected.isDirectory ? COPYFILE_METADATA : COPYFILE_ALL)
-        guard fcopyfile(input, output, nil, flags) == 0 else { throw renamePOSIXError() }
+        let failure = fcopyfile(input, output, nil, flags) == 0 ? nil : renamePOSIXError()
+        // COPYFILE_METADATA can change the birth time, including on failure.
+        staged.identity = try BatchRenameIdentity.descriptor(output)
+        if let failure { throw failure }
         var after = stat()
         guard fstat(input, &after) == 0, FileInfoStamp(before) == FileInfoStamp(after),
               try BatchRenameIdentity.at(name, in: source) == expected else { throw FileMoveError.sourceChanged }
+        complete = true
+        return staged
     }
 
     public func trash(_ entry: FileDrawerEntry) throws -> FileDrawerTrashReceipt? {

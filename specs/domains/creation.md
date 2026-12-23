@@ -195,6 +195,17 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   suffix, including compound suffixes. An explicit switch from a compound suffix
   to its last component removes the entire prior suffix.
   Stage fixed binary/Office bytes once across collision retries.
+- Publish a new regular file by exclusive rename. If unsupported, try an
+  exclusive hard link from the verified stage. If both operations are unsupported
+  (including some SMB shares), create the final entry exclusively with no link
+  following and copy only through that new descriptor. Keep the completed stage
+  private until then. The new name can be visible during this last copy. A
+  failed or interrupted copy can leave an incomplete new file. Report a detected
+  failure and never remove, reopen for writing or replace that name. Verify
+  the final object and use its identity for follow-up actions. Only a name
+  conflict before publication can advance the candidate. Never use this copy
+  path for claiming, replacing or restoring existing entries or for directories.
+  Explain when a volume lacks the required operation.
 - Default collision names: `Untitled.txt`, `Untitled 2.txt`, `Untitled 3.txt`.
 - Quick creation supports increment or fail. Replace is never a stored default.
 - Custom creation asks before replacement, with Cancel as the default button.

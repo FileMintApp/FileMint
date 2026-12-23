@@ -309,6 +309,12 @@ Load for: Optional Finder file/folder actions, batch rename, selection snapshots
   exclusively and stop; never act on it. Keep same-volume publication exclusive
   and copy into private destination staging before exclusive publication across
   volumes; restore the source on copy failure.
+- For a staged regular copy on a destination lacking exclusive rename, use
+  [new-file publication](creation.md#safe-creation-and-performance) with metadata.
+  Record the final identity and verify it before retiring the source. A crash
+  before that record leaves the new entry untrusted and preserves the source.
+  Never emulate a source claim, restore or directory move by copying or by an
+  overwriting rename. Report unsupported operations and retain recovery state.
 - For cross-volume copies, compare the selected source's identities, sizes and
   modification/change times before and after copying, including the descendants
   of explicitly selected directories. Retire the verified original as a single
@@ -394,7 +400,8 @@ Load for: Optional Finder file/folder actions, batch rename, selection snapshots
 - Preserve the source name, adding ` 2`, ` 3`, etc. before a file extension (after
   the whole name for folders/packages) on collision. Never overwrite any existing
   Desktop item, including dangling links or an item created concurrently. Write
-  to an owned staging directory and publish by an exclusive rename. Clean up
+  to an owned staging directory and use [exclusive publication](creation.md#safe-creation-and-performance)
+  preserving bookmark metadata. Clean up
   only the captured temporary alias and the verified empty staging directory.
   Preserve unknown entries and replacement directories. No folder traversal or content reads.
 - Serialize with existing file operations, run filesystem work off the main

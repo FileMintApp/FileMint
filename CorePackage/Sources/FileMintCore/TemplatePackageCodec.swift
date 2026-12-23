@@ -276,8 +276,13 @@ public enum TemplatePackageCodec {
                                              stage: stage, stageURL: directory, validate: validate)
         } else {
             try validate()
-            do { try renameExclusive(from: "output", in: stage, to: url.lastPathComponent, in: parent) }
-            catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == EEXIST {
+            guard let entry = try ReplacementVersion.at("output", in: stage), entry.file == identity else {
+                throw FileMintError.destinationChanged
+            }
+            do {
+                try StagedFilePublisher().publish("output", in: stage, expected: entry.entry,
+                                                  to: url.lastPathComponent, in: parent)
+            } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == EEXIST {
                 throw FileMintError.replacementChanged
             }
         }

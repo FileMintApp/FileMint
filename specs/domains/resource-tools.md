@@ -36,7 +36,10 @@ Load for: Resource Tools menus, image processing, icon generation, stitching and
   writes nothing. Default output is a sibling copy;
   an explicit folder picker may select a different output. Collisions increment.
   Write in private staging on the destination volume, publish exclusively, and
-  remove only owned staging. Never expose a partial file or overwrite a dangling link.
+  remove only owned staging. Never expose an unfinished encoding or overwrite a dangling link.
+  For a completed regular output use the [new-file publication rules](creation.md#safe-creation-and-performance),
+  including the visible-copy limitation and incomplete-file warning on volumes
+  without exclusive rename or links. Icon directories require exclusive rename.
   Do not recursively delete unrecognized content. Check staging and output identities
   before publication and remove only known files and empty owned directories.
 

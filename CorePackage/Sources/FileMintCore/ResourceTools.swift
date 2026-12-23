@@ -110,7 +110,7 @@ public enum ResourceError: String, Error, Sendable {
     case invalidSelection, unsupportedImage, multipleFrames, sourceChanged, destinationChanged, inputTooLarge
     case dimensionsTooLarge, invalidOptions, unsupportedOutput, encodingFailed, accessDenied
     case noText, textTooLarge, disabled, failed, privateMetadataRemains
-    case metadataTooLarge, metadataFormatUnavailable
+    case metadataTooLarge, metadataFormatUnavailable, unsupportedVolume, incompleteOutput
 }
 
 public enum ImageOutputFormat: String, CaseIterable, Identifiable, Sendable {

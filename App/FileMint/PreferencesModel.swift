@@ -1276,7 +1276,10 @@ extension PreferencesModel {
             lastError = workflowText(.exportRecovery) + " " + url.path
         } catch is FileMintError {
             lastError = workflowText(.exportDestinationChanged)
-        } catch { lastError = templateErrorText(error, fallback: .exportFailed) }
+        } catch {
+            lastError = PublicationFailure.issue(for: error)?.message(preferences.language)
+                ?? templateErrorText(error, fallback: .exportFailed)
+        }
     }
     private func templateErrorText(_ error: Error, fallback: TemplateWorkflowText) -> String {
         if let error = error as? TemplatePackageError { return workflowText(error.textKey) }

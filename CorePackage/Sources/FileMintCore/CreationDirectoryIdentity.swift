@@ -50,7 +50,7 @@ enum PinnedCreationWriter {
     static func create(in directory: URL, expected: CreationDirectoryIdentity?, name: String, fileExtension: String?,
                        collision: NameCollisionStrategy, kind: CreatedContentKind, contentDependsOnName: Bool,
                        finderRoots: [URL]? = nil, finderVolumes: [FinderExternalVolume] = [],
-                       replacement: FileReplacementTarget? = nil,
+                       replacement: FileReplacementTarget? = nil, publisher: StagedFilePublisher = .init(),
                        bytes: (String) throws -> Data) throws -> FileCreationResult {
         func validateScope() throws {
             guard let finderRoots else { return }
@@ -142,8 +142,7 @@ enum PinnedCreationWriter {
             return fstatat(stage, "output", &current, AT_SYMLINK_NOFOLLOW) == 0 &&
                 current.st_dev == original.st_dev && current.st_ino == original.st_ino
         }
-        var published = false
-        defer { if !published && ownsOutput() { _ = unlinkat(stage, "output", 0) } }
+        defer { if ownsOutput() { _ = unlinkat(stage, "output", 0) } }
         func stageBytes(for target: URL) throws -> CreatedFileIdentity {
             let data = try bytes(target.lastPathComponent)
             guard ftruncate(output, 0) == 0, lseek(output, 0, SEEK_SET) >= 0 else { throw posix() }
@@ -168,7 +167,6 @@ enum PinnedCreationWriter {
                 try validatePath()
                 guard ownsOutput() else { throw FileMintError.destinationChanged }
             }
-            published = true
             return FileCreationResult(createdURL: first, usedCollisionFallback: false, identity: identity, contentKind: kind)
         }
         while true {
@@ -176,14 +174,12 @@ enum PinnedCreationWriter {
             if index > 1 && contentDependsOnName { identity = try stageBytes(for: target) }
             try validatePath()
             guard ownsOutput() else { throw FileMintError.destinationChanged }
-            let result = renameatx_np(stage, "output", parent, target.lastPathComponent, UInt32(RENAME_EXCL))
-            if result == 0 {
-                published = true
+            do {
+                let copied = try publisher.publish("output", in: stage, expected: BatchRenameIdentity(original),
+                                                   to: target.lastPathComponent, in: parent)
                 return FileCreationResult(createdURL: target, usedCollisionFallback: index > 1,
-                                          identity: identity, contentKind: kind)
-            }
-            let failure = errno
-            if failure == EEXIST {
+                                          identity: copied ?? identity, contentKind: kind)
+            } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == EEXIST {
                 if collision == .increment { index += 1; continue }
                 let entry = try? ReplacementVersion.at(target.lastPathComponent, in: parent)
                 let replacement = entry.flatMap { entry in
@@ -191,7 +187,6 @@ enum PinnedCreationWriter {
                 }
                 throw FileMintError.fileAlreadyExists(target, replacement: replacement)
             }
-            throw posix(failure)
         }
     }
 

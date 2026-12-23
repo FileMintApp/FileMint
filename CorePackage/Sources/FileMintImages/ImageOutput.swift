@@ -64,8 +64,8 @@ enum ImageOutput {
         guard CGImageDestinationFinalize(destination) else { throw ResourceError.encodingFailed }
     }
 
-    /// Encoders only see a private staging path. Publish atomically with exclusive
-    /// rename, including folder-of-PNG exports and dangling-link collisions.
+    /// Encoders see only a private staging path. Directory exports always
+    /// require exclusive rename, even on volumes supporting file copies.
     static func publish(in directory: ImageOutputDirectory, stem: String, suffix: String, inputs: [ImageInput],
                         canContinue: @Sendable () -> Bool, writer: (URL) throws -> Void) throws -> URL {
         try publishStaged(in: directory, stem: stem, suffix: suffix, inputs: inputs, canContinue: canContinue) { stage in
@@ -133,7 +133,7 @@ enum ImageOutput {
             files[files.count - 1].identity = encoded
         }
 
-        func validate() throws {
+        func validate() throws -> BatchRenameIdentity {
             try folder.validatePath()
             let container = icons ?? folder
             if let icons {
@@ -148,6 +148,7 @@ enum ImageOutput {
                     throw FileMoveError.sourceChanged
                 }
             }
+            return icons?.identity ?? files[0].identity
         }
 
         // Resolve cleanup exclusively through the original descriptors, even
@@ -171,7 +172,8 @@ enum ImageOutput {
     }
 
     static func publishStaged(in directory: ImageOutputDirectory, stem: String, suffix: String, inputs: [ImageInput],
-                              canContinue: @Sendable () -> Bool, writer: (Stage) throws -> Void) throws -> URL {
+                              canContinue: @Sendable () -> Bool, publisher: StagedFilePublisher = .init(),
+                              writer: (Stage) throws -> Void) throws -> URL {
         let parent = try directory.openParent()
         let stage = try Stage(in: parent)
         defer { stage.cleanup(in: parent) }
@@ -183,12 +185,18 @@ enum ImageOutput {
             try Task.checkCancellation()
             guard canContinue() else { throw ResourceError.disabled }
             try directory.validate()
-            try stage.validate()
+            let expected = try stage.validate()
             let name = ResourceToolsPolicy.outputName(stem: stem, suffix: suffix, number: number)
             guard !name.contains("/"), !name.contains("\0") else { throw ResourceError.invalidOptions }
-            let result = renameatx_np(stage.folder.fd, "output", parent.fd, name, UInt32(RENAME_EXCL))
-            if result == 0 { return directory.url.appendingPathComponent(name) }
-            guard errno == EEXIST else { throw ResourceError.accessDenied }
+            do {
+                try publisher.publish("output", in: stage.folder.fd, expected: expected, to: name, in: parent.fd)
+                return directory.url.appendingPathComponent(name)
+            } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == EEXIST {
+                continue
+            } catch PublicationFailure.incomplete { throw ResourceError.incompleteOutput }
+            catch where StagedFilePublisher.unsupported(error) { throw ResourceError.unsupportedVolume }
+            catch FileMintError.destinationChanged { throw ResourceError.destinationChanged }
+            catch { throw ResourceError.accessDenied }
         }
         throw ResourceError.encodingFailed
     }

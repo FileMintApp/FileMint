@@ -180,7 +180,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   staging bytes in their private transaction directory and release the template
   mutation blocker after reconciling all known published assets.
 - Export selected/enabled/all/custom scopes through a native save panel, validating
-  complete bytes on a worker before atomic publication. Cancel/failure preserves
+  complete bytes on a worker before publication. For a new file follow the
+  [exclusive publication rules](creation.md#safe-creation-and-performance), including
+  the visible-copy limitation on volumes without atomic publication. Cancel/failure preserves
   existing destination bytes. Packages never enable features or discover/open apps.
   Capture the selected directory and absence or exact regular-file version on
   confirmation, before encoding. Publish exclusively. Verify a claimed version

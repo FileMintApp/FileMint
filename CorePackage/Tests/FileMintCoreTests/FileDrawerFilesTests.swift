@@ -1,4 +1,5 @@
 @testable import FileMintCore
+import Darwin
 import Foundation
 import Testing
 
@@ -10,6 +11,45 @@ struct FileDrawerFilesTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         try body(root, FileDrawerDirectory(root: root))
+    }
+
+    @Test func descriptorCopyPreservesOriginalAndDuplicateNames() throws {
+        try workspace { root, drawer in
+            let source = root.appendingPathComponent("note.txt")
+            let existing = root.appendingPathComponent("note 2.txt")
+            try Data([1]).write(to: source)
+            try Data([2]).write(to: existing)
+            let entry = try #require(try drawer.list().first { $0.name == "note.txt" })
+            try drawer.transfer(entry, to: drawer, move: false, publisher: .withoutAtomicPublication, beforeClaim: {})
+            #expect(try Data(contentsOf: source) == Data([1]))
+            #expect(try Data(contentsOf: existing) == Data([2]))
+            #expect(try Data(contentsOf: root.appendingPathComponent("note 3.txt")) == Data([1]))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).count == 3)
+        }
+    }
+
+    @Test func failedDirectoryCopyLeavesUnrelatedStagingFilesAlone() throws {
+        try workspace { root, drawer in
+            let folder = try drawer.createFolder(named: "Folder")
+            try Data([1]).write(to: folder.appendingPathComponent("owned"))
+            let entry = try #require(try drawer.list().first { $0.name == "Folder" })
+            var publisher = StagedFilePublisher()
+            publisher.rename = { source, name, _, _ in
+                let fd = openat(source, name + "/foreign", O_WRONLY | O_CREAT | O_EXCL, 0o600)
+                guard fd >= 0 else { throw renamePOSIXError() }
+                close(fd)
+                throw POSIXError(.ENOTSUP)
+            }
+            #expect(throws: POSIXError.self) {
+                try drawer.transfer(entry, to: drawer, move: false, publisher: publisher, beforeClaim: {})
+            }
+            let fm = FileManager.default
+            let stageName = try #require(try fm.contentsOfDirectory(atPath: root.path).first { $0.hasPrefix(".FileMint-drawer-") })
+            let staged = root.appendingPathComponent(stageName).appendingPathComponent("Folder")
+            #expect(try fm.contentsOfDirectory(atPath: staged.path) == ["foreign"])
+            #expect(try Data(contentsOf: folder.appendingPathComponent("owned")) == Data([1]))
+            #expect(!fm.fileExists(atPath: root.appendingPathComponent("Folder 2").path))
+        }
     }
 
     @Test func directDragValidatesTheEntireSelectionWithoutCollectionLimits() throws {

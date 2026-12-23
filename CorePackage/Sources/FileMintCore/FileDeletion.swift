@@ -4,6 +4,7 @@ public struct FileDeletionFailure: Error, Sendable {
     public let completed: Int
     public let total: Int
     public let recoveryURL: URL?
+    public let publication: PublicationFailure?
 }
 
 /// No background traversal: only remove items captured by an explicit menu click.
@@ -56,7 +57,8 @@ public enum FileDeletionService {
             }
         } catch {
             throw FileDeletionFailure(completed: completed, total: items.count,
-                                      recoveryURL: (error as? FileMoveError)?.recoveryURL)
+                                      recoveryURL: (error as? FileMoveError)?.recoveryURL,
+                                      publication: PublicationFailure.issue(for: error))
         }
     }
 }

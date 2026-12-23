@@ -726,6 +726,32 @@ struct ImageProcessorTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["image.png"])
     }
 
+    @Test("Limited volumes increment regular outputs and reject nonexclusive icon directories")
+    func limitedVolumeOutput() throws {
+        try workspace { root in
+            let original = root.appendingPathComponent("image.png")
+            try Data([11]).write(to: original)
+            var publisher = StagedFilePublisher()
+            publisher.rename = { _, _, _, _ in throw POSIXError(.ENOTSUP) }
+            publisher.link = { _, _, _, _ in throw POSIXError(.ENOTSUP) }
+            let directory = try ImageOutputDirectory(root)
+            let output = try ImageOutput.publishStaged(in: directory, stem: "image", suffix: "png",
+                inputs: [], canContinue: { true }, publisher: publisher) { stage in
+                try stage.writeFile(stage.output) { _, handle in try handle.write(contentsOf: Data([22])) }
+            }
+            #expect(output.lastPathComponent == "image 2.png")
+            #expect(try Data(contentsOf: original) == Data([11]))
+            #expect(try Data(contentsOf: output) == Data([22]))
+            #expect(throws: ResourceError.unsupportedVolume) {
+                try ImageOutput.publishStaged(in: directory, stem: "icons", suffix: "icons",
+                    inputs: [], canContinue: { true }, publisher: publisher) { stage in
+                    try stage.createIconDirectory()
+                }
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).count == 2)
+        }
+    }
+
     @Test("writer failure and permission changes remove only owned staging")
     func stagingCleanup() throws {
         try workspace { root in

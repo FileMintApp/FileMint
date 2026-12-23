@@ -1058,6 +1058,7 @@ final class FileDrawerModel: ObservableObject {
         }
     }
     func errorText(_ error: Error) -> String {
+        if let issue = PublicationFailure.issue(for: error) { return issue.message(settings.preferences.language) }
         if let issue = error as? FileDrawerCollectionError {
             switch issue {
             case .full: return text("Collect up to 100 items at a time.", "收集区最多保留 100 项。")

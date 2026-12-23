@@ -4,6 +4,7 @@ import Darwin
 public struct DesktopAliasFailure: Error, Sendable {
     public let completed: Int
     public let total: Int
+    public let publication: PublicationFailure?
 }
 
 /// Creates Finder alias files using Foundation, without reading source contents.
@@ -74,9 +75,8 @@ public enum DesktopAliasService {
                 guard let aliasID = try BatchRenameIdentity.at("alias", in: stage.fd), aliasID.isRegular else {
                     throw FileMoveError.sourceChanged
                 }
-                var published = false
                 defer {
-                    if !published, (try? BatchRenameIdentity.at("alias", in: stage.fd)) == aliasID {
+                    if (try? BatchRenameIdentity.at("alias", in: stage.fd)) == aliasID {
                         _ = unlinkat(stage.fd, "alias", 0)
                     }
                 }
@@ -92,8 +92,8 @@ public enum DesktopAliasService {
                         throw FileMoveError.sourceChanged
                     }
                     do {
-                        try renameExclusive(from: "alias", in: stage.fd, to: component, in: desktop.fd)
-                        published = true
+                        try StagedFilePublisher().publish("alias", in: stage.fd, expected: aliasID,
+                                                          to: component, in: desktop.fd, preservingMetadata: true)
                         created.append(directory.appendingPathComponent(component))
                         break
                     } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == EEXIST {
@@ -103,7 +103,8 @@ public enum DesktopAliasService {
             }
             return created
         } catch {
-            throw DesktopAliasFailure(completed: created.count, total: items.count)
+            throw DesktopAliasFailure(completed: created.count, total: items.count,
+                                      publication: PublicationFailure.issue(for: error))
         }
     }
 

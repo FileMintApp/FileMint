@@ -12,6 +12,15 @@ struct FileMoveProgress: Codable, Equatable, Sendable {
     var copy: FileMoveItem?
     var sourceFingerprint: Data?
     var outputFingerprint: Data?
+    // Descriptor publication creates a distinct object. Keep the staged
+    // identity for cleanup and persist the final one before retiring the source.
+    struct PublishedFile: Codable, Equatable, Sendable {
+        let item: FileMoveItem
+        let fingerprint: Data
+    }
+    var publishedFile: PublishedFile?
+    var expectedCopy: FileMoveItem? { publishedFile?.item ?? copy }
+    var expectedFingerprint: Data? { publishedFile?.fingerprint ?? outputFingerprint }
     var originalRestored = false
     enum SourceTransition: String, Codable { case restoring, retiring }
     var sourceTransition: SourceTransition?
@@ -58,6 +67,7 @@ public struct FileMoveService: Sendable {
     // Deterministic checkpoints for real isolated filesystem tests.
     var checkpoint: (@Sendable (FileMoveStep) throws -> Void)?
     var forceCopy = false
+    var publisher = StagedFilePublisher()
     var retire: @Sendable (URL) throws -> Void = { source in
         try FileManager.default.trashItem(at: source, resultingItemURL: nil)
     }
@@ -134,6 +144,10 @@ public struct FileMoveService: Sendable {
             if let stage = try FileMoveItem.ifPresent(previous.sourceStage.source), stage != previous.sourceStage {
                 throw FileMoveError.recoveryRequired(previous.sourceStage.source)
             }
+            if let published = previous.publishedFile {
+                guard previous.copy != nil, published.item.source.path == target.path,
+                      !published.item.isDirectory else { throw FileMoveError.invalidDestination }
+            }
             if let copy = previous.copy {
                 guard let folder = previous.copyStage,
                       copy.source.path == folder.source.appendingPathComponent("item").path,
@@ -148,7 +162,7 @@ public struct FileMoveService: Sendable {
         let output = try FileMoveItem.ifPresent(target)
         if previous == nil, output != nil { throw FileMoveError.destinationExists }
         if let previous {
-            let published = (previous.copy ?? item).sameObject(as: output)
+            let published = (previous.expectedCopy ?? item).sameObject(as: output)
             let staged = previous.sourceStage.source.appendingPathComponent(item.source.lastPathComponent)
             let stagedEntry = try FileMoveItem.ifPresent(staged)
             let original = try FileMoveItem.ifPresent(item.source)
@@ -199,7 +213,7 @@ public struct FileMoveService: Sendable {
             catch { claim.cleanup(); throw error }
         }
 
-        var publishedCopy = progress.copy?.sameObject(as: output) == true
+        var publishedCopy = progress.expectedCopy?.sameObject(as: output) == true
         do {
             if try FileMoveItem.ifPresent(claim.staged) == nil {
                 try item.validateIdentity()
@@ -214,7 +228,7 @@ public struct FileMoveService: Sendable {
             try pinned.validate()
             if publishedCopy {
                 guard try fingerprint(claim.staged) == progress.sourceFingerprint,
-                      try fingerprint(target) == progress.outputFingerprint else { throw FileMoveError.copiedSourceRetained }
+                      try fingerprint(target) == progress.expectedFingerprint else { throw FileMoveError.copiedSourceRetained }
             } else {
                 if output != nil { throw FileMoveError.destinationExists }
                 if !forceCopy && progress.copyStage == nil {
@@ -225,7 +239,7 @@ public struct FileMoveService: Sendable {
                         return
                     } catch let error as NSError where error.domain == NSPOSIXErrorDomain {
                         if error.code == EEXIST { throw FileMoveError.destinationExists }
-                        if error.code != EXDEV && error.code != ENOTSUP { throw error }
+                        if error.code != EXDEV && !StagedFilePublisher.unsupported(error) { throw error }
                     }
                 }
                 // Leave an unidentifiable partial copy in place after an interruption.
@@ -233,6 +247,7 @@ public struct FileMoveService: Sendable {
                 let copyFolder = try makeCopyStage(in: destination)
                 progress.copyStage = copyFolder
                 progress.copy = nil
+                progress.publishedFile = nil
                 try save(progress)
                 let candidate = copyFolder.source.appendingPathComponent("item")
                 let before = try fingerprint(claim.staged)
@@ -247,9 +262,32 @@ public struct FileMoveService: Sendable {
                 try save(progress)
                 try claim.validateIdentity()
                 guard allowed() else { throw FileMoveError.disabled }
-                do { try pinned.publish(candidate, name: item.source.lastPathComponent) }
-                catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == EEXIST {
+                try pinned.validate()
+                try copyFolder.validateIdentity()
+                let stage = try RenameDirectory(copyFolder.source, searchOnly: true)
+                guard stage.identity.device == copyFolder.device, stage.identity.inode == copyFolder.inode,
+                      let staged = try BatchRenameIdentity.at("item", in: stage.fd),
+                      staged.device == progress.copy?.device, staged.inode == progress.copy?.inode else {
+                    throw FileMoveError.sourceChanged
+                }
+                if staged.isRegular, try fingerprint(candidate) != progress.outputFingerprint {
+                    throw FileMoveError.sourceChanged
+                }
+                let receipt: CreatedFileIdentity?
+                do {
+                    receipt = try publisher.publish("item", in: stage.fd, expected: staged, to: target.lastPathComponent,
+                                                    in: pinned.handle.fd, preservingMetadata: true)
+                } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == EEXIST {
                     throw FileMoveError.destinationExists
+                }
+                if let receipt {
+                    try pinned.validate()
+                    try receipt.validate(target)
+                    let final = try FileMoveItem.capture(target)
+                    let stamp = try fingerprint(target)
+                    try receipt.validate(target)
+                    progress.publishedFile = .init(item: final, fingerprint: stamp)
+                    try save(progress)
                 }
                 publishedCopy = true
                 try checkpoint?(.published)
@@ -259,8 +297,8 @@ public struct FileMoveService: Sendable {
             guard allowed() else { throw FileMoveError.disabled }
             try pinned.validate()
             guard try fingerprint(claim.staged) == progress.sourceFingerprint,
-                  progress.copy?.sameObject(as: try FileMoveItem.ifPresent(target)) == true,
-                  try fingerprint(target) == progress.outputFingerprint else { throw FileMoveError.copiedSourceRetained }
+                  progress.expectedCopy?.sameObject(as: try FileMoveItem.ifPresent(target)) == true,
+                  try fingerprint(target) == progress.expectedFingerprint else { throw FileMoveError.copiedSourceRetained }
             progress.sourceTransition = .retiring
             try save(progress)
             do { try retire(claim.staged) }

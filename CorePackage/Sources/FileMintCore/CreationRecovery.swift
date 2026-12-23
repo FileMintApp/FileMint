@@ -8,8 +8,10 @@ public enum SavedFolderAccess: Sendable, Equatable {
 public enum CreationRecovery: Sendable, Equatable {
     case unavailable, changed, outsideScope, authorize, renew, denied, grantStore
     case readOnly, space, conflict, invalidName, write
+    case publication(PublicationFailure)
 
     public static func issue(for error: Error, access: SavedFolderAccess = .none) -> Self? {
+        if let issue = PublicationFailure.issue(for: error) { return .publication(issue) }
         if let fileError = error as? FileMintError {
             switch fileError {
             case .destinationIsNotDirectory: return .unavailable
@@ -87,6 +89,7 @@ public enum CreationRecovery: Sendable, Equatable {
             return zh ? "已有同名项目。请更改名称后再试。" : "That name is taken. Choose a different name and try again."
         case .invalidName:
             return zh ? "文件名或路径过长或无效。请缩短名称，或选择层级较少的位置。" : "The filename or path is invalid or too long. Shorten the name or choose a shallower location."
+        case .publication(let failure): return failure.message(language)
         case .write:
             return zh ? "写入失败。请检查磁盘连接和可用空间，确认目标位置后重试，或改选其他文件夹。" : "The write failed. Check the disk connection and free space, then retry or choose another folder."
         }
