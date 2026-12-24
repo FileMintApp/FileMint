@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 import AppIcon from './FileDrawDemoIcon.vue'
 import LatestRelease from './LatestRelease.vue'
@@ -127,8 +127,17 @@ async function copyCommand() {
     copyResult.value = t('请选中命令并手动拷贝', 'Select and copy the command manually')
   }
 }
-const video = withBase('/videos/filedraw-walkthrough-en.mp4')
-const poster = withBase('/images/current/walkthrough-poster.webp')
+const film = ref<HTMLVideoElement>()
+const portrait = ref(false)
+onMounted(() => {
+  // Pick one cut per visit so rotating the phone won't restart playback.
+  portrait.value = window.matchMedia('(max-width: 560px) and (orientation: portrait)').matches
+})
+const filmName = computed(() => portrait.value ? 'filemint-film-portrait' : 'filemint-film')
+const filmSource = computed(() => withBase(`/videos/${filmName.value}-zh.mp4`))
+const filmPoster = computed(() => withBase(`/images/current/${filmName.value}-${props.lang}.webp`))
+const drawerVideo = withBase('/videos/filedraw-walkthrough-en.mp4')
+const drawerPoster = withBase('/images/current/walkthrough-poster.webp')
 const productIcon = withBase('/apple-touch-icon.png')
 </script>
 
@@ -158,11 +167,27 @@ const productIcon = withBase('/apple-touch-icon.png')
           <br>{{ t('还能在 Finder 里右键新建文档、批量改名、处理图片。', 'Right-click in Finder to create files, rename a batch or edit images.') }}</p>
         <div class="hero-actions">
           <a class="button-primary" :href="LATEST_RELEASE_URL"><AppIcon name="apple" />{{ t('下载 Mac 版', 'Download for Mac') }}</a>
-          <a class="button-secondary" :href="drawerDemo"><AppIcon name="pointer" />{{ t('在线体验', 'Try online') }}</a>
-          <a class="button-secondary hero-watch" href="#file-drawer-demo"><AppIcon name="play" />{{ t('观看实机演示', 'Watch FileDraw') }}</a>
+          <a class="button-secondary hero-watch" href="#filemint-film" @click.exact="film?.play()"><AppIcon name="play" />{{ t('宣传片 · 38 秒', 'Watch film · 38s') }}</a>
+          <a class="button-secondary hero-try" :href="drawerDemo"><AppIcon name="pointer" />{{ t('在线体验', 'Try online') }}</a>
+          <a class="button-secondary" href="#file-drawer-demo"><AppIcon name="film" />{{ t('抽屉实录 · 17 秒', 'FileDraw · 17s') }}</a>
         </div>
         <p class="hero-compat">macOS 13+ <span>·</span> {{ t('M 系列 Mac', 'M-series Macs') }} <span>·</span> <LatestRelease :lang="lang" /></p>
       </header>
+
+      <figure id="filemint-film" class="film product-film wrap">
+        <video ref="film" controls playsinline preload="none" :src="filmSource" :poster="filmPoster"
+          :class="{ portrait }" :width="portrait ? 1080 : 1920" :height="portrait ? 1920 : 1080"
+          aria-labelledby="product-film-title" aria-describedby="product-film-description">
+          <track kind="subtitles" srclang="en" label="English" :default="lang === 'en'"
+            :src="withBase('/videos/filemint-film-en.vtt')">
+          <a :href="filmSource">{{ t('打开宣传片 MP4', 'Open the film as MP4') }}</a>
+        </video>
+        <figcaption>
+          <strong id="product-film-title">{{ t('FileMint 宣传片《从新建到成稿》', 'FileMint · From First File to Final Draft') }}</strong>
+          <span>{{ t('38 秒 · 中文画面 · 有配乐', '38s · Chinese visuals · English subtitles · Music') }}</span>
+        </figcaption>
+        <p id="product-film-description">{{ t('在 Finder 里右键新建简报，给照片批量编号，导出三种尺寸，再用快捷搜索和 FileDraw 把素材带进《海岸手记》。画面使用开发版界面和示例文件。', 'Start a brief in Finder, number photos in a batch and export three sizes. Quick Search and FileDraw bring the pieces together in Coastal Journal. Features sample files and a development build.') }}</p>
+      </figure>
 
       <div ref="tabs" class="scene-tabs" role="tablist" :aria-label="t('切换工作区', 'Choose a workspace')">
         <button v-for="(item, i) in scenes" :id="`workspace-tab-${i}`" :key="item.label" type="button" role="tab"
@@ -199,10 +224,10 @@ const productIcon = withBase('/apple-touch-icon.png')
 
     <section id="file-drawer" class="section-band wrap watch-grid">
       <figure id="file-drawer-demo" class="film">
-        <video controls playsinline preload="none" :poster="poster" width="1920" height="1080"
+        <video controls playsinline preload="none" :poster="drawerPoster" width="1920" height="1080"
           aria-labelledby="film-name" aria-describedby="film-description">
-          <source :src="video" type="video/mp4">
-          <a :href="video">{{ t('打开 MP4', 'Open MP4') }}</a>
+          <source :src="drawerVideo" type="video/mp4">
+          <a :href="drawerVideo">{{ t('打开 MP4', 'Open MP4') }}</a>
         </video>
         <figcaption><strong id="film-name">{{ t('FileDraw 操作实录', 'FileDraw in action') }}</strong>
           <span>{{ t('17 秒 · 开发版英文界面 · 无声', '17 seconds · Development build · English UI · Silent') }}</span></figcaption>

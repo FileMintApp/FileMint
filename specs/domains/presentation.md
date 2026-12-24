@@ -392,6 +392,13 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   Link to setup and keyboard use in both guides. Explain that the drawer is off
   by default, opens while FileMint is running and browses folders with the
   user's authorization.
+- Feature the 38-second FileMint product film separately from the FileDraw
+  and Finder walkthroughs. Both README posters link to the matching homepage
+  player at `#filemint-film`. Offer the landscape cut on desktop and the
+  portrait cut on narrow phones. Serve the original 1080p60 MP4 exports
+  without re-encoding. Keep playback user-initiated with native
+  controls and no video preload. Identify the Chinese visuals, music and
+  development-build examples. Offer English subtitles on the English site.
 - Link to a bilingual FileDraw web demo near the download and walkthrough on the
   homepages and READMEs, and in each usage guide's FileDraw section.
   Use one 1,728 × 1,117 logical-point desktop within a 16.2-inch

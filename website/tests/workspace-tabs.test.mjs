@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import { createMarkdownRenderer } from 'vitepress'
@@ -28,11 +28,32 @@ test('workspace controls precede the focusable selected panel in the template', 
     .filter(node => node.tag === 'a')
   assert.deepEqual(links.map(node => attribute(node, 'href') ??
     node.props.find(prop => prop.arg?.content === 'href')?.exp.content),
-    ['LATEST_RELEASE_URL', 'drawerDemo', '#file-drawer-demo'])
+    ['LATEST_RELEASE_URL', '#filemint-film', 'drawerDemo', '#file-drawer-demo'])
   assert.ok(links.every(node => !node.props.some(prop => prop.name === 'if')))
   assert.equal(attribute(panel, 'tabindex'), '0')
   const tab = tabs.children.find((node) => attribute(node, 'role') === 'tab')
   assert.equal(attribute(tab, 'aria-controls'), attribute(panel, 'id'))
+})
+
+test('both README posters lead to the product film, separate from the FileDraw walkthrough', () => {
+  const landing = readFileSync(root + '.vitepress/theme/LandingPage.vue', 'utf8')
+  const film = landing.match(/<figure id="filemint-film"[\s\S]*?<\/figure>/)?.[0]
+  assert.ok(film)
+  assert.match(film, /<video[^>]*controls playsinline preload="none"/)
+  assert.doesNotMatch(film, /autoplay/)
+  assert.match(film, /<track[^>]*srclang="en"[^>]*filemint-film-en\.vtt/)
+  assert.ok(readFileSync(root + 'public/videos/filemint-film-en.vtt', 'utf8').startsWith('WEBVTT'))
+  for (const [lang, prefix, file] of [['zh', '', 'README.zh-CN.md'], ['en', 'en/', 'README.md']]) {
+    const readme = readFileSync(root + '../' + file, 'utf8')
+    const anchor = 'https://filemintapp.github.io/FileMint/' + prefix + '#filemint-film'
+    assert.ok(readme.includes(`href="${anchor}"><img src="website/public/images/current/filemint-film-${lang}.webp"`))
+    for (const cut of ['filemint-film', 'filemint-film-portrait']) {
+      const mp4 = `public/videos/${cut}-zh.mp4`
+      assert.ok(readme.includes(`href="website/${mp4}"`))
+      assert.ok(statSync(root + mp4).size > 0)
+      assert.ok(statSync(root + `public/images/current/${cut}-${lang}.webp`).size > 0)
+    }
+  }
 })
 
 test('both guides preserve literal tokens in single-file and project examples', () => {

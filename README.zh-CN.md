@@ -11,6 +11,7 @@
 </p>
 <p align="center">
   <a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>下载 Mac 版</strong></a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/#filemint-film"><strong>宣传片 · 38 秒</strong></a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/filedraw-demo.html"><strong>在线体验 FileDraw</strong></a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo">抽屉演示 · 17 秒</a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/new-file.html#finder-demo">右键工具 · 25 秒</a>
@@ -20,8 +21,13 @@
 </p>
 
 <p align="center">
-  <a href="https://filemintapp.github.io/FileMint/"><img src="website/public/images/current/workspaces-zh.jpg" width="960" alt="Mac 桌面上，项目简报的创建草稿和打开「海岸手记」文件夹的 FileDraw 并排显示"></a><br>
-  <sub>截图来自开发版的原生 Mac 窗口，使用示例文件与设置。</sub>
+  <a href="https://filemintapp.github.io/FileMint/#filemint-film"><img src="website/public/images/current/filemint-film-zh.webp" width="44%" alt="观看 FileMint 宣传片《从新建到成稿》"></a>
+  &nbsp;
+  <a href="website/public/images/current/workspaces-zh.jpg"><img src="website/public/images/current/workspaces-zh.jpg" width="49.5%" alt="Mac 桌面上，项目简报的创建草稿和打开「海岸手记」文件夹的 FileDraw 并排显示"></a><br>
+  <a href="https://filemintapp.github.io/FileMint/#filemint-film"><strong>▶ 从新建到成稿</strong></a> &nbsp; · &nbsp;
+  <a href="website/public/videos/filemint-film-zh.mp4">横版 MP4</a> &nbsp; · &nbsp;
+  <a href="website/public/videos/filemint-film-portrait-zh.mp4">竖版 MP4</a><br>
+  <sub>宣传片有配乐。画面和截图使用开发版界面、示例文件与设置。</sub>
 </p>
 
 <p align="center">

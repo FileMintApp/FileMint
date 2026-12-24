@@ -11,6 +11,7 @@
 </p>
 <p align="center">
   <a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>Download for Mac</strong></a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/en/#filemint-film"><strong>Watch the film · 38s</strong></a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/en/filedraw-demo.html"><strong>Try FileDraw online</strong></a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo">FileDraw · 17s</a> &nbsp; · &nbsp;
   <a href="https://filemintapp.github.io/FileMint/en/new-file.html#finder-demo">Finder tools · 25s</a>
@@ -20,8 +21,13 @@
 </p>
 
 <p align="center">
-  <a href="https://filemintapp.github.io/FileMint/en/"><img src="website/public/images/current/workspaces-en.jpg" width="960" alt="A Project Brief draft alongside FileDraw, open to the Coastal Journal folder on a Mac desktop"></a><br>
-  <sub>Native Mac windows from development builds, shown with sample files and settings.</sub>
+  <a href="https://filemintapp.github.io/FileMint/en/#filemint-film"><img src="website/public/images/current/filemint-film-en.webp" width="44%" alt="Watch the FileMint film From First File to Final Draft"></a>
+  &nbsp;
+  <a href="website/public/images/current/workspaces-en.jpg"><img src="website/public/images/current/workspaces-en.jpg" width="49.5%" alt="A Project Brief draft alongside FileDraw, open to the Coastal Journal folder on a Mac desktop"></a><br>
+  <a href="https://filemintapp.github.io/FileMint/en/#filemint-film"><strong>▶ From First File to Final Draft</strong></a> &nbsp; · &nbsp;
+  <a href="website/public/videos/filemint-film-zh.mp4">Landscape MP4</a> &nbsp; · &nbsp;
+  <a href="website/public/videos/filemint-film-portrait-zh.mp4">Portrait MP4</a><br>
+  <sub>Chinese visuals with music. English subtitles are available on the website. The film and screenshot show development builds with sample files and settings.</sub>
 </p>
 
 <p align="center">
