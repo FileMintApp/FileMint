@@ -81,6 +81,7 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
         try await previewAfterScopeChange(root: root, image: original, preferencesFile: preferencesFile)
         try await retryCancelledAuthorization(root: root, image: original, preferencesFile: preferencesFile)
         try await metadataRetry(root: root, first: first, preferencesFile: preferencesFile)
+        try await checkMixedExport(root: root, first: first, second: second, preferencesFile: preferencesFile)
         if ProcessInfo.processInfo.environment["FILEMINT_RESOURCE_REGRESSION_ONLY"] == "1" {
             guard try Data(contentsOf: first) == original else { throw ResourceError.sourceChanged }
             return
@@ -105,6 +106,9 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
             settings.close()
             settingsWindow = nil
 
+            if tools.contains(.compress) {
+                try await checkExportRetry(root: root, first: first, language: language, preferencesFile: preferencesFile)
+            }
             for tool in tools {
                 print("START native \(tool.rawValue) \(language.rawValue)")
                 let controller = ResourceToolsController(preferencesFile: preferencesFile)
@@ -140,7 +144,7 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
                     guard controller.resizePreview == [160, 320, 800], controller.message == nil,
                           controller.resizeError == nil else { throw ResourceError.failed }
                     if #available(macOS 14.4, *) {
-                        try await captureResize(panel, in: root, language: language)
+                        try await capturePanel(panel, in: root, language: language, name: "resize")
                     }
                     if language == .english {
                         let fm = FileManager.default
@@ -227,6 +231,95 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
         }
         guard try Data(contentsOf: first) == original else { throw ResourceError.sourceChanged }
         print("PASS original preserved; clipboard untouched; no owner preferences loaded; fixture=\(root.path)")
+    }
+
+    private func checkMixedExport(root: URL, first: URL, second: URL, preferencesFile: URL) async throws {
+        let empty = root.appendingPathComponent("empty.png")
+        let changed = root.appendingPathComponent("replaced.png")
+        try Data().write(to: empty)
+        try Data(contentsOf: first).write(to: changed)
+        let controller = ResourceToolsController(preferencesFile: preferencesFile)
+        activeController = controller
+        let selection = [first, empty, changed, second]
+        let present = Task { try await controller.present(selection: selection, tool: .convert, fromFinder: false) }
+        try await waitUntil { controller.inputs.count == 4 && !controller.isPreparing }
+        try Data(contentsOf: second).write(to: changed, options: .atomic)
+        controller.run()
+        try await waitUntil { !controller.isRunning && !controller.isPreparing && controller.result != nil }
+        let partial = try require(controller.result)
+        guard partial.completed == 2, partial.failures == [empty: .inputTooLarge, changed: .sourceChanged],
+              try partial.validatedOutputs().count == 2 else { throw ResourceError.failed }
+        try Data([42]).write(to: partial.outputs[0], options: .atomic)
+        controller.editOptions()
+        controller.run()
+        try await waitUntil { !controller.isRunning && controller.result != nil }
+        let retry = try require(controller.result)
+        guard retry.outputs == partial.outputs, !retry.canRevealOutputs, retry.failures == partial.failures,
+              try Data(contentsOf: partial.outputs[0]) == Data([42]) else { throw ResourceError.failed }
+        controller.cancel()
+        try await present.value
+        activeController = nil
+        print("PASS mixed export isolates invalid sources and suppresses stale Finder selection on retry")
+    }
+
+    private func checkExportRetry(root: URL, first: URL, language: AppLanguage, preferencesFile: URL) async throws {
+        let small = root.appendingPathComponent("small-\(language.rawValue).png")
+        let context = try require(CGContext(data: nil, width: 16, height: 8, bitsPerComponent: 8,
+            bytesPerRow: 64, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let bitmap = NSBitmapImageRep(cgImage: try require(context.makeImage()))
+        try require(bitmap.representation(using: .png, properties: [:])).write(to: small)
+        let controller = ResourceToolsController(preferencesFile: preferencesFile)
+        activeController = controller
+        let selection = [first, small]
+        let setup = Task { try await controller.present(selection: selection, tool: .compress) }
+        try await waitUntil { !controller.inputs.isEmpty && !controller.isPreparing }
+        controller.usesLimit = true
+        controller.capText = "0"
+        controller.run()
+        guard !controller.isRunning, controller.invalidLimit, controller.result == nil else { throw ResourceError.failed }
+        controller.capText = "5"
+        controller.edgeText = "800"
+        controller.options.jpegLimit?.minimumQuality = 90
+        guard controller.savePreset("Upload"), !controller.savePreset("UPLOAD") else { throw ResourceError.failed }
+        controller.cancel()
+        try await setup.value
+
+        let present = Task { try await controller.present(selection: selection, tool: .compress) }
+        try await waitUntil { !controller.inputs.isEmpty && !controller.isPreparing }
+        guard !controller.usesLimit, controller.presets.count == 1 else { throw ResourceError.failed }
+        let preset = try require(controller.presets.first)
+        controller.apply(preset)
+        guard controller.options.jpegLimit == JPEGSizeLimit(kilobytes: 5, minimumQuality: 90, longestEdge: 800),
+              controller.result == nil, !controller.isRunning else { throw ResourceError.failed }
+        let panel = try require(NSApp.windows.first { $0.delegate === controller && $0.isVisible })
+        panel.setContentSize(NSSize(width: 820, height: 560))
+        controller.run()
+        try await waitUntil { !controller.isRunning && !controller.isPreparing && controller.result != nil }
+        let partial = try require(controller.result)
+        guard partial.completed == 1, partial.failures[first] == .sizeLimitUnreachable,
+              controller.canEditOptions, partial.compressions.first?.source == small else { throw ResourceError.failed }
+        if #available(macOS 14.4, *) {
+            try await capturePanel(panel, in: root, language: language, name: "export-failure")
+        }
+        controller.editOptions()
+        controller.capText = "500"
+        controller.edgeText = "320"
+        guard controller.presets.first == preset else { throw ResourceError.failed }
+        controller.deletePreset(preset)
+        guard controller.presets.isEmpty, controller.usesLimit else { throw ResourceError.failed }
+        if #available(macOS 14.4, *) {
+            try await capturePanel(panel, in: root, language: language, name: "export-options")
+        }
+        controller.run()
+        try await waitUntil { !controller.isRunning && controller.result != nil }
+        let final = try require(controller.result)
+        guard final.completed == 2, final.failures.isEmpty, final.failure == nil, final.outputs.count == 2,
+              final.outputs.first == partial.outputs.first, final.compressions.last?.source == first,
+              final.compressions.allSatisfy({ $0.outputBytes <= 500_000 }) else { throw ResourceError.failed }
+        controller.cancel()
+        try await present.value
+        activeController = nil
+        print("PASS JPEG size cap, preset persistence and retry of only unfinished exports \(language.rawValue)")
     }
 
     private func retryCancelledAuthorization(root: URL, image: Data, preferencesFile: URL) async throws {
@@ -408,9 +501,9 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
     }
 
     /// SwiftUI layers are omitted by view-cache renders. Only the synthetic
-    /// resize window of this QA process is eligible for capture.
+    /// resource window of this QA process is eligible for capture.
     @available(macOS 14.4, *)
-    private func captureResize(_ panel: NSWindow, in root: URL, language: AppLanguage) async throws {
+    private func capturePanel(_ panel: NSWindow, in root: URL, language: AppLanguage, name: String) async throws {
         try await Task.sleep(for: .milliseconds(200))
         let windows = try await SCShareableContent.currentProcess.windows
         let window = try require(windows.first { $0.windowID == CGWindowID(panel.windowNumber) })
@@ -422,7 +515,7 @@ final class ResourceToolsSmoke: NSObject, NSApplicationDelegate {
         let frame = try await SCScreenshotManager.captureImage(
             contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: config)
         let bytes = try require(NSBitmapImageRep(cgImage: frame).representation(using: .png, properties: [:]))
-        try bytes.write(to: root.appendingPathComponent("resize-\(language.rawValue).png"), options: .withoutOverwriting)
+        try bytes.write(to: root.appendingPathComponent("\(name)-\(language.rawValue).png"), options: .withoutOverwriting)
     }
 
     private func makeImage(_ url: URL, blue: Bool) throws {

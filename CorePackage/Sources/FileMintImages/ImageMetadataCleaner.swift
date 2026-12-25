@@ -7,7 +7,7 @@ import FileMintCore
 /// are never passed to the encoder; only a normalized orientation is written.
 enum ImageMetadataCleaner {
     static func clean(_ input: ImageInput, in directory: ImageOutputDirectory,
-                      canContinue: @Sendable () -> Bool) throws -> URL {
+                      canContinue: @Sendable () -> Bool) throws -> ImageOutput.Publication {
         let source = try input.source()
         guard let sourceType = CGImageSourceGetType(source) as String?,
               let format = ImageOutputFormat.conversions.first(where: { $0.identifier == sourceType }),

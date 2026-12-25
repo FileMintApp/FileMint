@@ -61,6 +61,79 @@ struct ImageCompressionTests {
             options: options, destination: nil, canContinue: canContinue)
     }
 
+    @Test("A per-file JPEG limit checks real bytes, dimensions and the floor without replacing originals")
+    func cappedJPEG() throws {
+        try workspace { root in
+            let source = root.appendingPathComponent("color.png")
+            try write(image(width: 640, height: 320, alpha: true), to: source, type: "public.png")
+            let original = try Data(contentsOf: source)
+            let inputs = try ImageProcessor.capture([source])
+            var options = ImageJobOptions()
+            options.jpegLimit = .init(kilobytes: 15, minimumQuality: 100, longestEdge: 320)
+            let denied = ImageProcessor.run(tool: .compress, inputs: inputs, options: options, destination: nil)
+            #expect(denied.failure == .sizeLimitUnreachable && denied.outputs.isEmpty)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["color.png"])
+            options.jpegLimit?.minimumQuality = 10
+            let result = ImageProcessor.run(tool: .compress, inputs: inputs, options: options, destination: nil,
+                                            retrying: denied)
+            let copy = try #require(result.compressions.first)
+            #expect(result.completed == 1 && result.failure == nil && result.failures.isEmpty)
+            #expect(copy.outputBytes == Int64(try Data(contentsOf: copy.output).count))
+            #expect(copy.outputBytes <= 15_000 && copy.output.pathExtension == "jpg")
+            let decoded = try read(copy.output).0
+            #expect(decoded.width == 320 && decoded.height == 160)
+            #expect(try Data(contentsOf: source) == original)
+        }
+    }
+
+    @Test("Failures in the middle do not block later copies or replay them on retry")
+    func retryOnlyFailed() throws {
+        try workspace { root in
+            let files = ["first.png", "large.png", "last.png"].map { root.appendingPathComponent($0) }
+            try write(image(width: 16, height: 8), to: files[0], type: "public.png")
+            try write(image(width: 640, height: 320), to: files[1], type: "public.png")
+            try write(image(width: 16, height: 8), to: files[2], type: "public.png")
+            let inputs = try ImageProcessor.capture(files)
+            var options = ImageJobOptions()
+            options.jpegLimit = .init(kilobytes: 5, minimumQuality: 90)
+            let partial = ImageProcessor.run(tool: .compress, inputs: inputs, options: options, destination: nil)
+            #expect(partial.completed == 2 && partial.unfinished.map(\.url) == [files[1]])
+            #expect(partial.failures == [files[1]: .sizeLimitUnreachable])
+            options.jpegLimit?.kilobytes = 800
+            let retry = ImageProcessor.run(tool: .compress, inputs: inputs, options: options, destination: nil,
+                                           retrying: partial)
+            #expect(retry.completed == 3 && retry.outputs.count == 3 && retry.failure == nil)
+            #expect(retry.compressions.map(\.source) == [files[0], files[2], files[1]])
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).count == 6)
+        }
+    }
+
+    @Test("Retry rechecks policy and rejects a substituted source without replaying a successful file")
+    func retryScopeAndIdentity() throws {
+        try workspace { root in
+            let small = root.appendingPathComponent("small.png")
+            let large = root.appendingPathComponent("large.png")
+            try write(image(width: 16, height: 8), to: small, type: "public.png")
+            try write(image(width: 640, height: 320), to: large, type: "public.png")
+            let inputs = try ImageProcessor.capture([small, large])
+            var options = ImageJobOptions()
+            options.jpegLimit = .init(kilobytes: 5, minimumQuality: 90, longestEdge: 800)
+            let partial = ImageProcessor.run(tool: .compress, inputs: inputs, options: options, destination: nil)
+            let output = try #require(partial.outputs.first)
+            #expect(try read(output).0.width == 16)
+            options.jpegLimit?.kilobytes = 500
+            let gate = Gate()
+            let revoked = ImageProcessor.run(tool: .compress, inputs: inputs, options: options, destination: nil,
+                                             retrying: partial, canContinue: gate.allows)
+            #expect(revoked.failure == .disabled && revoked.outputs == [output])
+            try Data(contentsOf: small).write(to: large, options: .atomic)
+            let retry = ImageProcessor.run(tool: .compress, inputs: inputs, options: options, destination: nil,
+                                           retrying: revoked)
+            #expect(retry.failure == .sourceChanged && retry.outputs == [output])
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).count == 3)
+        }
+    }
+
     @Test("JPEG uses the progressive encoder, selected quality and original dimensions")
     func jpeg() throws {
         try workspace { root in

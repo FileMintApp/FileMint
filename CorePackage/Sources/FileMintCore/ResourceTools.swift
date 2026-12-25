@@ -107,13 +107,14 @@ public enum ResourceToolsPolicy {
 }
 
 public enum ResourceError: String, Error, Sendable {
+    case sizeLimitUnreachable
     case invalidSelection, unsupportedImage, multipleFrames, sourceChanged, destinationChanged, inputTooLarge
     case dimensionsTooLarge, invalidOptions, unsupportedOutput, encodingFailed, accessDenied
     case noText, textTooLarge, disabled, failed, privateMetadataRemains
     case metadataTooLarge, metadataFormatUnavailable, unsupportedVolume, incompleteOutput
 }
 
-public enum ImageOutputFormat: String, CaseIterable, Identifiable, Sendable {
+public enum ImageOutputFormat: String, Codable, CaseIterable, Identifiable, Sendable {
     case jpeg, png, heic, tiff, icns, ico, pngSet
     public var id: String { rawValue }
     public var identifier: String {
@@ -135,9 +136,33 @@ public enum ImageOutputFormat: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+public struct JPEGSizeLimit: Equatable, Codable, Sendable {
+    public var kilobytes: Int
+    public var minimumQuality: Int
+    public var longestEdge: Int?
+
+    public init(kilobytes: Int = 500, minimumQuality: Int = 40, longestEdge: Int? = nil) {
+        self.kilobytes = kilobytes
+        self.minimumQuality = minimumQuality
+        self.longestEdge = longestEdge
+    }
+
+    public func validate() throws {
+        guard (1...65_536).contains(kilobytes), (10...100).contains(minimumQuality),
+              longestEdge.map({ (1...ResourceToolsPolicy.maximumDimension).contains($0) }) ?? true else {
+            throw ResourceError.invalidOptions
+        }
+    }
+}
+
+extension ResourceTool {
+    public var isImageExport: Bool { self == .compress || self == .convert || self == .resize }
+}
+
 public struct ImageJobOptions: Equatable, Sendable {
     public var format: ImageOutputFormat = .png
     public var quality: Double = 0.8
+    public var jpegLimit: JPEGSizeLimit?
     public var resizeEdges = [1920]
     public var longestEdge: Int {
         get { resizeEdges.first ?? 0 }
@@ -196,6 +221,10 @@ public struct ImageJobOptions: Equatable, Sendable {
               Self.validEdges(resizeEdges),
               (1...ResourceToolsPolicy.maximumDimension).contains(stitchEdge) else {
             throw ResourceError.invalidOptions
+        }
+        if let jpegLimit {
+            guard tool == .compress else { throw ResourceError.invalidOptions }
+            try jpegLimit.validate()
         }
         if tool == .icons {
             guard ImageOutputFormat.icons.contains(format) else { throw ResourceError.invalidOptions }

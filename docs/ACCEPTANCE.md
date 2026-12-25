@@ -3,6 +3,22 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## Image export limits, presets and retry — 2026-12-25
+
+On arm64 macOS 27.3.1 with Xcode 27.2, `make verify-native-affected` passed
+the isolated resource suite on the working tree based on `1636ccb` after
+unlock (run `run.yk90gy2l`). Both languages passed JPEG limits, preset reload,
+selective retry and window focus checks. Minimum-size captures confirmed
+the revised layout. Installed Finder and persistent access remain untested.
+See [evidence and earlier focus and capture failures](tasks/2026-12-25-image-exports.md).
+
+After review fixes on the same base, run `run.al4ivhqh` passed the new
+mixed-export controller scenario, including rejection of stale Finder paths.
+The locked desktop blocked the later window captures with error -3811.
+After unlock, run `run.6mciz8me` passed the complete resource-tools fixture
+in both languages. Finder selection was checked through the controller and
+publication identities without opening real user files.
+
 ## FileDraw keyboard navigation after Trash — 2026-12-15
 
 The primary checkout based on `968033a` passed `make verify` and the unsigned

@@ -6,7 +6,8 @@ import FileMintCompression
 
 public struct ImageCompressionResult: Sendable {
     public let source: URL
-    public let output: URL
+    let publication: ImageOutput.Publication
+    public var output: URL { publication.url }
     public let originalBytes: Int64
     public let outputBytes: Int64
     /// Positive means larger, negative means smaller. Never controls publication.
@@ -16,20 +17,31 @@ public struct ImageCompressionResult: Sendable {
 /// Only the compress action reaches this engine. System decoding enforces the
 /// same frame/depth/pixel rules as the other tools before handing over pixels.
 enum ImageCompressionEngine {
-    static func compress(_ input: ImageInput, quality: Double, in directory: ImageOutputDirectory,
+    static func compress(_ input: ImageInput, options: ImageJobOptions, in directory: ImageOutputDirectory,
                          canContinue: @Sendable () -> Bool) throws -> ImageCompressionResult {
         let source = try input.source()
-        guard let type = CGImageSourceGetType(source) as String?,
-              let format = ImageOutputFormat.conversions.first(where: { $0.identifier == type }) else {
+        let format: ImageOutputFormat
+        if options.jpegLimit != nil {
+            format = .jpeg
+        } else if let type = CGImageSourceGetType(source) as String?,
+                  let original = ImageOutputFormat.conversions.first(where: { $0.identifier == type }) {
+            format = original
+        } else {
             throw ResourceError.unsupportedOutput
         }
-        let image = try ImageInput.decode(source, longestEdge: nil)
+        let image = try ImageInput.decode(source, longestEdge: options.jpegLimit?.longestEdge)
         let dimensions = ImageDimensions(width: image.width, height: image.height)
         var outputBytes: Int64 = 0
-        let output = try ImageOutput.publish(in: directory,
+        let output = try ImageOutput.publishStaged(in: directory,
             stem: input.url.deletingPathExtension().lastPathComponent + "-compress",
-            suffix: format.suffix, inputs: [input], canContinue: canContinue) { staged in
-                try encode(image, format: format, quality: quality, to: staged)
+            suffix: format.suffix, inputs: [input], canContinue: canContinue) { stage in
+            try stage.writeFile(stage.output) { staged, handle in
+                if let limit = options.jpegLimit {
+                    let data = try limitedJPEG(image, limit: limit, canContinue: canContinue)
+                    try handle.write(contentsOf: data)
+                } else {
+                    try encode(image, format: format, quality: options.quality, to: staged)
+                }
                 try Task.checkCancellation()
                 // Check real encoder output, not the requested filename alone.
                 guard let encoded = CGImageSourceCreateWithURL(staged as CFURL,
@@ -41,10 +53,52 @@ enum ImageCompressionEngine {
                 }
                 let attributes = try staged.resourceValues(forKeys: [.fileSizeKey])
                 guard let size = attributes.fileSize, size > 0 else { throw ResourceError.encodingFailed }
+                if let limit = options.jpegLimit, size > limit.kilobytes * 1000 {
+                    throw ResourceError.sizeLimitUnreachable
+                }
                 outputBytes = Int64(size)
             }
-        return ImageCompressionResult(source: input.url, output: output,
+        }
+        return ImageCompressionResult(source: input.url, publication: output,
             originalBytes: input.encodedByteCount, outputBytes: outputBytes)
+    }
+
+    /// Probe the floor first so even non-monotonic encoder sizes cannot
+    /// discard a known fit. Keep the actual best passing bytes, never a guess.
+    private static func limitedJPEG(_ image: CGImage, limit: JPEGSizeLimit,
+                                    canContinue: @Sendable () -> Bool) throws -> Data {
+        try limit.validate()
+        let context = try ImageOutput.context(width: image.width, height: image.height, white: true)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard let pixels = context.makeImage() else { throw ResourceError.encodingFailed }
+        func probe(_ quality: Int) throws -> Data? {
+            try Task.checkCancellation()
+            guard canContinue() else { throw ResourceError.disabled }
+            return try autoreleasepool {
+                let bytes = NSMutableData()
+                guard let destination = CGImageDestinationCreateWithData(bytes, "public.jpeg" as CFString, 1, nil) else {
+                    throw ResourceError.unsupportedOutput
+                }
+                CGImageDestinationAddImage(destination, pixels, [
+                    kCGImageDestinationLossyCompressionQuality: Double(quality) / 100
+                ] as CFDictionary)
+                guard CGImageDestinationFinalize(destination) else { throw ResourceError.encodingFailed }
+                try Task.checkCancellation()
+                return bytes.length <= limit.kilobytes * 1000 ? bytes as Data : nil
+            }
+        }
+        var low = limit.minimumQuality, high = 100
+        guard var best = try probe(low) else { throw ResourceError.sizeLimitUnreachable }
+        while low < high {
+            let mid = (low + high + 1) / 2
+            if let data = try probe(mid) {
+                best = data
+                low = mid
+            } else {
+                high = mid - 1
+            }
+        }
+        return best
     }
 
     static func encode(_ image: CGImage, format: ImageOutputFormat, quality: Double, to url: URL) throws {

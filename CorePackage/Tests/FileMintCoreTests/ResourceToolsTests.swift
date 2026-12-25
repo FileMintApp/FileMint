@@ -4,6 +4,60 @@ import FileMintCore
 
 @Suite("Resource tool policies")
 struct ResourceToolsTests {
+    @Test("JPEG caps are explicit, bounded and only valid for compression")
+    func jpegLimits() throws {
+        var options = ImageJobOptions()
+        #expect(options.jpegLimit == nil)
+        for invalid in [JPEGSizeLimit(kilobytes: 0), .init(kilobytes: Int.max),
+                        .init(minimumQuality: 9), .init(minimumQuality: 101),
+                        .init(longestEdge: 0), .init(longestEdge: 16_385)] {
+            options.jpegLimit = invalid
+            #expect(throws: ResourceError.invalidOptions) { try options.validate(for: .compress) }
+        }
+        options.jpegLimit = .init(kilobytes: 65_536, minimumQuality: 100, longestEdge: 16_384)
+        try options.validate(for: .compress)
+        #expect(throws: ResourceError.invalidOptions) { try options.validate(for: .resize) }
+    }
+
+    @Test("Personal export recipes persist only active settings and reject stale, duplicate and damaged stores")
+    func exportPresets() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ImageExportPresetStore(tool: .compress, directory: root)
+        #expect(try store.load().isEmpty)
+        var options = ImageJobOptions()
+        options.jpegLimit = .init(kilobytes: 450, minimumQuality: 25, longestEdge: 1200)
+        options.resizeEdges = [30, 60]
+        let preset = try ImageExportPreset(name: "  Web ", tool: .compress, options: options)
+        try store.save([preset], replacing: [])
+        let saved = try #require(store.load().first)
+        #expect(saved.name == "Web" && saved.options.jpegLimit == options.jpegLimit)
+        #expect(saved.options.resizeEdges == [1920])
+        let other = try ImageExportPreset(name: "web", tool: .compress, options: .init())
+        #expect(throws: PresetStoreError.duplicateName) { try store.save([preset, other], replacing: [preset]) }
+        #expect(throws: PresetStoreError.changed) { try store.save([], replacing: []) }
+        try store.save([other], replacing: [preset])
+        #expect(try store.load() == [other])
+        try store.save([], replacing: [other])
+        #expect(try store.load().isEmpty)
+        options.jpegLimit = nil
+        options.format = .jpeg
+        options.quality = 0.45
+        for tool in [ResourceTool.convert, .resize] {
+            let library = ImageExportPresetStore(tool: tool, directory: root)
+            let item = try ImageExportPreset(name: "Banner", tool: tool, options: options)
+            try library.save([item], replacing: [])
+            let fresh = try #require(library.load().first)
+            #expect(fresh.options.format == .jpeg && fresh.options.quality == 0.45)
+            #expect(fresh.options.resizeEdges == (tool == .resize ? [30, 60] : [1920]))
+            #expect(throws: (any Error).self) { try library.save([preset], replacing: [item]) }
+        }
+        let damaged = Data("broken".utf8)
+        try damaged.write(to: store.file)
+        #expect(throws: PresetStoreError.unavailable) { try store.save([preset], replacing: []) }
+        #expect(try Data(contentsOf: store.file) == damaged)
+    }
+
     @Test("explicit app selections are independent of Finder switches and folder scope")
     func appSelection() {
         let images = [URL(fileURLWithPath: "/chosen/a.png"), URL(fileURLWithPath: "/chosen/b.jpg")]

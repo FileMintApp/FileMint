@@ -130,6 +130,8 @@ struct ResourceToolsView: View {
     @Environment(\.fileMintPalette) private var palette
     @ObservedObject var model: ResourceToolsController
     @State private var details = false
+    @State private var editingPreset = false
+    @State private var deletingPreset: ImageExportPreset?
     private func text(_ key: ResourceText) -> String { key.text(model.language) }
     private func label(_ key: InterfaceText) -> String { key.text(model.language) }
 
@@ -143,7 +145,7 @@ struct ResourceToolsView: View {
             HStack(spacing: 0) {
                 preview.frame(maxWidth: .infinity, maxHeight: .infinity)
                 FileMintStyle.line.frame(width: 0.7)
-                inspector.frame(width: model.tool == .ocr ? 305 : 265)
+                inspector.frame(width: model.tool == .ocr || model.tool.isImageExport ? 305 : 265)
             }
             .background(FileMintStyle.surface)
             if let message = model.message {
@@ -196,6 +198,10 @@ struct ResourceToolsView: View {
                         .font(.system(size: 10, design: .monospaced)).foregroundStyle(FileMintStyle.muted)
                 }
             }
+            if let input = model.selectedInput, let failure = model.result?.failures[input.url] {
+                Text(failure.message(model.language)).font(.caption).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Divider()
             HStack(spacing: 10) {
                 ScrollView(.horizontal) {
@@ -210,7 +216,14 @@ struct ResourceToolsView: View {
                                 .background(FileMintStyle.surface, in: RoundedRectangle(cornerRadius: 5))
                                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(
                                     model.selectedIndex == index ? palette.accent : Color.clear, lineWidth: 1))
+                                .overlay(alignment: .topTrailing) {
+                                    if model.result?.failures[input.url] != nil {
+                                        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+                                            .background(.white, in: Circle())
+                                    }
+                                }
                         }.buttonStyle(.plain).accessibilityLabel(input.url.lastPathComponent)
+                            .accessibilityValue(model.result?.failures[input.url]?.message(model.language) ?? "")
                             .accessibilityAddTraits(model.selectedIndex == index ? .isSelected : [])
                     }
                     }.padding(1)
@@ -263,9 +276,19 @@ struct ResourceToolsView: View {
     private var inspector: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if model.result != nil && model.tool.isImageExport {
+                    resultSummary
+                    Divider()
+                }
                 if model.tool == .ocr { ocrResult }
                 else {
-                    options.disabled(model.isRunning || model.result != nil)
+                    if model.previous?.hasPartialSizes == true {
+                        Text(text(.partialSizes)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if model.tool.isImageExport && model.result == nil {
+                        presetMenu.disabled(model.isRunning || model.previous?.hasPartialSizes == true)
+                    }
+                    options.disabled(model.isRunning || model.result != nil || model.previous?.hasPartialSizes == true)
                     VStack(alignment: .leading, spacing: 9) {
                         inspectorLabel(text(.output))
                         Button { model.chooseDestination() } label: {
@@ -290,28 +313,51 @@ struct ResourceToolsView: View {
                             model.tool == .removeMetadata ? .metadataDetail : .originalHint))
                     }.font(.system(size: 10)).foregroundStyle(.secondary).padding(.top, 8)
                 }.font(.system(size: 11))
-                if let result = model.result {
-                    Text("\(text(result.cancelled ? .cancelled : result.failure != nil ? .failed : .completed)) · \(result.completed)/\(model.inputs.count)")
-                        .font(.system(size: 11, weight: .medium)).fixedSize(horizontal: false, vertical: true)
-                    if model.tool == .compress,
-                       let compression = result.compressions.first(where: { $0.source == model.selectedInput?.url }) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("\(text(.originalSize)): \(ByteCountFormatter.string(fromByteCount: compression.originalBytes, countStyle: .file))")
-                            Text("\(text(.compressedSize)): \(ByteCountFormatter.string(fromByteCount: compression.outputBytes, countStyle: .file))")
-                            Text("\(text(.sizeChange)): \(compression.changeFraction.formatted(.percent.precision(.fractionLength(1)).sign(strategy: .always(includingZero: true))))")
-                        }.font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .help("\(compression.originalBytes) B → \(compression.outputBytes) B")
-                    }
-                    if model.tool == .resize && model.options.resizeEdges.count > 1 {
-                        Text(String(format: text(.exportedCount), result.outputs.count))
-                            .font(.system(size: 12, weight: .medium)).monospacedDigit()
-                    }
-                    if model.canEditOptions {
-                        Button(text(.editOptions)) { model.editOptions() }.buttonStyle(MintButtonStyle())
+                if !model.tool.isImageExport { resultSummary }
+            }.padding(18)
+        }
+    }
+
+    @ViewBuilder private var resultSummary: some View {
+        if let result = model.result {
+            let status: ResourceText = result.cancelled ? .cancelled :
+                result.failure != nil && result.failures.isEmpty ? .failed : .completed
+            Text("\(text(status)) · \(result.completed)/\(model.inputs.count)")
+                .font(.system(size: 11, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+            if model.canEditOptions {
+                Button(text(result.hasPartialSizes ? .chooseFolder : model.tool.isImageExport ? .adjustRetry : .editOptions)) {
+                    if !result.hasPartialSizes || model.chooseDestination() { model.editOptions() }
+                }.buttonStyle(MintButtonStyle()).accessibilityIdentifier("resource.adjustRetry")
+            }
+            if !result.failures.isEmpty {
+                Text(String(format: text(.failedCount), result.failures.count)).font(.caption).foregroundStyle(.red)
+                ForEach(model.inputs.indices, id: \.self) { index in
+                    let input = model.inputs[index]
+                    if let issue = result.failures[input.url] {
+                        Button { model.select(index) } label: {
+                            Text(input.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                        }.buttonStyle(.link).help(issue.message(model.language))
                     }
                 }
-            }.padding(18)
+            }
+            if model.tool == .compress, result.compressions.count > 1 {
+                let total = result.compressions.reduce(Int64(0)) { $0 + $1.outputBytes }
+                Text("\(text(.batchSize)) · \(total.formatted()) B").font(.caption).monospacedDigit()
+            }
+            if model.tool == .compress,
+               let compression = result.compressions.first(where: { $0.source == model.selectedInput?.url }) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(text(.originalSize)): \(ByteCountFormatter.string(fromByteCount: compression.originalBytes, countStyle: .file))")
+                    Text("\(text(.compressedSize)): \(ByteCountFormatter.string(fromByteCount: compression.outputBytes, countStyle: .file))")
+                    Text("\(text(.sizeChange)): \(compression.changeFraction.formatted(.percent.precision(.fractionLength(1)).sign(strategy: .always(includingZero: true))))")
+                }.font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help("\(compression.originalBytes) B → \(compression.outputBytes) B")
+            }
+            if model.tool == .resize && model.options.resizeEdges.count > 1 {
+                Text(String(format: text(.exportedCount), result.outputs.count))
+                    .font(.system(size: 12, weight: .medium)).monospacedDigit()
+            }
         }
     }
 
@@ -338,7 +384,14 @@ struct ResourceToolsView: View {
                 if model.options.format == .jpeg { Text(text(.whiteBackground)).font(.system(size: 10)).foregroundStyle(.secondary) }
             }
         }
-        if model.tool == .compress || ((model.tool == .convert || model.tool == .resize) && model.options.format.isLossy) {
+        if model.tool == .compress {
+            Picker(text(.sizeMode), selection: $model.usesLimit) {
+                Text(text(.standard)).tag(false)
+                Text(text(.cappedJPEG)).tag(true)
+            }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("resource.compressMode")
+            if model.usesLimit { limitOptions }
+        }
+        if (model.tool == .compress && !model.usesLimit) || ((model.tool == .convert || model.tool == .resize) && model.options.format.isLossy) {
             VStack(spacing: 8) {
                 HStack {
                     inspectorLabel(text(.quality)); Spacer()
@@ -347,7 +400,7 @@ struct ResourceToolsView: View {
                 Slider(value: $model.options.quality, in: 0.1...1, step: 0.05).accessibilityLabel(text(.quality))
             }
         }
-        if model.tool == .compress { Text(text(.compressHint)).font(.system(size: 10)).foregroundStyle(.secondary) }
+        if model.tool == .compress && !model.usesLimit { Text(text(.compressHint)).font(.system(size: 10)).foregroundStyle(.secondary) }
         if model.tool == .resize { resizeOptions }
         if model.tool == .icons { Text(text(.iconHint)).font(.system(size: 10)).foregroundStyle(.secondary) }
         if model.tool == .removeMetadata { Text(text(.metadataHint)).font(.system(size: 11)).foregroundStyle(.secondary) }
@@ -361,6 +414,70 @@ struct ResourceToolsView: View {
                 TextField(label(.outputSize), value: $model.options.stitchEdge, format: .number.grouping(.never))
             }
         }
+    }
+
+    private var limitOptions: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                inspectorLabel(text(.cap))
+                Spacer()
+                TextField("500", text: $model.capText).frame(width: 78).monospacedDigit()
+                    .accessibilityLabel(text(.cap)).accessibilityIdentifier("resource.limitKB")
+            }
+            HStack {
+                ForEach([500, 1000, 2000], id: \.self) { kb in
+                    Button(kb == 500 ? "500 KB" : "\(kb / 1000) MB") { model.capText = String(kb) }
+                        .controlSize(.small)
+                }
+            }
+            HStack {
+                inspectorLabel(text(.floor))
+                Spacer()
+                Text("\(model.options.jpegLimit?.minimumQuality ?? 40)%").monospacedDigit()
+            }
+            Slider(value: Binding(get: { Double(model.options.jpegLimit?.minimumQuality ?? 40) },
+                                  set: { model.options.jpegLimit?.minimumQuality = Int($0.rounded()) }),
+                   in: 10...100, step: 1).accessibilityLabel(text(.floor))
+            HStack {
+                inspectorLabel(text(.optionalEdge))
+                Spacer()
+                TextField("", text: $model.edgeText).frame(width: 78).monospacedDigit()
+                    .accessibilityLabel(text(.optionalEdge)).accessibilityIdentifier("resource.limitEdge")
+            }
+            Text(text(model.invalidLimit ? .invalidCap : .capHint)).font(.caption)
+                .foregroundStyle(model.invalidLimit ? Color.red : Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var presetMenu: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Menu(text(.presets)) {
+                    ForEach(model.presets) { preset in
+                        Button(preset.name) { model.apply(preset) }
+                    }
+                    Divider()
+                    Menu(FileMintStrings.text(.remove, language: model.language)) {
+                        ForEach(model.presets) { preset in
+                            Button(preset.name) { deletingPreset = preset }
+                        }
+                    }
+                }.disabled(model.presets.isEmpty).accessibilityIdentifier("resource.presets")
+                Button(text(.savePreset)) { editingPreset = true }
+                    .disabled(model.invalidLimit || model.resizeError == .invalidOptions || model.presetError == .presetUnavailable)
+                    .accessibilityIdentifier("resource.savePreset")
+            }
+            if let key = model.presetError { Text(text(key)).font(.caption).foregroundStyle(.red) }
+        }
+        .sheet(isPresented: $editingPreset) { ExportPresetEditor(model: model) }
+        .alert(text(.deletePreset), isPresented: Binding(get: { deletingPreset != nil },
+            set: { if !$0 { deletingPreset = nil } }), presenting: deletingPreset) { preset in
+            Button(FileMintStrings.text(.remove, language: model.language), role: .destructive) {
+                model.deletePreset(preset)
+            }
+            Button(text(.cancel), role: .cancel) {}
+        } message: { preset in Text(preset.name) }
     }
 
     private var resizeOptions: some View {
@@ -420,6 +537,8 @@ struct ResourceToolsView: View {
                 if model.isRunning {
                     ProgressView(value: Double(model.completed), total: Double(max(1, model.inputs.count))).frame(width: 160)
                     Text(model.isCancelling ? text(.cancelling) : "\(text(.working)) \(model.completed)/\(model.inputs.count)")
+                } else if let remaining = (model.previous ?? model.result)?.unfinished, !remaining.isEmpty {
+                    Text(String(format: text(.retryReady), remaining.count))
                 } else {
                     Label(label(.keepOriginal), systemImage: "checkmark.shield").foregroundStyle(FileMintStyle.muted)
                 }
@@ -427,20 +546,64 @@ struct ResourceToolsView: View {
             Spacer()
             Button(text(model.isRunning ? .cancel : .close)) { model.cancel() }.keyboardShortcut(.cancelAction)
                 .buttonStyle(MintButtonStyle()).disabled(model.isCancelling || model.isSavingText)
+            if let result = model.result, model.canEditOptions, model.tool.isImageExport {
+                Button(text(result.unfinished.count == result.failures.count ? .retryFailed : .remaining)) {
+                    model.editOptions()
+                    model.run()
+                }.buttonStyle(MintButtonStyle(primary: true)).disabled(model.isPreparing)
+                    .accessibilityIdentifier("resource.retryFailed")
+            }
             if model.canRetryMetadata {
                 Button(FileMintStrings.text(.retry, language: model.language)) { model.run() }
                     .buttonStyle(MintButtonStyle(primary: true))
                     .accessibilityIdentifier("resource.retryMetadata")
             } else if model.result == nil && model.tool != .removeMetadata {
-                Button(model.tool == .ocr ? model.tool.title(model.language).replacingOccurrences(of: "…", with: "") : label(.start)) { model.run() }
+                Button(model.previous != nil ? text(.remaining) : model.tool == .ocr
+                    ? model.tool.title(model.language).replacingOccurrences(of: "…", with: "") : label(.start)) { model.run() }
                     .keyboardShortcut(.defaultAction).buttonStyle(MintButtonStyle(primary: true))
-                    .disabled(model.isRunning || model.isPreparing || model.inputs.isEmpty || model.resizeError != nil)
+                    .disabled(model.isRunning || model.isPreparing || model.inputs.isEmpty || model.resizeError != nil || model.invalidLimit)
             } else if model.tool == .ocr && model.hasText {
                 Button(text(.saveText)) { model.saveText() }.buttonStyle(MintButtonStyle(primary: true)).disabled(model.isRunning)
             } else if model.result?.canRevealOutputs == true {
                 Button(text(.showOutputs)) { model.showOutputs() }.buttonStyle(MintButtonStyle(primary: true))
             }
         }
+    }
+}
+
+private struct ExportPresetEditor: View {
+    @ObservedObject var model: ResourceToolsController
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var confirm = false
+    @State private var showError = false
+
+    private func save(replacing: Bool) {
+        if model.savePreset(name, replacing: replacing) { dismiss() }
+        else { showError = true }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(ResourceText.presetName.text(model.language)).font(.headline)
+            TextField(ResourceText.presetName.text(model.language), text: $name)
+            if showError, let key = model.presetError {
+                Text(key.text(model.language)).font(.caption).foregroundStyle(.red)
+            }
+            HStack {
+                Spacer()
+                Button(ResourceText.cancel.text(model.language)) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(FileMintStrings.text(.save, language: model.language)) {
+                    let candidate = try? ImageExportPreset(name: name, tool: model.tool, options: model.options)
+                    if model.presets.contains(where: { $0.id == candidate?.id }) { confirm = true }
+                    else { save(replacing: false) }
+                }.keyboardShortcut(.defaultAction).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }.frame(width: 320).padding(22)
+        .alert(ResourceText.overwritePreset.text(model.language), isPresented: $confirm) {
+            Button(FileMintStrings.text(.replace, language: model.language), role: .destructive) { save(replacing: true) }
+            Button(ResourceText.cancel.text(model.language), role: .cancel) {}
+        } message: { Text(name) }
     }
 }
 

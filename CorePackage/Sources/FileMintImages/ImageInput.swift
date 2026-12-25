@@ -5,15 +5,20 @@ import FileMintCore
 
 /// A regular local file selected and authorized by the user. No image is decoded
 /// while constructing Finder menus or capturing this identity.
-public struct ImageInput: Sendable {
+public struct ImageInput: Equatable, Sendable {
     public let item: FileMoveItem
     private let length: Int64
     private let modifiedSeconds: Int
     private let modifiedNanos: Int
+    private let captureError: ResourceError?
     public var url: URL { item.source }
     var encodedByteCount: Int64 { length }
 
     public static func capture(_ url: URL) throws -> Self {
+        try capture(url, expected: nil, batchExport: false)
+    }
+
+    static func capture(_ url: URL, expected: FileMoveItem?, batchExport: Bool) throws -> Self {
         let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey,
             .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
         guard values.isRegularFile == true, values.isSymbolicLink != true,
@@ -25,16 +30,35 @@ public struct ImageInput: Sendable {
               info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0 else {
             throw ResourceError.invalidSelection
         }
-        guard info.st_size > 0, info.st_size <= ResourceToolsPolicy.maximumInputBytes else { throw ResourceError.inputTooLarge }
-        return Self(item: item, length: info.st_size,
-                    modifiedSeconds: info.st_mtimespec.tv_sec, modifiedNanos: info.st_mtimespec.tv_nsec)
+        let issue: ResourceError?
+        if let expected, expected != item {
+            issue = .sourceChanged
+        } else if info.st_size <= 0 || info.st_size > ResourceToolsPolicy.maximumInputBytes {
+            issue = .inputTooLarge
+        } else {
+            issue = nil
+        }
+        if let issue, !batchExport { throw issue }
+        return Self(item: expected ?? item, length: info.st_size,
+                    modifiedSeconds: info.st_mtimespec.tv_sec, modifiedNanos: info.st_mtimespec.tv_nsec,
+                    captureError: issue)
     }
 
     public func validate() throws {
-        try item.validateIdentity()
-        let fresh = try Self.capture(url)
-        guard fresh.length == length, fresh.modifiedSeconds == modifiedSeconds,
-              fresh.modifiedNanos == modifiedNanos else { throw ResourceError.sourceChanged }
+        if let captureError { throw captureError }
+        // Reject a substituted object before opening it. Normalize only input
+        // errors here: a replaced staging file must still stop the whole job.
+        do {
+            try item.validateIdentity()
+            let fresh = try Self.capture(url)
+            guard fresh == self else { throw ResourceError.sourceChanged }
+        } catch FileMoveError.sourceChanged {
+            throw ResourceError.sourceChanged
+        } catch CocoaError.fileReadNoSuchFile {
+            throw ResourceError.sourceChanged
+        } catch CocoaError.fileNoSuchFile {
+            throw ResourceError.sourceChanged
+        }
     }
 
     func source() throws -> CGImageSource {

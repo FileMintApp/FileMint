@@ -288,6 +288,11 @@ struct ImageProcessorTests {
                                              authorizedDirectories: [selected])
             #expect(queued.failure == .destinationChanged && queued.outputs.isEmpty)
             #expect(try fm.contentsOfDirectory(atPath: output.path).isEmpty)
+            let alternate = root.appendingPathComponent("reselected", isDirectory: true)
+            try fm.createDirectory(at: alternate, withIntermediateDirectories: false)
+            let recovered = ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: alternate,
+                                               authorizedDirectories: [try ImageOutputDirectory(alternate)], retrying: queued)
+            #expect(recovered.canRevealOutputs && recovered.completed == 2 && recovered.outputs.count == 6)
 
             let second = root.appendingPathComponent("second", isDirectory: true)
             let batch = ImageProcessor.run(tool: .convert, inputs: inputs, options: options, destination: output,
@@ -304,6 +309,42 @@ struct ImageProcessorTests {
             #expect(!batch.canRevealOutputs)
             #expect(try fm.contentsOfDirectory(atPath: second.path) == ["a-convert.png"])
             #expect(try fm.contentsOfDirectory(atPath: output.path).isEmpty)
+        }
+    }
+
+    @Test("Retry keeps counts but cannot reveal a replaced directory or a substituted output")
+    func retryOutputIdentity() throws {
+        try workspace { root in
+            let fm = FileManager.default
+            let a = root.appendingPathComponent("a.png"), b = root.appendingPathComponent("b.png")
+            try fixture(a)
+            try fixture(b)
+            let inputs = try ImageProcessor.capture([a, b], tool: .resize)
+            let folder = root.appendingPathComponent("out", isDirectory: true)
+            let moved = root.appendingPathComponent("moved", isDirectory: true)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+            var options = ImageJobOptions()
+            options.resizeEdges = [20, 40]
+            let first = folder.appendingPathComponent("a-20px.png")
+            let partial = ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: folder,
+                canContinue: { !FileManager.default.fileExists(atPath: first.path) })
+            #expect(try partial.validatedOutputs() == [first])
+            try fm.moveItem(at: folder, to: moved)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+            // Even the original inode at the same path cannot authorize a new folder.
+            try fm.linkItem(at: moved.appendingPathComponent(first.lastPathComponent), to: first)
+            #expect(throws: ResourceError.destinationChanged) { try partial.validatedOutputs() }
+            try Data([7]).write(to: first, options: .atomic)
+            let retry = ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: root,
+                                            retrying: partial)
+            #expect(retry.completed == 2 && retry.failure == nil && !retry.canRevealOutputs)
+            #expect(retry.outputs.map(\.lastPathComponent) == ["a-20px.png", "a-40px.png", "b-20px.png", "b-40px.png"])
+            #expect(try Data(contentsOf: first) == Data([7]))
+            let fresh = ImageProcessor.run(tool: .convert, inputs: inputs, options: .init(), destination: root)
+            #expect(try fresh.validatedOutputs() == fresh.outputs)
+            let replaced = try #require(fresh.outputs.first)
+            try Data([8]).write(to: replaced, options: .atomic)
+            #expect(throws: ResourceError.destinationChanged) { try fresh.validatedOutputs() }
         }
     }
 
@@ -428,6 +469,17 @@ struct ImageProcessorTests {
             #expect(result.canRevealOutputs)
             #expect(try decode(first).width == 20)
             #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == ["sample-20px.png", "sample.png"])
+            #expect(result.hasPartialSizes)
+            var changed = options
+            changed.resizeEdges = [20, 50]
+            let rejected = ImageProcessor.run(tool: .resize, inputs: inputs, options: changed, destination: nil,
+                                              retrying: result)
+            #expect(rejected.failure == .invalidOptions && rejected.outputs == [first])
+            let retry = ImageProcessor.run(tool: .resize, inputs: inputs, options: options, destination: nil,
+                                           retrying: result)
+            #expect(retry.completed == 1 && retry.failure == nil && !retry.hasPartialSizes)
+            #expect(retry.outputs.map(\.lastPathComponent) == ["sample-20px.png", "sample-40px.png", "sample-80px.png"])
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).count == 4)
             #expect(try Data(contentsOf: file) == before)
         }
     }
@@ -739,9 +791,12 @@ struct ImageProcessorTests {
                 inputs: [], canContinue: { true }, publisher: publisher) { stage in
                 try stage.writeFile(stage.output) { _, handle in try handle.write(contentsOf: Data([22])) }
             }
-            #expect(output.lastPathComponent == "image 2.png")
+            #expect(output.url.lastPathComponent == "image 2.png")
+            try output.validate()
             #expect(try Data(contentsOf: original) == Data([11]))
-            #expect(try Data(contentsOf: output) == Data([22]))
+            #expect(try Data(contentsOf: output.url) == Data([22]))
+            try Data([33]).write(to: output.url, options: .atomic)
+            #expect(throws: CocoaError.self) { try output.validate() }
             #expect(throws: ResourceError.unsupportedVolume) {
                 try ImageOutput.publishStaged(in: directory, stem: "icons", suffix: "icons",
                     inputs: [], canContinue: { true }, publisher: publisher) { stage in
@@ -855,6 +910,61 @@ struct ImageProcessorTests {
             #expect(partial.completed == 1 && partial.outputs.count == 1 && partial.failure == .unsupportedImage)
             let empty = ImageProcessor.run(tool: .ocr, inputs: try ImageProcessor.capture([a]), options: ImageJobOptions(), destination: nil)
             #expect(empty.failure == nil && empty.texts == [""] && empty.completed == 1)
+        }
+    }
+
+    @Test("Batch exports isolate empty and oversized inputs before preview or decoding")
+    func exportSizeFailures() throws {
+        try workspace { root in
+            let files = ["first", "empty", "large", "last"].map { root.appendingPathComponent($0 + ".png") }
+            try fixture(files[0])
+            try fixture(files[3])
+            try Data().write(to: files[1])
+            try Data().write(to: files[2])
+            let handle = try FileHandle(forWritingTo: files[2])
+            try handle.truncate(atOffset: UInt64(ResourceToolsPolicy.maximumInputBytes) + 1)
+            try handle.close()
+            for tool in [ResourceTool.compress, .convert, .resize] {
+                let inputs = try ImageProcessor.capture(files, tool: tool)
+                for input in inputs[1...2] {
+                    #expect(throws: ResourceError.inputTooLarge) { try ImageProcessor.preview(input) }
+                }
+                let result = ImageProcessor.run(tool: tool, inputs: inputs, options: .init(), destination: nil)
+                #expect(result.completed == 2 && result.outputs.count == 2)
+                #expect(result.failures == [files[1]: .inputTooLarge, files[2]: .inputTooLarge])
+                let retry = ImageProcessor.run(tool: tool, inputs: inputs, options: .init(), destination: nil, retrying: result)
+                #expect(retry.outputs == result.outputs && retry.failures == result.failures)
+                #expect(try retry.validatedOutputs() == result.outputs)
+            }
+            #expect(throws: ResourceError.inputTooLarge) { try ImageProcessor.capture(files, tool: .stitch) }
+        }
+    }
+
+    @Test("A substituted middle source fails independently at Finder intake, run and retry")
+    func substitutedBatchInput() throws {
+        try workspace { root in
+            let files = ["first", "middle", "last"].map { root.appendingPathComponent($0 + ".png") }
+            for url in files { try fixture(url) }
+            let inputs = try ImageProcessor.capture(files, tool: .convert)
+            let expected = inputs.map(\.item)
+            let replacement = try Data(contentsOf: files[0])
+            try replacement.write(to: files[1], options: .atomic)
+            let queued = try ImageProcessor.capture(files, expected: expected, tool: .convert)
+            #expect(throws: ResourceError.sourceChanged) { try ImageProcessor.preview(queued[1]) }
+            #expect(throws: ResourceError.sourceChanged) {
+                try ImageProcessor.capture(files, expected: expected.reversed(), tool: .convert)
+            }
+            for batch in [inputs, queued] {
+                let result = ImageProcessor.run(tool: .convert, inputs: batch, options: .init(), destination: nil)
+                #expect(result.completed == 2 && result.outputs.count == 2)
+                #expect(result.failures == [files[1]: .sourceChanged])
+                #expect(result.unfinished.map(\.url) == [files[1]])
+                let retry = ImageProcessor.run(tool: .convert, inputs: batch, options: .init(), destination: nil,
+                                               retrying: result)
+                #expect(retry.failures == result.failures && retry.outputs == result.outputs)
+            }
+            #expect(try Data(contentsOf: files[1]) == replacement)
+            #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("middle-convert.png").path))
         }
     }
 

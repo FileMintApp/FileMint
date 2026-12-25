@@ -11,9 +11,36 @@ public struct ImageJobResult: Sendable {
     public var completed = 0
     public var failure: ResourceError?
     public var cancelled = false
+    public fileprivate(set) var failures: [URL: ResourceError] = [:]
+    fileprivate var batch: [ImageInput] = []
+    fileprivate var exportTool: ResourceTool?
+    fileprivate var completedSources = Set<URL>()
+    fileprivate var writtenEdges: [URL: Set<Int>] = [:]
+    fileprivate var resizeOptions: ImageJobOptions?
+    fileprivate var publications: [ImageOutput.Publication] = []
+    fileprivate var staleDestination = false
+
+    fileprivate mutating func record(_ publication: ImageOutput.Publication) {
+        outputs.append(publication.url)
+        if exportTool != nil { publications.append(publication) }
+    }
+
+    /// Run on a worker, never while rendering the SwiftUI button.
+    public func validatedOutputs() throws -> [URL] {
+        guard canRevealOutputs else { throw ResourceError.destinationChanged }
+        if exportTool != nil {
+            guard publications.map(\.url) == outputs else { throw ResourceError.destinationChanged }
+            for publication in publications { try publication.validate() }
+        }
+        return outputs
+    }
+
+    public var hasPartialSizes: Bool { !writtenEdges.isEmpty }
+    public var unfinished: [ImageInput] { batch.filter { !completedSources.contains($0.url) } }
+
     /// Keep published paths for progress and replay prevention. Once a
     /// directory changes, those paths can point at unrelated files in Finder.
-    public var canRevealOutputs: Bool { !outputs.isEmpty && failure != .destinationChanged }
+    public var canRevealOutputs: Bool { !outputs.isEmpty && !staleDestination && failure != .destinationChanged }
     public init() {}
 }
 
@@ -28,12 +55,19 @@ public enum ImageProcessor {
         return ImageOutputFormat.allCases.filter { identifiers.contains($0.identifier) }
     }
 
-    public static func capture(_ urls: [URL], expected: [FileMoveItem]? = nil) throws -> [ImageInput] {
+    public static func capture(_ urls: [URL], expected: [FileMoveItem]? = nil,
+                               tool: ResourceTool? = nil) throws -> [ImageInput] {
         guard (1...ResourceToolsPolicy.maximumItems).contains(urls.count),
               Set(urls.map(\.standardizedFileURL)).count == urls.count else { throw ResourceError.invalidSelection }
-        let inputs = try urls.map(ImageInput.capture)
-        if let expected, inputs.map(\.item) != expected { throw ResourceError.sourceChanged }
-        return inputs
+        if let expected, expected.map(\.source) != urls.map(\.standardizedFileURL) {
+            throw ResourceError.sourceChanged
+        }
+        // Keep per-item errors in the original order. Both preview and export
+        // validate before opening the file. Other tools stay strict.
+        let batchExport = urls.count > 1 && tool?.isImageExport == true
+        return try urls.enumerated().map { index, url in
+            try ImageInput.capture(url, expected: expected?[index], batchExport: batchExport)
+        }
     }
 
     public static func preview(_ input: ImageInput) throws -> Data {
@@ -57,12 +91,30 @@ public enum ImageProcessor {
 
     public static func run(tool: ResourceTool, inputs: [ImageInput], options: ImageJobOptions,
                            destination: URL?, authorizedDirectories: [ImageOutputDirectory]? = nil,
+                           retrying previous: ImageJobResult? = nil,
                            canContinue: @Sendable () -> Bool = { true },
                            progress: @Sendable (Int) -> Void = { _ in }) -> ImageJobResult {
-        var result = ImageJobResult()
+        var result = previous ?? ImageJobResult()
         do {
             try options.validate(for: tool)
             guard (1...ResourceToolsPolicy.maximumItems).contains(inputs.count) else { throw ResourceError.invalidSelection }
+            if let previous {
+                guard tool.isImageExport, previous.exportTool == tool, previous.batch == inputs,
+                      !previous.unfinished.isEmpty,
+                      !previous.hasPartialSizes || previous.resizeOptions == options else {
+                    throw ResourceError.invalidOptions
+                }
+                if previous.canRevealOutputs, (try? previous.validatedOutputs()) == nil {
+                    result.staleDestination = true
+                }
+                result.failure = nil
+                result.cancelled = false
+            } else if tool.isImageExport {
+                result.batch = inputs
+                result.exportTool = tool
+            }
+            let inputs = previous?.unfinished ?? inputs
+            if tool == .resize { result.resizeOptions = options }
             try Task.checkCancellation()
             let directories = try outputDirectories(for: tool, inputs: inputs, destination: destination,
                                                     authorized: authorizedDirectories)
@@ -72,47 +124,63 @@ public enum ImageProcessor {
                     try stitch(inputs, options: options, destination: directories[0],
                                canContinue: canContinue)
                 }
-                result.outputs = [output]
+                result.record(output)
                 result.completed = inputs.count
                 progress(result.completed)
                 return result
             }
+            let alreadyCompleted = result.completed
             var totalTextBytes = 0
             for (index, input) in inputs.enumerated() {
                 try Task.checkCancellation()
                 guard canContinue() else { throw ResourceError.disabled }
-                try autoreleasepool {
-                    if tool == .ocr {
-                        let text = try recognize(input)
-                        guard text.utf8.count <= 1_048_576, totalTextBytes + text.utf8.count <= 4_194_304 else {
-                            throw ResourceError.textTooLarge
+                result.failures[input.url] = nil
+                do {
+                    try autoreleasepool {
+                        if tool == .ocr {
+                            let text = try recognize(input)
+                            guard text.utf8.count <= 1_048_576, totalTextBytes + text.utf8.count <= 4_194_304 else {
+                                throw ResourceError.textTooLarge
+                            }
+                            try Task.checkCancellation()
+                            guard canContinue() else { throw ResourceError.disabled }
+                            try input.validate()
+                            totalTextBytes += text.utf8.count
+                            result.texts.append(text)
+                        } else if tool == .resize {
+                            try resize(input, options: options, directory: directories[index],
+                                       canContinue: canContinue, result: &result)
+                        } else if tool == .compress {
+                            let compression = try ImageCompressionEngine.compress(input, options: options,
+                                in: directories[index], canContinue: canContinue)
+                            result.record(compression.publication)
+                            result.compressions.append(compression)
+                        } else {
+                            let output = try process(input, tool: tool, options: options, directory: directories[index],
+                                                     canContinue: canContinue)
+                            result.record(output)
                         }
-                        try Task.checkCancellation()
-                        guard canContinue() else { throw ResourceError.disabled }
-                        try input.validate()
-                        totalTextBytes += text.utf8.count
-                        result.texts.append(text)
-                    } else if tool == .resize {
-                        try resize(input, options: options, directory: directories[index],
-                                   canContinue: canContinue, outputs: &result.outputs)
-                    } else if tool == .compress {
-                        let compression = try ImageCompressionEngine.compress(input, quality: options.quality,
-                            in: directories[index], canContinue: canContinue)
-                        result.outputs.append(compression.output)
-                        result.compressions.append(compression)
-                    } else {
-                        let output = try process(input, tool: tool, options: options, directory: directories[index],
-                                                 canContinue: canContinue)
-                        result.outputs.append(output)
+                    }
+                } catch let error as ResourceError where tool.isImageExport {
+                    result.failures[input.url] = error
+                    switch error {
+                    case .sizeLimitUnreachable, .unsupportedImage, .multipleFrames, .dimensionsTooLarge,
+                         .encodingFailed, .unsupportedOutput, .inputTooLarge, .sourceChanged:
+                        if result.failure == nil { result.failure = error }
+                        progress(alreadyCompleted + index + 1)
+                        continue
+                    default: throw error
                     }
                 }
+                if tool.isImageExport { result.completedSources.insert(input.url) }
                 result.completed += 1
-                progress(result.completed)
+                progress(alreadyCompleted + index + 1)
             }
         } catch is CancellationError {
             result.cancelled = true
         } catch {
             result.failure = (error as? ResourceError) ?? (error is FileMoveError ? .sourceChanged : .failed)
+            if result.failure == .destinationChanged && !result.outputs.isEmpty { result.staleDestination = true }
         }
         return result
     }
@@ -150,11 +218,11 @@ public enum ImageProcessor {
         guard canContinue() else { throw ResourceError.disabled }
         return try ImageOutput.publishStaged(in: directory, stem: stem, suffix: "txt", inputs: [], canContinue: canContinue) { stage in
             try stage.writeFile(stage.output) { _, handle in try handle.write(contentsOf: Data(text.utf8)) }
-        }
+        }.url
     }
 
     private static func resize(_ input: ImageInput, options: ImageJobOptions, directory: ImageOutputDirectory,
-                               canContinue: @Sendable () -> Bool, outputs: inout [URL]) throws {
+                               canContinue: @Sendable () -> Bool, result: inout ImageJobResult) throws {
         guard writableFormats.contains(options.format) else { throw ResourceError.unsupportedOutput }
         let source = try input.source()
         let edges = try options.resizeTargets(for: ImageInput.dimensions(source)) { edge in
@@ -163,7 +231,7 @@ public enum ImageProcessor {
             }
         }
         let original = input.url.deletingPathExtension().lastPathComponent
-        for edge in edges {
+        for edge in edges where result.writtenEdges[input.url]?.contains(edge) != true {
             try Task.checkCancellation()
             guard canContinue() else { throw ResourceError.disabled }
             let output = try autoreleasepool {
@@ -175,12 +243,14 @@ public enum ImageProcessor {
                     try ImageOutput.encode(image, format: options.format, quality: options.quality, to: file)
                 }
             }
-            outputs.append(output)
+            result.record(output)
+            result.writtenEdges[input.url, default: []].insert(edge)
         }
+        result.writtenEdges[input.url] = nil
     }
 
     private static func process(_ input: ImageInput, tool: ResourceTool, options: ImageJobOptions,
-                                directory: ImageOutputDirectory, canContinue: @Sendable () -> Bool) throws -> URL {
+                                directory: ImageOutputDirectory, canContinue: @Sendable () -> Bool) throws -> ImageOutput.Publication {
         if tool == .removeMetadata {
             return try ImageMetadataCleaner.clean(input, in: directory, canContinue: canContinue)
         }
@@ -234,7 +304,7 @@ public enum ImageProcessor {
     }
 
     private static func stitch(_ inputs: [ImageInput], options: ImageJobOptions, destination: ImageOutputDirectory,
-                               canContinue: @Sendable () -> Bool) throws -> URL {
+                               canContinue: @Sendable () -> Bool) throws -> ImageOutput.Publication {
         let dimensions = try inputs.map { input in
             try Task.checkCancellation()
             return try autoreleasepool { try ImageInput.dimensions(input.source()) }

@@ -85,8 +85,33 @@ Load for: Resource Tools menus, image processing, icon generation, stitching and
   never silently lower quality, resize or quantize PNG/TIFF to meet a byte target.
   Every successfully encoded result is published, including equal-size or larger
   results. Show actual original/output byte sizes and signed size change; size
-  comparison is informational and never a publication gate. No target-byte search.
+  comparison is informational and never a publication gate in this default mode.
   Other tools and previews retain their existing system implementation.
+- Optional JPEG size limit in Compress: explicitly convert supported inputs
+  to white-backed sRGB JPEG copies. Set a per-image cap of 1–65536 decimal KB
+  (1000 bytes each), minimum quality 10–100%, and optionally a single longest
+  edge (1–16384 px, no enlargement). Use bounded Image I/O quality trials on
+  the same normalized pixels. Verify the actual staged size before publication.
+  Never silently shrink, go below the floor or publish an over-limit copy.
+  Report an unmet cap per input, plus actual individual and total output sizes.
+- Personal export presets: Compress, Convert and Resize each offer named,
+  editable settings. Save only the active options, never inputs, destinations,
+  history or grants. Reuse the private versioned preset-file safeguards. Keep
+  at most 32 per tool with unique case-insensitive trimmed single-line names
+  (1–128 UTF-8 bytes). Confirm replacement/deletion, keep manual work available
+  on store failure, and never auto-apply or execute a saved preset.
+- For those three exports, continue past isolated image failures and show
+  per-item errors. In a batch, reject empty, oversized and replaced originals
+  individually before decoding. Stop on cancellation, authorization or
+  destination failures.
+  Explicit retry within the panel rechecks only unfinished inputs against
+  captured identities and current policy. Keep previous outputs and counts.
+  Retain published file and directory identities for the panel lifetime.
+  Check prior outputs on retry and again before revealing them in Finder.
+  Suppress reveal if any identity no longer matches, without replaying exports.
+  Skip completed resize edges and freeze the recipe when a source is partially
+  exported. Allow adjusting options for wholly failed inputs. Do not persist
+  retry state or automatically resume after cancellation.
 - Resize: longest edge in pixels, preserving aspect ratio without enlargement;
   decode via Image I/O downsampling. User explicitly chooses output format.
   Accept one to five distinct integer edges (1–16,384 px), separated by commas

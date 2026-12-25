@@ -10,6 +10,9 @@ public enum ResourceText: Sendable {
     case sizeSets, webSizes, thumbnailSizes, singleSize, sizeHint, invalidSizes, selectedEdges, exportedCount
     case metadataHint, metadataDetail
     case originalSize, compressedSize, sizeChange
+    case sizeMode, standard, cappedJPEG, cap, floor, capHint, invalidCap, optionalEdge
+    case presets, savePreset, presetName, deletePreset, overwritePreset, presetUnavailable, nameHint, presetFull
+    case retryFailed, remaining, batchSize, adjustRetry, partialSizes, failedCount, retryReady, outputsChanged
 
     public func text(_ language: AppLanguage) -> String {
         let pair: (String, String) = switch self {
@@ -40,6 +43,30 @@ public enum ResourceText: Sendable {
         case .cancelling: ("Cancelling after the current operation…", "正在取消，等待当前操作结束…")
         case .whiteBackground: ("JPEG fills transparent areas with white.", "转为 JPEG 时，透明区域填充白色。")
         case .compressHint: ("Keeps format and dimensions. Quality affects JPEG/HEIC only; PNG/TIFF use lossless compression.", "保留格式与尺寸。质量仅影响 JPEG/HEIC；PNG/TIFF 使用无损压缩。")
+        case .sizeMode: ("Compression mode", "压缩方式")
+        case .standard: ("Original format", "保留格式")
+        case .cappedJPEG: ("Limit JPEG size", "指定大小 JPEG")
+        case .cap: ("Per image (KB)", "每张上限（KB）")
+        case .floor: ("Minimum quality", "最低画质")
+        case .capHint: ("1 KB = 1,000 bytes. Images over the limit are skipped. Transparent areas turn white.", "1 KB = 1000 字节。超限不导出，透明区域填充白色。")
+        case .invalidCap: ("Enter 1–65536 KB and an optional edge of 1–16384 px.", "上限为 1–65536 KB，长边可留空或填 1–16384 像素。")
+        case .optionalEdge: ("Max edge in px (optional)", "最长边像素（可留空）")
+        case .presets: ("My presets", "个人预设")
+        case .savePreset: ("Save preset…", "保存预设…")
+        case .presetName: ("Preset name", "预设名称")
+        case .deletePreset: ("Delete preset?", "删除这个预设？")
+        case .overwritePreset: ("Replace this preset?", "覆盖同名预设？")
+        case .presetUnavailable: ("Presets unavailable. Reopen the tool to reload.", "预设不可用，请重新打开工具载入。")
+        case .nameHint: ("Use a single line of 1–128 UTF-8 bytes.", "名称须为单行，长度为 1–128 个 UTF-8 字节。")
+        case .presetFull: ("Up to 32 presets per tool.", "每个工具最多保存 32 个预设。")
+        case .retryFailed: ("Retry failed", "重试失败项")
+        case .remaining: ("Retry unfinished", "重试未完成项")
+        case .batchSize: ("Total output", "输出合计")
+        case .adjustRetry: ("Adjust before retry", "调整参数后重试")
+        case .partialSizes: ("Only missing sizes will be exported. Settings are locked.", "仅补齐缺失尺寸，原导出参数已锁定。")
+        case .failedCount: ("Failed: %d", "失败 %d 张")
+        case .retryReady: ("Remaining: %d", "待处理 %d 张")
+        case .outputsChanged: ("Some outputs changed or are unavailable. Check the output folders.", "部分输出文件已变化或无法访问，请检查输出文件夹。")
         case .originalSize: ("Original size", "原始体积")
         case .compressedSize: ("Output size", "输出体积")
         case .sizeChange: ("Size change", "体积变化")
@@ -75,6 +102,7 @@ public enum ResourceText: Sendable {
 extension ResourceError {
     public func message(_ language: AppLanguage) -> String {
         let pair: (String, String) = switch self {
+        case .sizeLimitUnreachable: ("Cannot fit at minimum quality. Raise the limit or reduce quality or dimensions.", "最低画质下仍超限。请提高体积上限，或降低最低画质、缩短长边。")
         case .invalidSelection: ("Select regular local images, already downloaded, without links or duplicates.", "请选择已下载的本地普通图片，不包含链接或重复项目。")
         case .unsupportedImage: ("This image is unsupported. Use a standard-color JPEG, PNG, HEIC, TIFF, BMP or static GIF.", "图片不受支持，请使用普通色彩的 JPEG、PNG、HEIC、TIFF、BMP 或静态 GIF。")
         case .multipleFrames: ("Animated and multi-frame images are not supported.", "暂不支持动画或多帧图片。")

@@ -37,6 +37,24 @@ public struct ImageOutputDirectory: Sendable {
 }
 
 enum ImageOutput {
+    /// Exclusive rename and link preserve the staged identity. A copy has a
+    /// different identity supplied by the publisher's open file descriptor.
+    struct Publication: Sendable {
+        let url: URL
+        let directory: ImageOutputDirectory
+        let staged: BatchRenameIdentity
+        let copy: CreatedFileIdentity?
+
+        func validate() throws {
+            try directory.validate()
+            if let copy {
+                try copy.validate(url)
+            } else if try BatchRenameIdentity.path(url) != staged {
+                throw ResourceError.destinationChanged
+            }
+        }
+    }
+
     static func context(width: Int, height: Int, white: Bool = false) throws -> CGContext {
         try ImageDimensions(width: width, height: height).validate()
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -67,7 +85,7 @@ enum ImageOutput {
     /// Encoders see only a private staging path. Directory exports always
     /// require exclusive rename, even on volumes supporting file copies.
     static func publish(in directory: ImageOutputDirectory, stem: String, suffix: String, inputs: [ImageInput],
-                        canContinue: @Sendable () -> Bool, writer: (URL) throws -> Void) throws -> URL {
+                        canContinue: @Sendable () -> Bool, writer: (URL) throws -> Void) throws -> Publication {
         try publishStaged(in: directory, stem: stem, suffix: suffix, inputs: inputs, canContinue: canContinue) { stage in
             try stage.writeFile(stage.output) { url, _ in try writer(url) }
         }
@@ -173,7 +191,7 @@ enum ImageOutput {
 
     static func publishStaged(in directory: ImageOutputDirectory, stem: String, suffix: String, inputs: [ImageInput],
                               canContinue: @Sendable () -> Bool, publisher: StagedFilePublisher = .init(),
-                              writer: (Stage) throws -> Void) throws -> URL {
+                              writer: (Stage) throws -> Void) throws -> Publication {
         let parent = try directory.openParent()
         let stage = try Stage(in: parent)
         defer { stage.cleanup(in: parent) }
@@ -189,8 +207,9 @@ enum ImageOutput {
             let name = ResourceToolsPolicy.outputName(stem: stem, suffix: suffix, number: number)
             guard !name.contains("/"), !name.contains("\0") else { throw ResourceError.invalidOptions }
             do {
-                try publisher.publish("output", in: stage.folder.fd, expected: expected, to: name, in: parent.fd)
-                return directory.url.appendingPathComponent(name)
+                let copy = try publisher.publish("output", in: stage.folder.fd, expected: expected, to: name, in: parent.fd)
+                return Publication(url: directory.url.appendingPathComponent(name), directory: directory,
+                                   staged: expected, copy: copy)
             } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == EEXIST {
                 continue
             } catch PublicationFailure.incomplete { throw ResourceError.incompleteOutput }

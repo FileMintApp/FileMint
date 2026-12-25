@@ -328,6 +328,12 @@ owns the operation behavior and private-state format/limits.
   A missing library is empty. Unavailable presets leave manual editing, built-in
   examples, list mode, recovery and undo usable.
 
+## Image export lifecycle
+
+- Load [personal image export presets](resource-tools.md#actions) only for a
+  matching export panel. Keep the library independent of settings and backups.
+  Missing presets leave the standard tool defaults intact.
+
 ## Optional creation features and template recovery
 
 - Creation Behavior retains basic reveal settings and adds independent Create and
