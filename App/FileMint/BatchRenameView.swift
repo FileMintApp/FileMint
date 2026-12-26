@@ -217,6 +217,7 @@ struct BatchRenameView: View {
         let key: BatchRenameText
         switch kind {
         case .replace, .delete: key = .search
+        case .removeCharacters: key = .removalCount
         case .prepend, .append: key = .text
         case .numbering: key = .start
         case .uppercase, .lowercase: return
@@ -256,6 +257,17 @@ struct BatchRenameView: View {
                 if rule.kind == .replace { field(.replacement, rule: rule, path: \.replacement) }
             case .prepend, .append:
                 field(.text, rule: rule, path: \.text)
+            case .removeCharacters:
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        fieldLabel(.removalEdge)
+                        Picker(model.text(.removalEdge), selection: binding(rule, \.removalEdge)) {
+                            Text(model.text(.fromStart)).tag(BatchRenameRule.Edge.start)
+                            Text(model.text(.fromEnd)).tag(BatchRenameRule.Edge.end)
+                        }.labelsHidden().tint(.primary)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    field(.removalCount, rule: rule, path: \.removalCount).frame(width: 78)
+                }
             case .numbering:
                 numbering(rule)
             case .uppercase, .lowercase:

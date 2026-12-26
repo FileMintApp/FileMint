@@ -129,6 +129,7 @@ final class FileDrawerModel: ObservableObject {
         }
     }
     var entries: [FileDrawerEntry] { searchIndex?.all.entries ?? [] }
+    var suggestedExtensions: [String] { searchIndex?.suggestedExtensions ?? [] }
     @Published var selection: Set<URL> = [] {
         didSet {
             if selection != oldValue {
@@ -1367,6 +1368,11 @@ extension FileDrawerModel {
         guard collectionAvailable else { return }
         collection.remove { $0.id == id }
         message = nil
+    }
+
+    func sortCollection(_ sort: FileDrawerCollectionSort) {
+        guard collectionAvailable, !collection.items.isEmpty, collection.sort != sort else { return }
+        collection.order(by: sort)
     }
 
     func finishCollectionCopy(_ completed: [URL]) {

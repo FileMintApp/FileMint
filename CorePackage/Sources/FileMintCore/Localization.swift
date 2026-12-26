@@ -32,7 +32,7 @@ public enum AppLanguage: String, Codable, CaseIterable, Identifiable, Sendable {
 public enum FileMintTextKey: String, CaseIterable, Sendable {
     case pasteImageFile, clipboardImageHint, clipboardImageUnsupported, clipboardImageTooLarge, clipboardImageFailed
     case newFileFromClipboard, clipboardTextUnsupported, clipboardTextTooLarge
-    case imagePreview, imageFileName
+    case imagePreview, imageFileName, clipboardJPEGHint, clipboardJPEGFailed
     case defaultFileName, defaultTemplate, makeDefaultTemplate, selectedTemplate, noTemplate
     case importDocumentTemplate, documentTemplate, documentTemplateHint, documentUnsupported, builtInDocumentUnavailable
     case documentTooLarge, documentInvalid, documentUnavailable, documentImportFailed, documentDraftEdited
@@ -87,6 +87,8 @@ public enum FileMintTextKey: String, CaseIterable, Sendable {
     case moveHereMenuPosition
     case copyNamesSettingsHint
     case copyPathsSettingsHint
+    case copyPathFormat, copyFullPath, copyTerminalArguments, copyFileURL
+    case copyFullPathHint, copyTerminalArgumentsHint, copyFileURLHint
     case copyContentsSettingsHint
     case scanQRCode, scanQRCodeHint
     case moveSettingsHint
@@ -313,7 +315,9 @@ public enum FileMintStrings {
         .newFileFromClipboard: ("New File from Clipboard…", "从剪贴板新建…"),
         .clipboardTextUnsupported: ("Copy one text item, then try again. Copied files and images are not text drafts.", "请先拷贝一段文本再试。文件和图片不会转成文本草稿。"),
         .clipboardTextTooLarge: ("Use text up to 8 MB in UTF-8.", "文本的 UTF-8 大小不能超过 8 MB。"),
-        .clipboardImageHint: ("Save the copied image as PNG. Existing files get a new numbered name.", "将拷贝的图片保存为 PNG。同名时自动编号。"),
+        .clipboardImageHint: ("PNG keeps transparency. Duplicate names are numbered.", "PNG 保留透明区域。同名时自动编号。"),
+        .clipboardJPEGHint: ("JPEG fills transparent areas with white. Duplicate names are numbered.", "JPEG 将透明区域填充为白色。同名时自动编号。"),
+        .clipboardJPEGFailed: ("Couldn’t create the JPEG. Try again or choose PNG.", "无法生成 JPEG。请重试或改用 PNG。"),
         .clipboardImageUnsupported: ("Copy one screenshot or image, then try again. File references and animated images are not supported.", "请先拷贝一张截图或图片，再试一次。暂不支持文件引用或动画图片。"),
         .clipboardImageTooLarge: ("Use an image up to 16 million pixels, 16,384 pixels per side and 64 MB.", "请选择不超过 1600 万像素、单边 16384 像素、64 MB 的图片。"),
         .clipboardImageFailed: ("The image could not be converted to PNG. Copy it again and retry.", "图片无法转换为 PNG，请重新拷贝后再试。"),
@@ -386,7 +390,14 @@ public enum FileMintStrings {
         .toolMainMenu: ("Main menu", "一级菜单"),
         .moveHereMenuPosition: ("“Move Here” menu location", "「移到此处」菜单位置"),
         .copyNamesSettingsHint: ("Includes extensions, one item per line.", "包含文件后缀，多选时每项一行。"),
-        .copyPathsSettingsHint: ("Copies full paths, one item per line; on empty space, copies the current folder path.", "拷贝完整路径，多选时每项一行；空白处右键则拷贝当前文件夹路径。"),
+        .copyPathsSettingsHint: ("Copy selected paths, or right-click empty space to copy the current folder’s path.", "拷贝所选项目的路径。在空白处右键可拷贝当前文件夹路径。"),
+        .copyPathFormat: ("Path Format", "路径格式"),
+        .copyFullPath: ("Full Path", "完整路径"),
+        .copyTerminalArguments: ("Terminal Arguments", "终端参数"),
+        .copyFileURL: ("File URL", "文件 URL"),
+        .copyFullPathHint: ("One path per line, with spaces preserved.", "每行一个路径，保留空格。"),
+        .copyTerminalArgumentsHint: ("Paste after a zsh or bash command. Each path is quoted separately.", "粘贴到 zsh 或 bash 命令后。每个路径单独加引号，路径之间用空格分隔。"),
+        .copyFileURLHint: ("One file:// URL per line, with spaces encoded as %20.", "每行一个 file:// 地址，空格编码为 %20。"),
         .copyContentsSettingsHint: ("Copies one code/text file or RTF with basic text and styles. Advanced RTF content is unsupported. Up to 8 MiB.", "无需打开文件，完整拷贝单个代码、文本或含基础文字和样式的 RTF；不支持复杂 RTF 内容，上限 8 MiB。"),
         .moveSettingsHint: ("Select items, then right-click their destination. Across volumes, originals stay in the source volume’s Trash and use space until it is emptied.", "先选择项目，再右键目标文件夹。跨卷移动会把原件保留在源卷的废纸篓中，清空废纸篓后释放空间。"),
         .deleteSettingsHint: ("Bypasses Trash. Deletion cannot be undone.", "不经过废纸篓，删除后无法撤销。"),
@@ -429,7 +440,7 @@ public enum FileMintStrings {
         .copyFileContents: ("Copy File Contents", "拷贝文件内容"),
         .scanQRCode: ("Scan QR Code", "扫描二维码"),
         .scanQRCodeHint: ("Scan selected images locally and copy individual results. Links never open automatically.", "在本机识别所选图片中的二维码，可逐条拷贝结果，不会自动打开链接。"),
-        .copyItemsHint: ("Names include extensions. Multiple selected items are copied one per line. An empty tools menu is hidden.", "名称包含后缀。多选时每个项目占一行；没有启用的子功能时隐藏工具菜单。"),
+        .copyItemsHint: ("Names include extensions. Paths use the selected format. An empty tools menu is hidden.", "名称包含后缀，路径按所选格式拷贝。没有启用的子功能时隐藏工具菜单。"),
         .fileToolsErrorTitle: ("File & Folder Tools", "文件（夹）工具"),
         .clipboardWriteFailed: ("Could not write to the clipboard. Please try again.", "无法写入剪贴板，请重试。"),
         .moveItems: ("Move File / Folder", "移动文件（夹）"),

@@ -41,7 +41,7 @@ swiftc -swift-version 6 -parse-as-library -target "arm64-apple-macos13.0" -D OPE
   scripts/open_with_smoke.swift "${OPEN_WITH_LINK[@]}" \
   -o "$OPEN_WITH_RECEIVER/Contents/MacOS/OpenWithReceiver"
 codesign --force --sign - --timestamp=none "$OPEN_WITH_RECEIVER"
-swiftc -swift-version 6 -parse-as-library -target "arm64-apple-macos13.0" \
+swiftc -swift-version 6 -parse-as-library -D FILEMINT_NATIVE_QA scripts/native_qa_display.swift -target "arm64-apple-macos13.0" \
   App/FileMint/DesignSystem.swift App/FileMint/ResourceToolsController.swift App/FileMint/ResourceToolsView.swift \
   App/FileMint/MenuIconControl.swift App/FileMint/SystemSymbolCatalog.swift scripts/native_qa_preferences.swift \
   App/FileMint/PlainTextEditor.swift SharedUI/CustomFileSavePanelController.swift SharedUI/FolderAccess.swift SharedUI/ExternalDraftPresentation.swift \

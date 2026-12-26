@@ -43,6 +43,28 @@ struct FileToolsTests {
         #expect(FileToolsPolicy.availableTools(selection: files, isItemMenu: true, preferences: value).isEmpty)
     }
 
+    @Test("path format migrates independently and survives disabled tools and settings round trips")
+    func pathFormatPreferences() throws {
+        #expect(FileToolsPreferences().copyPathFormat == .fullPath)
+        for json in [#"{"isEnabled":true,"copyPaths":false}"#,
+                     #"{"isEnabled":true,"copyPaths":false,"copyPathFormat":"unknown"}"#,
+                     #"{"isEnabled":true,"copyPaths":false,"copyPathFormat":true}"#] {
+            let tools = try JSONDecoder().decode(FileToolsPreferences.self, from: Data(json.utf8))
+            #expect(tools.copyPathFormat == .fullPath)
+            #expect(tools.isEnabled && !tools.copyPaths)
+        }
+        for format in FilePathCopyFormat.allCases {
+            var original = enabledPreferences()
+            original.fileTools.copyPathFormat = format
+            original.fileTools.copyPaths = false
+            original.fileTools.isEnabled = false
+            var restored = try JSONDecoder().decode(FileMintPreferences.self, from: JSONEncoder().encode(original))
+            restored.fileTools.isEnabled = true
+            restored.fileTools.setEnabled(true, for: .copyPaths)
+            #expect(restored.fileTools.copyPathFormat == format)
+        }
+    }
+
     @Test("selection tools require a whole valid item-menu selection in scope")
     func menuScope() {
         let value = enabledPreferences()
@@ -51,6 +73,7 @@ struct FileToolsTests {
         #expect(FileToolsPolicy.availableTools(selection: [item], isItemMenu: false, preferences: value).isEmpty)
         #expect(FileToolsPolicy.availableTools(selection: [], isItemMenu: true, preferences: value).isEmpty)
         for other in [URL(fileURLWithPath: "/Users/example/Work-Other/a.txt"),
+                      URL(string: "file://server/Users/example/Work/a.txt")!,
                       URL(string: "https://example.com/a.txt")!] {
             #expect(FileToolsPolicy.availableTools(selection: [item, other], isItemMenu: true, preferences: value).isEmpty)
         }
@@ -87,6 +110,7 @@ struct FileToolsTests {
         #expect(FileToolsPolicy.target(directory: root, selection: [item],
             isItemMenu: true, isContainer: false) == .selection([item]))
         for directory in [URL(fileURLWithPath: "/Users/example/Work-Other", isDirectory: true),
+                          URL(string: "file://server/Users/example/Work")!,
                           URL(string: "https://example.com/Work/")!] {
             #expect(FileToolsPolicy.availableTools(target: .directory(directory), preferences: value).isEmpty)
         }
@@ -141,6 +165,42 @@ struct FileToolsTests {
         #expect(FileToolsPolicy.clipboardText(for: .copyPaths, selection: items) == "/Users/example/Work/说明 文档.tar.gz\n/Users/example/Work/资料 % 🪴")
     }
 
+    @Test("terminal arguments stay on one line and preserve quoting, control characters and Unicode")
+    func terminalPaths() {
+        let folder = root.appendingPathComponent("王's Photos", isDirectory: true)
+        let file = root.appendingPathComponent("$(example) $HOME * \\n\t\n\r\u{1b}0 👩‍💻.txt", isDirectory: false)
+        let target = FileToolTarget.selection([folder, file])
+        let arguments = FileToolsPolicy.clipboardText(for: .copyPaths, target: target, pathFormat: .terminalArguments)
+        #expect(arguments == #"$'/Users/example/Work/王\x27s Photos' $'/Users/example/Work/$(example) $HOME * \\n\t\n\r\x1b0 👩‍💻.txt'"#)
+        #expect(FileToolsPolicy.clipboardText(for: .copyPaths, target: .directory(folder), pathFormat: .terminalArguments)
+            == #"$'/Users/example/Work/王\x27s Photos'"#)
+        let history = root.appendingPathComponent("'!!a \"!#\"", isDirectory: false)
+        #expect(FileToolsPolicy.clipboardText(for: .copyPaths, selection: [history], pathFormat: .terminalArguments)
+            == #"$'/Users/example/Work/\x27\x21\x21a "\x21#"'"#)
+        let combining = root.appendingPathComponent("'\u{301}\u{2028}\u{2029}", isDirectory: false)
+        #expect(FileToolsPolicy.clipboardText(for: .copyPaths, selection: [combining], pathFormat: .terminalArguments)
+            == "$'/Users/example/Work/\\x27\u{301}\\xe2\\x80\\xa8\\xe2\\x80\\xa9'")
+    }
+
+    @Test("file URLs encode path characters once and Copy Names ignores the path format")
+    func fileURLPaths() {
+        let folder = root.appendingPathComponent("资料 %", isDirectory: true)
+        let file = root.appendingPathComponent("A#1? 100%20.txt", isDirectory: false)
+        let target = FileToolTarget.selection([file, folder])
+        #expect(FileToolsPolicy.clipboardText(for: .copyPaths, target: target, pathFormat: .fileURL)
+            == "file:///Users/example/Work/A%231%3F%20100%2520.txt\nfile:///Users/example/Work/%E8%B5%84%E6%96%99%20%25/")
+        #expect(FileToolsPolicy.clipboardText(for: .copyPaths, target: .directory(folder), pathFormat: .fileURL)
+            == "file:///Users/example/Work/%E8%B5%84%E6%96%99%20%25/")
+        let lineBreak = root.appendingPathComponent("line\nbreak.txt", isDirectory: false)
+        #expect(FileToolsPolicy.clipboardText(for: .copyPaths, selection: [lineBreak], pathFormat: .fileURL)
+            == "file:///Users/example/Work/line%0Abreak.txt")
+        for format in FilePathCopyFormat.allCases {
+            #expect(FileToolsPolicy.clipboardText(for: .copyNames, target: target, pathFormat: format)
+                == "A#1? 100%20.txt\n资料 %")
+            #expect(FileToolsPolicy.clipboardText(for: .copyNames, target: .directory(folder), pathFormat: format) == nil)
+        }
+    }
+
     @Test("overlapping menus retain their captured selections and disabled actions are rejected")
     func capturedActions() throws {
         var registry = FileMenuActionRegistry()
@@ -165,7 +225,8 @@ struct FileToolsTests {
         #expect(FileMintStrings.text(.fileTools, language: .chinese) == "文件（夹）工具")
         #expect(FileMintStrings.text(.copyItemNames, language: .chinese) == "拷贝文件（夹）名称")
         for key in [FileMintTextKey.fileTools, .enableFileTools, .fileToolsHint, .copyItemNames,
-                    .copyItemPaths, .copyItemsHint, .fileToolsOffHint, .clipboardWriteFailed, .extensions] {
+                    .copyItemPaths, .copyItemsHint, .fileToolsOffHint, .clipboardWriteFailed, .extensions,
+                    .copyPathFormat] + FilePathCopyFormat.allCases.flatMap({ [$0.title, $0.hint] }) {
             #expect(FileMintStrings.text(key, language: .english) != key.rawValue)
             #expect(FileMintStrings.text(key, language: .english) != FileMintStrings.text(key, language: .chinese))
         }

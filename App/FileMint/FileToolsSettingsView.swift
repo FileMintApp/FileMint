@@ -74,7 +74,17 @@ struct FileToolsSettingsView: View {
                 Toggle(text(tool.title), isOn: Binding(get: { enabled }, set: { preferences.setEnabled($0, for: tool) }))
                     .labelsHidden().accessibilityIdentifier("fileTools.\(tool.rawValue)")
             }
-            if tool == .move {
+            if tool == .copyPaths {
+                PreferenceRow(title: text(.copyPathFormat), detail: text(preferences.copyPathFormat.hint)) {
+                    Picker(text(.copyPathFormat), selection: $preferences.copyPathFormat) {
+                        ForEach(FilePathCopyFormat.allCases, id: \.self) { format in
+                            Text(text(format.title)).tag(format)
+                        }
+                    }.settingsMenu()
+                        .accessibilityLabel(text(.copyPathFormat))
+                        .accessibilityIdentifier("fileTools.copyPathFormat")
+                }.padding(.leading, 32).disabled(!enabled)
+            } else if tool == .move {
                 PreferenceRow(title: text(.moveHereMenuPosition)) {
                     positionPicker(selection: $preferences.moveHereInMainMenu, label: text(.moveHereMenuPosition))
                         .accessibilityIdentifier("fileTools.moveHere.mainMenu")

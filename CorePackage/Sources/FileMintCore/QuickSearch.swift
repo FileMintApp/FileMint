@@ -21,7 +21,7 @@ public enum QuickSearchCommand: String, CaseIterable, Sendable {
 }
 
 public enum QuickSearchID: Hashable, Sendable {
-    case command(QuickSearchCommand), template(String), favorite(UUID), settings(String)
+    case command(QuickSearchCommand), imageTool(ResourceTool), template(String), favorite(UUID), settings(String)
 }
 
 public enum QuickSearchGroup: String, CaseIterable, Sendable {
@@ -45,7 +45,7 @@ public struct QuickSearchResult: Equatable, Identifiable, Sendable {
     public let keywords: [String]
     public var group: QuickSearchGroup {
         switch id {
-        case .command: .actions
+        case .command, .imageTool: .actions
         case .template: .templates
         case .favorite: .favorites
         case .settings: .settings
@@ -65,7 +65,7 @@ public enum QuickSearchCatalog {
                               scope: QuickSearchGroup? = nil) -> [QuickSearchResult] {
         let language = preferences.language
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let actions = QuickSearchCommand.allCases.compactMap { command -> QuickSearchResult? in
+        var actions = QuickSearchCommand.allCases.compactMap { command -> QuickSearchResult? in
             var keywords = [FileMintStrings.text(command.title, language: .english),
                             FileMintStrings.text(command.title, language: .chinese)]
             if command == .openFileDrawer {
@@ -83,6 +83,22 @@ public enum QuickSearchCatalog {
         // All starts with bounded suggestions. An explicit category lets the user
         // browse its full snapshot without inventing a search term.
         if term.isEmpty && scope == nil { return actions + locations }
+        if scope == nil || scope == .actions {
+            actions += ResourceTool.allCases.map { tool in
+                let aliases: [String] = switch tool {
+                case .convert: ["image conversion", "jpg", "jpeg", "png", "heic", "tiff", "图片转换", "格式转换"]
+                case .compress: ["image compression", "compress jpeg", "图片压缩", "指定大小", "压缩到"]
+                case .resize: ["image size", "scale image", "缩放", "缩小图片", "多尺寸", "长边"]
+                case .icons: ["icns", "ico", "app icon", "图标生成"]
+                case .stitch: ["combine images", "merge images", "拼图", "长图", "图片拼接"]
+                case .ocr: ["ocr", "recognize text", "image to text", "图片转文字", "文字识别", "识别文字"]
+                case .removeMetadata: ["exif", "gps", "strip metadata", "remove metadata", "清除元数据", "移除定位"]
+                }
+                let detail = tool == .removeMetadata ? ResourceText.metadataSelection.text(language) : tool.summary(language)
+                return QuickSearchResult(id: .imageTool(tool), title: tool.title(language), detail: detail,
+                    symbol: tool.symbol, keywords: [tool.title(.english), tool.title(.chinese)] + aliases)
+            }
+        }
         let byID = Dictionary(preferences.templates.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let options = FileFormatCatalog.options(from: preferences.templates).map { option in
             let names = byID[option.templateID].map { template in

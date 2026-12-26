@@ -116,6 +116,36 @@ struct FileDrawerFilesTests {
         }
     }
 
+    @Test func collectionOrderingKeepsOriginalCapturesAndSurvivingAdditionOrder() throws {
+        try workspace { _, drawer in
+            var collection = FileDrawerCollection<Int>()
+            let names = ["Report 10.PDF", "A.txt", "Report 2.pdf", "B.md", "A.txt"]
+            for (index, name) in names.enumerated() {
+                let source = try FileDrawerDirectory(root: drawer.createFolder(named: "Source-\(index)"))
+                try Data([UInt8(index)]).write(to: source.url.appendingPathComponent(name))
+                try collection.add(source.list(), from: source, grant: index)
+                if index == 2 { collection.order(by: .kind) }
+            }
+            #expect(collection.items.map(\.grant) == [3, 2, 0, 1, 4])
+            let snapshot = collection
+            collection.order(by: .name)
+            #expect(collection.items.map(\.grant) == [1, 4, 3, 2, 0])
+            collection.remove { $0.grant == 1 || $0.grant == 3 }
+            #expect(collection.items.map(\.grant) == [4, 2, 0])
+            collection.order(by: .added)
+            #expect(collection.items.map(\.grant) == [0, 2, 4])
+            #expect(snapshot.items.map(\.grant) == [3, 2, 0, 1, 4])
+            try snapshot.validate()
+            for item in snapshot.items {
+                #expect(item.entry.name == names[item.grant])
+                #expect(try Data(contentsOf: item.id) == Data([UInt8(item.grant)]))
+            }
+            collection.order(by: .name)
+            collection.remove { _ in true }
+            #expect(collection.items.isEmpty && collection.sort == .added)
+        }
+    }
+
     @Test func collectionUsesTheSourceAndDestinationVolumesNameRules() throws {
         try workspace { root, drawer in
             let fm = FileManager.default
@@ -260,6 +290,47 @@ struct FileDrawerFilesTests {
             // Querying an existing snapshot never reads the filesystem again.
             try FileManager.default.removeItem(at: root.appendingPathComponent("会议纪要.txt"))
             #expect(try index.matching("会议").entries.map(\.name) == ["会议纪要.txt"])
+        }
+    }
+
+    @Test func searchFiltersByCapturedKindAndExactFinalExtension() throws {
+        try workspace { root, drawer in
+            _ = try drawer.createFolder(named: "Annual.pdf")
+            for name in ["Annual 2.PDF", "Annual 10.pdf", "Annual.pdf.txt", "Annual.pdfx", "kind:other", "ext:", "note:1"] {
+                try Data().write(to: root.appendingPathComponent(name))
+            }
+            try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("Annual link.pdf"),
+                                                       withDestinationURL: root.appendingPathComponent("Annual 2.PDF"))
+            let index = try FileDrawerSearchIndex(drawer.list(), sort: .name, ascending: false)
+            try FileManager.default.removeItem(at: root.appendingPathComponent("Annual 10.pdf"))
+            #expect(index.suggestedExtensions == ["pdf", "pdfx", "txt"])
+            let matches = try index.matching("annual EXT:pdf")
+            #expect(matches.entries.map(\.name) == ["Annual 10.pdf", "Annual 2.PDF"])
+            #expect(matches.index(of: matches.entries[1].url) == 1)
+            #expect(try index.matching("扩展名：．ＰＤＦ 类型：文件 2").entries.map(\.name) == ["Annual 2.PDF"])
+            #expect(try index.matching("kind:folder annual").entries.map(\.name) == ["Annual.pdf"])
+            #expect(try index.matching("类型:文件夹 ext:pdf").entries.isEmpty)
+            #expect(try index.matching("kind:file annual").entries.count == 4)
+            #expect(try index.matching("annual pdf").entries.count == 6)
+            for literal in ["kind:other", "ext:", "note:1"] {
+                #expect(try index.matching(literal).entries.map(\.name) == [literal])
+            }
+            let query = FileDrawerSearchQuery("Résumé kind:file 会议 扩展名：PDF kind:other")
+            #expect(query.replacingFilters(with: .folder, chinese: false) == "Résumé 会议 kind:other kind:folder")
+            #expect(query.replacingFilters(with: .fileExtension("md"), chinese: true) == "Résumé 会议 kind:other 扩展名:md")
+            #expect(query.replacingFilters(with: nil, chinese: true) == "Résumé 会议 kind:other")
+        }
+    }
+
+    @Test func searchExtensionMenuIsBoundedWithoutLimitingTypedQueries() throws {
+        try workspace { root, drawer in
+            for (id, suffix) in ["a", "b", "c", "d", "e", "f", "g", "h", "i", "z", "Z"].enumerated() {
+                try Data().write(to: root.appendingPathComponent("item-\(id).\(suffix)"))
+            }
+            let index = try FileDrawerSearchIndex(drawer.list(), sort: .name, ascending: true)
+            #expect(index.suggestedExtensions == ["z", "a", "b", "c", "d", "e", "f", "g"])
+            #expect(try index.matching("ext:i").entries.map(\.name) == ["item-8.i"])
+            #expect(try index.ordered(by: .kind, ascending: false).suggestedExtensions == index.suggestedExtensions)
         }
     }
 

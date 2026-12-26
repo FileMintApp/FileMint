@@ -67,7 +67,13 @@ new failures or a concrete unresolved concern.
   paths. Missing environments remain explicit gaps with their delivery impact.
 
 For affected native surfaces, use `make native-qa-plan`, then
-`make verify-native-affected` for the selected automatic fixtures. See
+`make verify-native-affected`. Automatic checks default to quiet operation.
+Never take keyboard focus, show windows, send input or register global hotkeys
+in a quiet run. Keep builds, offline and background checks available. Report
+deferred foreground checks separately as blocked, never passed. Only an explicit
+request for foreground interaction enables `NATIVE_QA_FOREGROUND=1`. A release
+request or a suite selection alone does not opt in. For foreground tests prefer
+a display other than the user's working display when available. See
 [native execution and scope selection](verification/native-qa.md#automated-local-checks)
 for committed changes, explicit scopes and manual boundaries. This command is
 separate from the offline `make verify`; a green source CI does not imply it ran.

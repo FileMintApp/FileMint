@@ -1,6 +1,7 @@
 import AppKit
 import FileMintCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 enum QuickSearchChecks {
@@ -141,6 +142,7 @@ enum QuickSearchChecks {
         }
 
         try await checkSearchInput()
+        try await checkImageActions(root: root, model: model, favorites: favorites)
 
         let destinations = QuickSearchSettingsCatalog.entries(language: .chinese)
         for query in ["二维码", "扫码", "Scan QR Code", "qrcode"] {
@@ -416,6 +418,61 @@ enum QuickSearchChecks {
         }
     }
 
+    private static func checkImageActions(root: URL, model: PreferencesModel, favorites: FavoriteLocationsModel) async throws {
+        let original = model.committedPreferences
+        var requests: [ResourceTool] = []
+        var cancelledPicker = false
+        let search = QuickSearchPanelController(openSettings: { _ in }, chooseImages: { tool in
+            if tool == .compress { throw QuickSearchExecutionError.busy }
+            requests.append(tool)
+            // Exercise AppKit's modal focus transfer on cancellation. Simulate a
+            // successful second handoff without granting access to any user file.
+            if requests.count == 2 { return true }
+            let picker = NSOpenPanel()
+            picker.directoryURL = root
+            picker.allowsMultipleSelection = true
+            picker.allowedContentTypes = [.image]
+            let cancel = Timer(timeInterval: 0.2, repeats: false) { _ in
+                MainActor.assumeIsolated { picker.cancel(nil) }
+            }
+            RunLoop.main.add(cancel, forMode: .modalPanel)
+            defer { cancel.invalidate() }
+            NSApp.activate(ignoringOtherApps: true)
+            cancelledPicker = picker.runModal() == .cancel
+            return false
+        })
+        defer { search.close() }
+        search.show(settings: model, favorites: favorites)
+        guard let panel = search.panel else { throw Failure(message: "image action panel missing") }
+        let field = try await searchField(in: panel)
+        try postKeys([("o", 31), ("c", 8), ("r", 15), ("\r", 36)], to: panel)
+        for _ in 0..<100 {
+            if !requests.isEmpty { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        _ = try await searchField(in: panel)
+        try check(cancelledPicker && requests == [.ocr] && search.panel === panel && field.stringValue == "ocr",
+                  "cancelled image selection changed the query or ran a different command")
+        do {
+            try await search.execute(.imageTool(.compress), settings: model, favorites: favorites)
+            throw Failure(message: "busy image picker accepted a request")
+        } catch QuickSearchExecutionError.busy {}
+        try check(search.panel === panel && field.stringValue == "ocr", "busy image action dismissed search")
+        let oldContext = search.captureOperation()
+        try postKeys([("\r", 36)], to: panel)
+        try await waitUntilClosed(search, failure: "successful image selection kept the old search")
+        search.show(settings: model, favorites: favorites)
+        guard let next = search.panel else { throw Failure(message: "image search did not reopen") }
+        let freshField = try await searchField(in: next)
+        do {
+            try await search.execute(.imageTool(.removeMetadata), settings: model, favorites: favorites, context: oldContext)
+            throw Failure(message: "stale search opened an image picker")
+        } catch QuickSearchExecutionError.unavailable {}
+        try check(requests == [.ocr, .ocr] && freshField.stringValue.isEmpty && search.panel === next &&
+                  model.committedPreferences == original, "image picker changed settings, replayed or lost the active search")
+        print("PASS image actions: keyboard dispatch, native picker cancellation, injected busy/completion and stale-session isolation")
+    }
+
     private static func checkImmediateSearchSubmission(search: QuickSearchPanelController,
                                                        model: PreferencesModel,
                                                        favorites: FavoriteLocationsModel) async throws {
@@ -435,7 +492,7 @@ enum QuickSearchChecks {
         try postKeys([("z", 6), ("z", 6), ("z", 6), ("\r", 36)], to: emptyPanel)
         try await Task.sleep(for: .milliseconds(100))
         try check(field.stringValue == "zzz" && search.panel === emptyPanel && model.selectedPane == .general,
-                  "immediate Return executed a stale row for a query with no results")
+                  "immediate Return with empty results (queryMatched=\(field.stringValue == "zzz"), current=\(search.panel === emptyPanel), active=\(NSApp.isActive), pane=\(model.selectedPane))")
     }
 
     private static func waitForNavigation(_ pane: PreferencesModel.Pane,

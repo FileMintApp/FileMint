@@ -67,6 +67,10 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   Here which defaults to main. New deletion/AirDrop switches default off; deletion
   confirmation defaults to required, including absent or invalid saved values.
   Send Alias to Desktop also defaults off and retains its menu placement.
+- The [Finder Copy Paths format](file-tools.md#module-and-menus) persists with
+  other file-tool preferences, including when the module or action is off.
+  Missing, malformed or unknown values use Full Path independently of other
+  saved choices.
 - Resource Tools is a separate default-off module. The original six child
   switches default on, and private metadata removal is on for new installs but
   off for older saved child lists; saved choices survive off/on. An active resource panel blocks quit/restart
@@ -159,12 +163,14 @@ The optional [File Drawer](file-drawer.md) owns its settings, main-app menu comm
   opens or focuses the same search panel without changing the current page or
   registering another shortcut. Command-K opens Favorite Locations outside the file drawer. The key drawer uses Command-K for its selection actions.
   Results cover the three app creation actions, Open File Drawer when the drawer is enabled,
-  enabled templates, saved favorites
+  the seven app-local image tools, enabled templates, saved favorites
   and settings destinations. Match bilingual action/settings aliases, template
   names/suffixes/aliases and saved favorite names/groups/path text. Filename rule
   queries in either language lead to Templates & Types. Group results by
   kind, preserve existing within-kind match ordering and stable IDs. Empty search
-  shows available commands and bounded pinned/recent favorites.
+  in All keeps the creation and optional drawer shortcuts and bounded
+  pinned/recent favorites. Show image tools for matching queries and when
+  browsing Actions, without pushing saved locations down the initial list.
 - The panel starts in All and offers Actions, Templates, Favorites and Settings
   scopes. Switching scope retains the query and selects the first current match;
   Command-1 through Command-5 select those scopes in order. Empty scoped searches
@@ -177,7 +183,7 @@ The optional [File Drawer](file-drawer.md) owns its settings, main-app menu comm
   the panel makes it the key window and focuses its search field without another
   click; Arrow/Return/Escape work immediately, respecting IME composition.
   Pointer hover is distinct from keyboard selection and never redirects Return.
-  The footer names the selected action (create, locate in Finder, or open settings)
+  The footer names the selected action (including Choose images for image tools)
   and gives navigation/close keys; no-result states offer clearing the query or
   returning to All. Only a currently selected result enables the footer action.
   Keep the full action label visible; shorten secondary keyboard hints first
@@ -215,6 +221,11 @@ The optional [File Drawer](file-drawer.md) owns its settings, main-app menu comm
   Settings results navigate the existing settings window without changing a setting.
   No Finder-only file operation or automatic use of a previous Finder target joins
   this version. Existing operation, quit and update guards remain authoritative.
+- Image actions match bilingual tool names and common terms such as OCR, EXIF
+  and ICNS. Use the same explicit file picker as [Resource Tools](resource-tools.md#entry-and-privacy)
+  regardless of Finder integration. Respect modal and file operation ownership,
+  keep the query and selection on cancellation, and clear only the initiating
+  search after a valid selection is queued. No input is inferred or read on search.
 
 ## Shortcuts and launchers
 

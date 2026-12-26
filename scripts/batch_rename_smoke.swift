@@ -30,6 +30,9 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
 
     static func main() {
         let app = NSApplication.shared
+        #if FILEMINT_NATIVE_QA
+        NativeQADisplay.install()
+        #endif
         let delegate = BatchRenameSmoke()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
@@ -279,16 +282,22 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
             }
             for (kind, names, mode) in [
                 ("mixed", ["First.txt", "Folder"], BatchRenameMode.rules([.prepend("Renamed_")])),
-                ("case", ["alpha.txt", "beta.txt"], .rules([.uppercase]))
+                ("case", ["alpha.txt", "beta.txt"], .rules([.uppercase])),
+                ("remove", ["01-Archive-A.TAR.GZ", "02-Notes-B.md"], .rules([
+                    .removeCharacters(count: 3, from: .start), .removeCharacters(count: 2, from: .end)
+                ]))
             ] {
                 let directory = root.appendingPathComponent(kind, isDirectory: true)
                 let selection = try Self.fixture(directory, names: names)
                 let (service, session) = try Self.prepared(root: directory, selection: selection)
                 let plan = try Self.plan(session, service: service, mode: mode)
                 let result = try service.execute(plan: plan, session: session, shouldContinue: { true })
-                try check(result.outcome == .renamed && result.renamedCount == 2, "Mixed/case rename did not complete")
+                try check(result.outcome == .renamed && result.renamedCount == 2, "Rule rename did not complete")
                 if kind == "mixed" {
                     try check(String(contentsOf: session.parentURL.appendingPathComponent("Renamed_Folder/child.txt"), encoding: .utf8) == "nested-original", "Directory descendant changed")
+                } else if kind == "remove" {
+                    try check(String(contentsOf: session.parentURL.appendingPathComponent("Archive.TAR.GZ"), encoding: .utf8) == "original-0", "Character removal damaged a compound suffix or bytes")
+                    try check(String(contentsOf: session.parentURL.appendingPathComponent("Notes.md"), encoding: .utf8) == "original-1", "Character removal damaged the second file")
                 }
                 let undo = try service.undoPreview(parentURL: session.parentURL,
                     observationRoots: [directory], privateLocations: [directory.appendingPathComponent("state")])
@@ -395,6 +404,29 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
             panel.appearance = NSAppearance(named: appearance)
             try await Task.sleep(for: .milliseconds(180))
             try render(panel, to: root.appendingPathComponent("workspace-empty-\(language.rawValue).png"))
+            controller.addRule(.removeCharacters)
+            var removal = try unwrap(controller.rules.first, "Missing character removal rule")
+            try await waitUntil { controller.canSubmit }
+            try require(controller.rows.first?.target == "older", "Default removal did not take one leading character")
+            removal.removalCount = "x"
+            controller.updateRule(removal)
+            try await waitUntil { !controller.isChecking }
+            try require(!controller.canSubmit && controller.message == controller.text(.invalidRemovalCount),
+                        "An invalid count reused a previous preview")
+            removal.removalCount = "7"
+            controller.updateRule(removal)
+            try await waitUntil { !controller.isChecking }
+            try require(!controller.canSubmit && controller.rows.first?.issue == controller.text(.bodyTooShort),
+                        "Short names were not marked invalid")
+            removal.removalCount = "2"
+            removal.removalEdge = .end
+            controller.updateRule(removal)
+            try await waitUntil { !controller.isChecking }
+            try require(controller.rows.first?.target == "Fold" && controller.hasRowErrors && !controller.canSubmit,
+                        "Removing the end missed a duplicate or changed the wrong edge")
+            try await Task.sleep(for: .milliseconds(180))
+            try render(panel, to: root.appendingPathComponent("workspace-remove-\(language.rawValue).png"))
+            controller.removeRule(removal.id)
             controller.addRule(.numbering)
             var draft = try unwrap(controller.rules.first, "Missing workspace numbering rule")
             draft.unified = true
@@ -484,11 +516,15 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
             if index == 0 {
                 controller.choosePreset(try unwrap(controller.examples.last, "Missing stock preset"))
                 var number = try unwrap(controller.rules.first, "Example did not create a numbering rule")
-                number.unifiedText = "Coast"
+                number.unifiedText = "01-Coast"
                 number.text = "Inactive field"
                 number.start = "7"
                 number.step = "2"
                 controller.updateRule(number)
+                controller.addRule(.removeCharacters)
+                var removal = try unwrap(controller.rules.last, "Missing preset character removal")
+                removal.removalCount = "3"
+                controller.updateRule(removal)
                 controller.chooseOrder(.descending)
                 try await waitUntil { controller.canSubmit }
                 try require(controller.presetModified && controller.canSavePreset, "Edited example cannot be saved")
@@ -503,6 +539,8 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
                             !data.contains("Second.txt"), "Unrelated inputs were persisted")
             } else {
                 let saved = try unwrap(controller.presets.first, "New controller did not restore presets")
+                try require(saved.rules.last == .removeCharacters(count: 3, from: .start),
+                            "Saved preset lost the character removal parameters")
                 let occupied = session.parentURL.appendingPathComponent("Coast-007.JPG")
                 try Data("other".utf8).write(to: occupied, options: .withoutOverwriting)
                 controller.choosePreset(saved)
@@ -535,7 +573,7 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
                 try await waitUntil { sheet.isKeyWindow }
                 try sendKey("\u{1b}", code: 53, modifiers: [], window: sheet)
                 try await waitUntil { panel.attachedSheet == nil }
-                try require(controller.isEditing && controller.rules.count == 2 && controller.presetModified,
+                try require(controller.isEditing && controller.rules.count == 3 && controller.presetModified,
                             "Cancelling preset replacement lost edits")
                 controller.presetDialog = .save
                 try await waitUntil { panel.attachedSheet != nil }
@@ -550,13 +588,13 @@ final class BatchRenameSmoke: NSObject, NSApplicationDelegate {
                 controller.confirmPreset(name: "Delivery v2")
                 try await waitUntil { !controller.isSavingPreset && panel.attachedSheet == nil }
                 let updated = try unwrap(try store.load().first, "Updated preset was not stored")
-                try require(updated.id == saved.id && updated.name == "Delivery v2" && updated.rules.count == 2,
+                try require(updated.id == saved.id && updated.name == "Delivery v2" && updated.rules.count == 3,
                             "Updating a preset did not retain its identity and rules")
                 controller.presetDialog = .remove(updated)
                 try await waitUntil { panel.attachedSheet != nil }
                 controller.confirmPreset()
                 try await waitUntil { !controller.isSavingPreset && panel.attachedSheet == nil }
-                try require(try store.load().isEmpty && controller.rules.count == 2 && controller.canSubmit,
+                try require(try store.load().isEmpty && controller.rules.count == 3 && controller.canSubmit,
                             "Deleting a preset lost the active draft")
             }
             controller.requestClose()

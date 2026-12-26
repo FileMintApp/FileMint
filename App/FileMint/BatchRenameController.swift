@@ -8,11 +8,12 @@ private enum BatchRenamePanelError: Error { case busy }
 
 struct BatchRenameRuleDraft: Identifiable, Equatable, Sendable {
     enum Kind: String, CaseIterable, Sendable {
-        case replace, delete, prepend, append, numbering, uppercase, lowercase
+        case replace, delete, removeCharacters, prepend, append, numbering, uppercase, lowercase
         var label: BatchRenameText {
             switch self {
             case .replace: .replace
             case .delete: .delete
+            case .removeCharacters: .removeCharacters
             case .prepend: .prepend
             case .append: .append
             case .numbering: .numbering
@@ -25,6 +26,8 @@ struct BatchRenameRuleDraft: Identifiable, Equatable, Sendable {
     var kind: Kind
     var text = ""
     var replacement = ""
+    var removalCount = "1"
+    var removalEdge = BatchRenameRule.Edge.start
     var start = "1"
     var step = "1"
     var width = "3"
@@ -44,6 +47,10 @@ struct BatchRenameRuleDraft: Identifiable, Equatable, Sendable {
             self.replacement = replacement
         case .prepend(let value): kind = .prepend; text = value
         case .append(let value): kind = .append; text = value
+        case .removeCharacters(let count, let edge):
+            kind = .removeCharacters
+            removalCount = String(count)
+            removalEdge = edge
         case .uppercase: kind = .uppercase
         case .lowercase: kind = .lowercase
         case .number(let value):
@@ -61,6 +68,7 @@ struct BatchRenameRuleDraft: Identifiable, Equatable, Sendable {
     // can therefore select different rows and must invalidate the old preview.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.id == rhs.id && lhs.kind == rhs.kind && lhs.before == rhs.before && lhs.unified == rhs.unified
+            && lhs.removalEdge == rhs.removalEdge && lhs.removalCount.utf8.elementsEqual(rhs.removalCount.utf8)
             && lhs.text.utf8.elementsEqual(rhs.text.utf8) && lhs.replacement.utf8.elementsEqual(rhs.replacement.utf8)
             && lhs.start.utf8.elementsEqual(rhs.start.utf8) && lhs.step.utf8.elementsEqual(rhs.step.utf8)
             && lhs.width.utf8.elementsEqual(rhs.width.utf8) && lhs.separator.utf8.elementsEqual(rhs.separator.utf8)
@@ -73,6 +81,11 @@ struct BatchRenameRuleDraft: Identifiable, Equatable, Sendable {
         case .delete: return .replace(search: text, replacement: "")
         case .prepend: return .prepend(text)
         case .append: return .append(text)
+        case .removeCharacters:
+            guard let count = Int(removalCount) else {
+                throw BatchRenameRuleError.invalidRemovalCount(ruleIndex: index)
+            }
+            return .removeCharacters(count: count, from: removalEdge)
         case .uppercase: return .uppercase
         case .lowercase: return .lowercase
         case .numbering:
@@ -783,6 +796,8 @@ final class BatchRenameController: NSObject, ObservableObject, NSWindowDelegate 
             let key: BatchRenameText = switch error {
             case .emptySearch: .emptySearch
             case .literalTooLong: .oversizedLiteral
+            case .invalidRemovalCount: .invalidRemovalCount
+            case .bodyTooShort: .bodyTooShort
             case .invalidNumbering: .invalidNumber
             case .numberingOverflow: .overflow
             case .workingBodyTooLong: .oversizedBody

@@ -26,12 +26,19 @@ verify-file-info-capture:
 
 .PHONY: native-qa-plan verify-native-affected verify-native-checks-runner
 export NATIVE_QA_BASE NATIVE_QA_SUITES NATIVE_QA_REBUILD
+# An inherited shell setting must never authorize opening QA windows.
+native_qa_mode :=
+ifeq ($(origin NATIVE_QA_FOREGROUND),command line)
+ifeq ($(NATIVE_QA_FOREGROUND),1)
+native_qa_mode := --foreground
+endif
+endif
 
 native-qa-plan:
-	python3 scripts/native_checks.py plan
+	python3 scripts/native_checks.py plan $(native_qa_mode)
 
 verify-native-affected:
-	python3 scripts/native_checks.py run
+	python3 scripts/native_checks.py run $(native_qa_mode)
 
 verify-native-checks-runner:
 	python3 scripts/test_native_checks.py

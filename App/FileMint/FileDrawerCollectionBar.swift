@@ -27,6 +27,7 @@ struct FileDrawerCollectionBar: View {
                 }
                 .accessibilityLabel(count).help(count).accessibilityIdentifier("drawer.collection.toggle")
                 Spacer(minLength: 0)
+                sortMenu
                 HStack(spacing: 4) {
                     Image(systemName: "rectangle.stack")
                     if !compact { Text(drag) }
@@ -79,6 +80,32 @@ struct FileDrawerCollectionBar: View {
         }
         .buttonStyle(.borderless).padding(.vertical, 6).padding(.horizontal, compact ? 9 : 14)
         .disabled(!model.collectionAvailable)
+    }
+
+    private var sortMenu: some View {
+        let title = model.text("Sort Collection", "收集区排序")
+        let added = model.text("Order Added", "添加顺序")
+        let name = model.text("Name", "名称")
+        let kind = model.text("Kind (extension)", "类型（扩展名）")
+        let current = switch model.collection.sort {
+        case .added: added
+        case .name: name
+        case .kind: kind
+        }
+        return Menu {
+            Picker(title, selection: Binding(get: { model.collection.sort }, set: model.sortCollection)) {
+                Text(added).tag(FileDrawerCollectionSort.added)
+                Text(name).tag(FileDrawerCollectionSort.name)
+                Text(kind).tag(FileDrawerCollectionSort.kind)
+            }.pickerStyle(.inline)
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+                .foregroundStyle(model.collection.sort == .added ? FileMintStyle.muted : palette.strong)
+                .frame(width: 25, height: 26)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel(title).accessibilityValue(current)
+        .accessibilityIdentifier("drawer.collection.sort").help(title + " · " + current)
     }
 }
 

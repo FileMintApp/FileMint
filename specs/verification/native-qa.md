@@ -5,6 +5,33 @@ The owning rules are in [HARNESS](../HARNESS.md#native-qa-application-identity).
 
 ## Automated local checks
 
+By default, automatic native checks build and verify the selected fixtures
+without opening any windows. Run only reviewed background checks. Record
+foreground suites as blocked with their names, even with an explicit suite
+selection or a cache hit. Background results cannot prove keyboard focus,
+visible menus, display transitions, native dialogs or actual Finder delivery.
+Do not infer permission to take focus from idle time. No keyboard, clipboard
+or pointer activity needs to be monitored.
+
+Quiet mode permits only the headless favorite model, file-tool icon and
+private pasteboard checks, and `background-workflows`. The last runs with
+activation prohibited. It exercises current-folder filters, selection and
+collection ordering, copy collision and partial completion, private image
+capture, PNG/JPEG writes and search dispatch guards. It accompanies quiet
+drawer, design and Quick Search selections. The JSON plan lists
+`deferredSuites`. A deferred check leaves the run blocked (exit 2) unless
+another failure takes precedence. Keep those gaps without automatically
+escalating to a visible run.
+
+When the user explicitly asks for a foreground run, select just the required
+scenarios. Pass `NATIVE_QA_FOREGROUND=1` as a make command-line argument or
+`--foreground` to the Python CLI. Inherited variables do not opt in.
+In that mode, multi-display QA hosts
+prefer an alternate screen chosen before showing the first window. Preserve
+ordinary placement on one screen. Separate displays still share a single
+keyboard focus. Test-only placement must never affect production windows,
+sheet ownership, explicitly exercised display changes or system settings.
+
 Use `make native-qa-plan` to select checks from tracked/untracked working changes
 against HEAD. Set `NATIVE_QA_BASE=HEAD~1` for an already committed change, or
 `NATIVE_QA_SUITES=batch-rename,file-tools-settings` after reviewing the actual
@@ -15,8 +42,8 @@ repeatable `--path` / `--suite`, and explicit `--all` for runner maintenance.
 The runner reuses the existing builders, fixed identities and signed stable
 paths. It runs serially and requires both exit 0 and each suite's completion
 marker. Logs and a JSON report live in a unique directory under
-`build/native-checks.noindex`. Each selected check executes with fresh runtime
-data; a previous passing log never substitutes for execution.
+`build/native-checks.noindex`. Every executed check gets fresh runtime data.
+A previous passing log never substitutes for execution.
 
 Build reuse requires matching conservative fixture inputs, toolchain/build
 environment, pinned signing identity and complete signed application contents.
@@ -33,7 +60,7 @@ still gets a new report, runtime workspace and output. Reuse does not cover
 manual Shortcuts/Raycast, installed Finder, persistent grants or update evidence.
 An empty plan is `not-applicable`, not a successful native test.
 
-Automatic suites are `batch-rename`, `template-workflow`, `creation-opening`,
+Available suites include `background-workflows`, `batch-rename`, `template-workflow`, `creation-opening`,
 `update-scheduling`, `open-with`, `default-application`, `file-tools-settings`, `file-info`, `resource-tools`,
 `design-ui`, `file-drawer`, `update-summary`, `hotkey-sandbox`, `quick-search`, `finder-hidden-files`, and the headless `favorite-model`. Template scenarios share one
 verified build in a run and each create their own runtime workspace. Design QA uses
@@ -69,7 +96,8 @@ editor closes and preserves its current directory and selection.
 The fixture edits the width and height settings
 through their native field editors and checks the open window, stored values, limits
 and reopened window. It also covers system material, interrupted fade, file-list layouts,
-query cancellation, sort direction, the full-width breadcrumb row, and four-arrow file
+query cancellation, kind and extension filters with native text editing at minimum
+width, sort direction, the full-width breadcrumb row, and four-arrow file
 navigation in each layout, including wrap and scroll in both directions and wrap within
 filtered results. It measures the surface colors before and after a key-window
 transfer and checks that dismissal releases the native folder-search editor before Genie.
@@ -108,8 +136,9 @@ handling, and checks quiet automatic preview and the manual pane's keyboard
 handoff between the file list and the Quick Look reader. Physical display
 changes, real protected-folder consent and full-screen Spaces require live
 acceptance on the corresponding setup.
-The drawer suite also collects three files from separate folders, checks the
-native drag writers, rejects a replaced source, copies the rest and tests
+The drawer suite also collects three files from separate folders, checks name,
+kind and addition order against the native drag writers, rejects a replaced
+source, copies the rest and tests
 revocation and close. Removing or relinking a destination favorite retires
 its history and blocks further copies without losing an independent picker grant.
 For a physical handoff, launch the signed Design QA app

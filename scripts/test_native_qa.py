@@ -17,6 +17,16 @@ import native_qa as qa
 import access_migration_fixture as access_fixture
 
 
+class DisplayTests(unittest.TestCase):
+    def test_choose_another_display_without_creating_an_application(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / "display-tests"
+            subprocess.run(["swiftc", "-swift-version", "6", "-parse-as-library",
+                            "-D", "FILEMINT_NATIVE_QA", "scripts/native_qa_display.swift",
+                            "scripts/native_qa_display_tests.swift", "-o", binary], cwd=qa.ROOT, check=True)
+            subprocess.run([binary], check=True)
+
+
 class NativeQATests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

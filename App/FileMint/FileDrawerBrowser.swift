@@ -15,6 +15,19 @@ final class FileDrawerBrowserFocus {
         window.makeFirstResponder(searchField)
     }
 
+    func applySearchFilter(_ filter: FileDrawerSearchQuery.Filter?, in model: FileDrawerModel) {
+        guard !model.busy, !model.writing, !model.dragging, model.renamingEntry == nil,
+              (model.window?.firstResponder as? NSTextView)?.hasMarkedText() != true else { return }
+        focusSearch(in: model)
+        guard let editor = searchField?.currentEditor() as? NSTextView,
+              editor === model.window?.firstResponder, !editor.hasMarkedText() else { return }
+        let chinese = model.settings.preferences.language.resolved() == .chinese
+        let query = FileDrawerSearchQuery(editor.string).replacingFilters(with: filter, chinese: chinese)
+        // Use the field editor so Undo and the next typed word keep working.
+        editor.insertText(filter == nil ? query : query + " ",
+                          replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+    }
+
     func restore(_ model: FileDrawerModel, search: Bool = false) {
         DispatchQueue.main.async { [weak self, weak model] in
             guard let model else { return }
@@ -68,7 +81,8 @@ struct FileDrawerSearchField: NSViewRepresentable {
         field.isEnabled = isEnabled
         field.placeholderString = placeholder
         field.setAccessibilityLabel(model.text("Search filenames in this folder", "在当前文件夹搜索文件名"))
-        field.toolTip = model.text("Match words in filenames and extensions in any order.", "可按任意顺序输入文件名或扩展名中的多个词。")
+        field.toolTip = model.text("Combine name words with ext:pdf, kind:file or kind:folder.",
+                                   "多个关键词可与扩展名:pdf、类型:文件或类型:文件夹组合使用。")
     }
 
     @MainActor

@@ -42,6 +42,7 @@ SUITES = {
     "file-tools-settings": Suite("file-tools-settings", "PASS native icon styles", ("--verify-icons",)),
     "file-info": Suite("file-info", "PASS file information:", environment=(("FILEMINT_FILE_INFO_EXPORT_ARTIFACTS", "1"),)),
     "resource-tools": Suite("resource-tools", "PASS original preserved; clipboard untouched; no owner preferences loaded;"),
+    "background-workflows": Suite("design-ui", "PASS background workflows: no visible windows or keyboard focus", ("--verify-background",)),
     "design-ui": Suite("design-ui", "PASS automated design QA:", ("--verify-automation",)),
     "file-drawer": Suite("design-ui", "PASS file drawer:", ("--verify-file-drawer",)),
     "file-drawer-cadence": Suite("design-ui", "PASS file drawer cadence:", ("--verify-file-drawer-cadence",)),
@@ -52,6 +53,10 @@ SUITES = {
     "finder-hidden-files": Suite("template-workflow", "PASS Finder hidden files:", environment=(("FILEMINT_TEMPLATE_QA_MODE", "finder-hidden-files"),)),
 }
 ALL = tuple(SUITES)
+# Opt in per entry point, not per binary. The same signed fixture can also
+# contain modes that take focus or use a modal picker.
+BACKGROUND = frozenset(("favorite-model", "file-tools-settings", "background-workflows"))
+DISPLAY_HOSTS = ("batch-rename", "template-workflow", "file-info", "open-with", "resource-tools", "design-ui")
 BUILDERS = {kind: f"scripts/build_{kind.replace('-', '_')}_harness.sh"
             for kind in {suite.kind for suite in SUITES.values() if suite.kind}}
 # Conservative compilation inputs; unrelated docs and other QA adapters are
@@ -73,7 +78,8 @@ FIXTURE_INPUTS = {
     "file-tools-settings": ("scripts/file_tools_settings_smoke.swift",),
     "file-info": ("scripts/file_info_smoke.swift", "scripts/file_content_copy_checks.swift"),
     "resource-tools": ("scripts/resource_tools_smoke.swift",),
-    "design-ui": ("scripts/design_ui_smoke.swift", "scripts/file_drawer_checks.swift", "CorePackage/Tests/FileMintCoreTests/Fixtures/update-release-notes.md"),
+    "design-ui": ("scripts/design_ui_smoke.swift", "scripts/file_drawer_checks.swift", "scripts/native_qa_models.swift",
+                  "scripts/native_qa_creation.swift", "CorePackage/Tests/FileMintCoreTests/Fixtures/update-release-notes.md"),
     "hotkey-sandbox": ("scripts/hotkey_sandbox",),
     "favorite-model": ("scripts/verify_favorite_model.sh", "scripts/favorite_model_smoke.swift"),
 }
@@ -106,6 +112,8 @@ RULES = (
       "App/FileMint/ExternalInvocationCoordinator.swift", "App/FileMint/IntegrationsModel.swift",
       "App/FileMint/IntegrationsPane.swift", "SharedUI/ExternalDraftPresentation.swift"), (), ("launcher-product",)),
     (("scripts/native_checks.py", "scripts/test_native_checks.py", "scripts/test_native_qa.py", "Makefile"), (), ()),
+    (("scripts/native_qa_display.swift",), DISPLAY_HOSTS, ()),
+    (("scripts/native_qa_models.swift", "scripts/native_qa_creation.swift"), ("background-workflows",), ()),
     (("scripts/native_qa.py",
       "scripts/native_qa_running.swift", "scripts/native_qa_preferences.swift", "scripts/image_compression_link.sh"), ALL, ()),
     (("scripts/batch_rename_smoke.swift", "scripts/build_batch_rename_harness.sh", "App/FileMint/BatchRename*.swift"), ("batch-rename",), ()),
@@ -228,6 +236,8 @@ def file_manifest(paths, boundary=None):
 
 def fixture_inputs(kind):
     paths = [ROOT / name for name in (*COMMON_INPUTS, *FIXTURE_INPUTS[kind])]
+    if kind in DISPLAY_HOSTS:
+        paths.append(ROOT / "scripts/native_qa_display.swift")
     if kind in BUILDERS:
         paths.append(ROOT / BUILDERS[kind])
     if kind in ("template-workflow", "design-ui"):
@@ -316,6 +326,18 @@ def plan_checks(paths, explicit=(), all_suites=False):
                 reasons={name: sorted(set(reasons[name])) for name in ALL if name in selected},
                 manualChecks=[dict(id=name, reason=MANUAL[name]) for name in MANUAL if name in manual],
                 requiresReview=sorted(set(unknown)))
+
+
+def execution_plan(plan, foreground=False):
+    suites = list(plan["suites"])
+    reasons = dict(plan["reasons"])
+    if not foreground and "background-workflows" not in suites:
+        related = [name for name in suites if name in ("file-drawer", "design-ui", "quick-search")]
+        if related:
+            suites.append("background-workflows")
+            reasons["background-workflows"] = ["Background coverage for " + ", ".join(related)]
+    deferred = [] if foreground else [name for name in suites if name not in BACKGROUND]
+    return dict(plan, suites=suites, reasons=reasons, foreground=foreground, deferredSuites=deferred)
 
 
 def child_environment(suite=None):
@@ -422,7 +444,8 @@ def preflight(names):
             "swift": subprocess.check_output(["swift", "--version"], text=True, stderr=subprocess.STDOUT, env=environment, timeout=15).strip()}
 
 
-def run_plan(plan, timeout=180, build_timeout=600, rebuild=False):
+def run_plan(plan, timeout=180, build_timeout=600, rebuild=False, foreground=False):
+    plan = execution_plan(plan, foreground)
     base = ROOT / "build/native-checks.noindex"
     for directory in (ROOT / "build", base):
         if directory.is_symlink():
@@ -534,6 +557,14 @@ def run_plan(plan, timeout=180, build_timeout=600, rebuild=False):
                             continue
                         cache_fixture(suite.kind, key, fixture)
                         built[suite.kind] = fixture
+                if name in plan["deferredSuites"]:
+                    # Keep the signed build and its verification evidence. Do
+                    # not start GUI fixtures, receivers, or hotkey helpers.
+                    report["checks"].append(dict(suite=name, status="blocked",
+                        reason="Foreground interaction deferred in quiet mode"))
+                    print(f"DEFERRED native {name} (requires foreground)", flush=True)
+                    save()
+                    continue
                 if not suite.kind:
                     result = execute(["bash", "scripts/verify_favorite_model.sh"], output / f"{name}.log", build_timeout,
                                      (suite.marker,), environment)
@@ -575,6 +606,8 @@ def main(argv=None):
     parser.add_argument("--suite", action="append", choices=SUITES,
                         default=[name for name in os.environ.get("NATIVE_QA_SUITES", "").split(",") if name])
     parser.add_argument("--all", action="store_true", help="Explicitly run all automatic suites")
+    parser.add_argument("--foreground", action="store_true",
+                        help="Allow foreground tests that open windows and take keyboard focus")
     parser.add_argument("--timeout", type=float, default=180)
     parser.add_argument("--build-timeout", type=float, default=600)
     parser.add_argument("--rebuild", action="store_true", default=os.environ.get("NATIVE_QA_REBUILD") == "1",
@@ -586,9 +619,9 @@ def main(argv=None):
         paths = arguments.path if arguments.path is not None else changed_paths(arguments.base)
         plan = plan_checks(paths, arguments.suite, arguments.all)
         if arguments.mode == "plan":
-            print(json.dumps(plan, ensure_ascii=False, indent=2))
+            print(json.dumps(execution_plan(plan, arguments.foreground), ensure_ascii=False, indent=2))
             return 0
-        report = run_plan(plan, arguments.timeout, arguments.build_timeout, arguments.rebuild)
+        report = run_plan(plan, arguments.timeout, arguments.build_timeout, arguments.rebuild, arguments.foreground)
         print(f"Native QA {report['status']}: {report['report']}")
         if report.get("error"):
             print(report["error"], file=sys.stderr)

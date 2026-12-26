@@ -8,6 +8,10 @@ import SwiftUI
 @main
 struct FileToolsSettingsSmoke: App {
     init() {
+        let background = CommandLine.arguments.contains("--verify-icons")
+        if background {
+            guard NSApplication.shared.setActivationPolicy(.prohibited) else { exit(1) }
+        }
         for tool in FileTool.allCases {
             for size: CGFloat in [16, 20] {
                 guard let image = FileToolAppearance.image(for: tool, size: size),
@@ -27,8 +31,13 @@ struct FileToolsSettingsSmoke: App {
             }
         }
         precondition(FileToolAppearance.toolsImage != nil && FileToolAppearance.moveHereImage != nil)
+        verifyPathFormats()
         verifyIconStyles()
-        if CommandLine.arguments.contains("--verify-icons") { exit(0) }
+        if background {
+            guard !NSApp.isActive, NSApp.activationPolicy() == .prohibited, NSApp.keyWindow == nil,
+                  !NSApp.windows.contains(where: \.isVisible) else { exit(1) }
+            exit(0)
+        }
     }
 
     var body: some Scene {
@@ -36,6 +45,26 @@ struct FileToolsSettingsSmoke: App {
             .defaultSize(width: 632, height: 600)
             .windowResizability(.contentSize)
     }
+}
+
+@MainActor
+private func verifyPathFormats() {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    let root = URL(fileURLWithPath: "/tmp/FileMint QA", isDirectory: true)
+    let target = FileToolTarget.selection([root.appendingPathComponent("a #.txt", isDirectory: false),
+                                           root.appendingPathComponent("b.txt", isDirectory: false)])
+    for (format, expected) in [
+        (FilePathCopyFormat.fullPath, "/tmp/FileMint QA/a #.txt\n/tmp/FileMint QA/b.txt"),
+        (.terminalArguments, "$'/tmp/FileMint QA/a #.txt' $'/tmp/FileMint QA/b.txt'"),
+        (.fileURL, "file:///tmp/FileMint%20QA/a%20%23.txt\nfile:///tmp/FileMint%20QA/b.txt")
+    ] {
+        let output = FileToolsPolicy.clipboardText(for: .copyPaths, target: target, pathFormat: format)
+        board.clearContents()
+        guard let output, board.setString(output, forType: .string), board.string(forType: .string) == expected
+        else { fatalError("Unexpected path format on the private pasteboard: \(format.rawValue)") }
+    }
+    print("PASS Finder path formats on a private pasteboard")
 }
 
 private func verifyIconStyles() {

@@ -6,6 +6,7 @@ import CoreGraphics
 import CoreText
 import Darwin
 import FileMintCore
+import FileMintImages
 
 /// Runs production views/models/coordinators with an isolated store. It does not
 /// run the app delegate, register login items, start update checks or install Finder.
@@ -23,9 +24,17 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
 
     static func main() {
         let app = NSApplication.shared
+        if CommandLine.arguments.contains("--verify-background") {
+            guard app.setActivationPolicy(.prohibited), app.activationPolicy() == .prohibited else {
+                print("FAIL background QA could not prohibit activation")
+                exit(1)
+            }
+        } else {
+            NativeQADisplay.install()
+            app.setActivationPolicy(.regular)
+        }
         let delegate = DesignUISmoke()
         app.delegate = delegate
-        app.setActivationPolicy(.regular)
         app.run()
         withExtendedLifetime(delegate) {}
     }
@@ -42,7 +51,8 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         let layoutOnly = CommandLine.arguments.contains("--verify-drawer-layout")
         let verifyDrawer = layoutOnly || CommandLine.arguments.contains("--verify-file-drawer")
         let collectionDrag = CommandLine.arguments.contains("--verify-collection-drag")
-        let automatic = drawerCadence || verifyDrawer || collectionDrag || ["--verify-automation", "--verify-updates", "--capture-website"].contains {
+        let background = CommandLine.arguments.contains("--verify-background")
+        let automatic = background || drawerCadence || verifyDrawer || collectionDrag || ["--verify-automation", "--verify-updates", "--capture-website"].contains {
             CommandLine.arguments.contains($0)
         }
         let root: URL
@@ -52,7 +62,10 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
             let prefix = CommandLine.arguments.contains("--capture-website") ? "Studio" : "FileMintDesignQA"
             var pattern = Array("/private/tmp/\(prefix).XXXXXX".utf8CString)
             guard let directory = mkdtemp(&pattern) else { throw ResourceError.failed }
-            root = URL(fileURLWithPath: String(cString: directory), isDirectory: true)
+            let temporary = URL(fileURLWithPath: String(cString: directory), isDirectory: true)
+            // Compare paths in the same spelling as FileDrawerDirectory on
+            // systems where resolving /private/tmp yields /tmp.
+            root = background ? temporary.resolvingSymlinksInPath() : temporary
             guard let icon = Bundle.main.url(forResource: "QAAppIcon", withExtension: "png") else { throw ResourceError.failed }
             try FileManager.default.copyItem(at: icon, to: root.appendingPathComponent("AppIcon.png"))
             print("QA_RUNTIME_ROOT \(root.path)")
@@ -70,6 +83,12 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         preferences.launchAtLogin = false
         preferences.automaticallyChecksForUpdates = false
         preferences.revealAfterCreation = false
+        if background {
+            preferences.fileDrawer.enabled = true
+            preferences.fileDrawer.shortcut.isEnabled = false
+            preferences.fileDrawer.remembersLastLocation = false
+            preferences.fileDrawer.autoPreview = false
+        }
         if CommandLine.arguments.contains("--templates") {
             for (id, name, filename, content) in [("meeting", "会议纪要", "会议.md", "# 会议\n"),
                                                   ("weekly", "工作周报", "周报.md", "# 周报\n")] {
@@ -109,6 +128,26 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--resume-fixture") { preferences = store.load() }
         else { try store.save(preferences) }
         model = PreferencesModel(store: store, documentTemplates: DocumentTemplateStore(directory: root.appendingPathComponent("template-assets")))
+        if background {
+            Task {
+                do {
+                    await favoriteModel.waitUntilLoaded()
+                    try await checkBackgroundDrawer(settings: model, favorites: favoriteModel, root: root)
+                    try await checkBackgroundCreation(settings: model, root: root)
+                    try await checkBackgroundSearch(favorites: favoriteModel)
+                    guard !NSApp.isActive, NSApp.activationPolicy() == .prohibited,
+                          NSApp.keyWindow == nil, !NSApp.windows.contains(where: \.isVisible) else {
+                        throw ResourceError.failed
+                    }
+                    print("PASS background workflows: no visible windows or keyboard focus")
+                    exit(0)
+                } catch {
+                    print("FAIL background workflows: \(error)")
+                    exit(1)
+                }
+            }
+            return
+        }
         model.selectedPane = CommandLine.arguments.contains("--open-with") ? .openWith : .resourceTools
         if CommandLine.arguments.contains("--templates") { model.selectedPane = .fileTypes }
         if CommandLine.arguments.contains("--general") { model.selectedPane = .general }
@@ -140,11 +179,11 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         window.contentMinSize = NSSize(width: 960, height: 680)
         window.isReleasedWhenClosed = false
         let coordinator = coordinator!
-        let quickSearch = QuickSearchPanelController { [weak self] pane in
+        let quickSearch = QuickSearchPanelController(openSettings: { [weak self] pane in
             self?.model.selectedPane = pane
             self?.window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
-        }
+        }, chooseImages: { coordinator.chooseImages(for: $0) })
         self.quickSearch = quickSearch
         let hostingView = NSHostingView(rootView: ContentView(launchResourceTool: { coordinator.chooseImages(for: $0) },
             favoriteLocations: favoriteModel, quickSearch: quickSearch)
@@ -658,6 +697,66 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         try require(!CustomFileSavePanelController.shared.hasActiveDraft, "Create did not finish")
         try require(try Data(contentsOf: root.appendingPathComponent("creation-entry-result.txt")) == Data(content.utf8),
                     "Create did not preserve exact clipboard bytes")
+        let folder = root.appendingPathComponent("clipboard-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let captured = try Data(contentsOf: root.appendingPathComponent("Mountain.png"))
+        let existing = folder.appendingPathComponent("Photo.v2.JPEG")
+        try Data("preserve".utf8).write(to: existing, options: .withoutOverwriting)
+        for mode in ["cancel", "jpeg", "png"] {
+            board.clearContents()
+            try require(board.setData(captured, forType: .png), "Could not seed isolated image pasteboard")
+            await model.presentClipboardImage(in: folder, pasteboard: board, showErrorAlert: false)
+            panel = try draftWindow()
+            let controls = views(panel.contentView!)
+            guard let name = controls.compactMap({ $0 as? NSTextField }).first(where: {
+                $0.accessibilityIdentifier() == "creation.filename"
+            }), let format = controls.compactMap({ $0 as? NSPopUpButton }).first(where: {
+                $0.accessibilityIdentifier() == "creation.imageFormat"
+            }), let create = controls.compactMap({ $0 as? NSButton }).first(where: {
+                $0.action == NSSelectorFromString("createRequestedFile:")
+            }), let tab = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: "\t",
+                charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48) else { throw ResourceError.failed }
+            try require(format.itemTitles == ["PNG", "JPEG"] && format.titleOfSelectedItem == "PNG"
+                        && name.stringValue.hasSuffix(".png"), "Image draft did not start with PNG")
+            panel.sendEvent(tab)
+            try require(panel.firstResponder === format, "Tab skipped the image format")
+            board.clearContents()
+            board.setString("changed after capture", forType: .string)
+            let count = board.changeCount
+            name.stringValue = "Photo.v2.png"
+            format.selectItem(withTitle: "JPEG")
+            try require(format.sendAction(format.action, to: format.target) && name.stringValue == "Photo.v2.jpg",
+                        "JPEG choice changed the stem or kept the PNG suffix")
+            try require(controls.compactMap { $0 as? NSTextField }.contains {
+                $0.stringValue == model.text(.clipboardJPEGHint) && !$0.isHiddenOrHasHiddenAncestor
+            }, "Missing JPEG transparency explanation")
+            if mode == "cancel" {
+                panel.performClose(nil)
+                try require(try FileManager.default.contentsOfDirectory(atPath: folder.path) == [existing.lastPathComponent],
+                            "Cancelling an image draft wrote output")
+                continue
+            }
+            format.selectItem(withTitle: "PNG")
+            try require(format.sendAction(format.action, to: format.target) && name.stringValue == "Photo.v2.png",
+                        "Switching back to PNG failed")
+            if mode == "jpeg" {
+                guard panel.makeFirstResponder(name), let editor = name.currentEditor() as? NSTextView else { throw ResourceError.failed }
+                editor.insertText("Photo.v2.JPEG", replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+                try require(format.titleOfSelectedItem == "JPEG", "Typing a JPEG name did not update the image format")
+            }
+            create.performClick(nil)
+            for _ in 0..<100 where CustomFileSavePanelController.shared.hasActiveDraft {
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            let output = folder.appendingPathComponent(mode == "jpeg" ? "Photo.v2 2.JPEG" : "Photo.v2.png")
+            guard let source = CGImageSourceCreateWithURL(output as CFURL, nil),
+                  let decoded = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw ResourceError.failed }
+            try require(CGImageSourceGetType(source) as String? == "public." + mode && decoded.width == 1600 && decoded.height == 1000,
+                        "Image format or dimensions did not match the selected output")
+            try require(try Data(contentsOf: existing) == Data("preserve".utf8) && board.changeCount == count,
+                        "Creating an image changed an existing file or the clipboard")
+        }
         try require(try Data(contentsOf: root.appendingPathComponent("fixture-preferences.json")) == before,
                     "Opening a draft changed saved folders or authorization")
         try require(store.load().monitoredFolderURLs == [root], "Creation changed Finder scope")
@@ -690,6 +789,7 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         let output = root.appendingPathComponent("creation-layout", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let png = try Data(contentsOf: root.appendingPathComponent("Mountain.png"))
+        let clipboardImage = try await Task.detached { try ClipboardImageEncoder.encode(png) }.value
         let controller = CustomFileSavePanelController.shared
         for language in [AppLanguage.chinese, .english] {
             for kind in ["image", "text", "document"] {
@@ -700,8 +800,7 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
                 try require(document != nil, "Missing Office template fixture")
                 controller.present(in: root, preferences: preferences,
                     templateID: kind == "document" ? document?.id : nil,
-                    imageData: kind == "image" ? png : nil,
-                    imagePreview: kind == "image" ? NSImage(data: png) : nil,
+                    clipboardImage: kind == "image" ? clipboardImage : nil,
                     documentTemplates: model.documentTemplates)
                 guard let panel = NSApp.windows.first(where: {
                     $0.isVisible && $0.identifier?.rawValue == "io.github.daigua.filemint.custom-file"
@@ -1799,6 +1898,33 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         board.clearContents()
         _ = board.setString("Changed after capture", forType: .string)
         print("READY clipboard text draft using isolated pasteboard: \(root.path)")
+    }
+
+    private func checkBackgroundSearch(favorites: FavoriteLocationsModel) async throws {
+        let preferences = model.committedPreferences
+        let destinations = QuickSearchSettingsCatalog.entries(language: preferences.language)
+        let catalog = favorites.catalog
+        for (query, tool) in [("OCR", ResourceTool.ocr), ("压缩图片", .compress), ("EXIF", .removeMetadata)] {
+            let matches = QuickSearchCatalog.search(query, preferences: preferences, favorites: catalog,
+                                                    settings: destinations)
+            guard matches.first?.id == .imageTool(tool) else { throw ResourceError.failed }
+        }
+        let results = QuickSearchCatalog.search("OCR", preferences: preferences, favorites: catalog, settings: destinations)
+        guard results.map(\.id) == [.imageTool(.ocr), .settings("resourceTools")] else { throw ResourceError.failed }
+        var selection = QuickSearchSelection()
+        selection.reconcile(results, reset: true)
+        guard selection.id == .imageTool(.ocr) else { throw ResourceError.failed }
+        let empty = QuickSearchCatalog.search("zzz", preferences: preferences, favorites: catalog, settings: destinations)
+        selection.reconcile(empty, reset: true)
+        guard empty.isEmpty && selection.id == nil else { throw ResourceError.failed }
+        var openedPicker = false
+        let search = QuickSearchPanelController(chooseImages: { _ in openedPicker = true; return true })
+        do {
+            try await search.execute(.imageTool(.removeMetadata), settings: model, favorites: favorites)
+            throw ResourceError.failed
+        } catch QuickSearchExecutionError.unavailable {}
+        guard !openedPicker && search.panel == nil && preferences == model.committedPreferences else { throw ResourceError.failed }
+        print("PASS background Quick Search: app settings catalog, bilingual actions and stale picker rejection")
     }
 
     private func fixture(_ url: URL, variant: Int) throws {

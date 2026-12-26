@@ -22,7 +22,8 @@ struct BatchRenamePresetTests {
                 .number(.init(start: 9, step: 2, width: 2, separator: "_", position: .before))
             ], order: .descending)
             let photos = BatchRenamePreset(name: "照片", rules: [
-                .number(.init(separator: "-", body: .unified("photo"))), .uppercase
+                .number(.init(separator: "-", body: .unified("photo"))), .uppercase,
+                .removeCharacters(count: 2, from: .start), .removeCharacters(count: 1, from: .end)
             ])
             try store.save([web, photos], replacing: [])
             let fresh = try BatchRenamePresetStore(file: store.file).load()
@@ -98,6 +99,7 @@ struct BatchRenamePresetTests {
                 try store.save([original, .init(name: "CAFE\u{301}", rules: [.uppercase])], replacing: [original])
             }
             let invalid: [[BatchRenameRule]] = [[], [.replace(search: "", replacement: "x")],
+                [.removeCharacters(count: 0, from: .end)],
                 [.number(.init(start: Int64.max))], [.append(String(repeating: "x", count: 1025))],
                 Array(repeating: .uppercase, count: 33)]
             for rules in invalid {

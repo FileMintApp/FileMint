@@ -176,6 +176,21 @@ struct BatchRenamePlannerTests {
         #expect(suffixless.counts.invalid == 2)
     }
 
+    @Test("removing characters protects markers and suffixes, with row-specific errors and conflicts")
+    func removeCharacters() throws {
+        let input = try batch([".01secret.local", "02archive.TAR.GZ", "03abc.txt", "04abc.txt", "ab.txt", "x.txt"])
+        let preview = try BatchRenamePlanner.preview(batch: input, revision: 1,
+            mode: .rules([.removeCharacters(count: 2, from: .start)]), caseSensitivity: .insensitive)
+        let rows = Dictionary(uniqueKeysWithValues: preview.rows.map { ($0.source.originalName, $0) })
+        #expect(rows[".01secret.local"]?.proposedName == ".secret.local")
+        #expect(rows["02archive.TAR.GZ"]?.proposedName == "archive.TAR.GZ")
+        #expect(rows["03abc.txt"]?.issue == .duplicateTarget)
+        #expect(rows["04abc.txt"]?.issue == .duplicateTarget)
+        #expect(rows["ab.txt"]?.issue == .name(.emptyBody))
+        #expect(rows["x.txt"]?.issue == .rule(.bodyTooShort(ruleIndex: 0)))
+        #expect(!preview.canFreeze)
+    }
+
     @Test("invalid outputs are row errors while unchanged originals retain their exact spelling")
     func outputValidationAndLegacyExemption() throws {
         let input = try batch(["a.txt", "b.txt"])

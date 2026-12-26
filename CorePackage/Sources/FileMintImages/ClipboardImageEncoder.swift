@@ -1,12 +1,36 @@
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import FileMintCore
 
 public struct ClipboardImage: Sendable {
+    public static let outputFormats: [ImageOutputFormat] = [.png, .jpeg]
+
     public let png: Data
     public let preview: Data
     public let width: Int
     public let height: Int
+
+    public static func format(forExtension suffix: String) -> ImageOutputFormat? {
+        let key = suffix.lowercased()
+        return outputFormats.first { $0.suffix == key || $0.rawValue == key }
+    }
+
+    /// A draft always owns the lossless, oriented capture. Only Create pays
+    /// for full-size JPEG conversion, once before collision handling.
+    public func data(forExtension suffix: String) throws(ClipboardImageError) -> Data {
+        guard let format = Self.format(forExtension: suffix) else { throw .unsupported }
+        if format == .png { return png }
+        let output = NSMutableData()
+        guard let source = CGImageSourceCreateWithData(png as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let destination = CGImageDestinationCreateWithData(output, format.identifier as CFString, 1, nil) else {
+            throw .encodingFailed
+        }
+        do { try ImageOutput.encode(image, format: format, quality: 0.9, to: destination) }
+        catch { throw .encodingFailed }
+        return output as Data
+    }
 }
 
 public enum ClipboardImageError: Error {

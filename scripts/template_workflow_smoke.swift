@@ -11,6 +11,9 @@ final class TemplateWorkflowSmoke: NSObject, NSApplicationDelegate {
     #endif
     static func main() {
         let app=NSApplication.shared, delegate=TemplateWorkflowSmoke()
+        #if FILEMINT_NATIVE_QA
+        NativeQADisplay.install()
+        #endif
         app.delegate=delegate; app.setActivationPolicy(.accessory); app.run()
         withExtendedLifetime(delegate) {}
     }

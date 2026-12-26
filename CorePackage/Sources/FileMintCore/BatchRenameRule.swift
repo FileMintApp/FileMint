@@ -2,9 +2,14 @@ import CoreFoundation
 import Foundation
 
 public enum BatchRenameRule: Codable, Equatable, Sendable {
+    public enum Edge: String, Codable, Sendable {
+        case start, end
+    }
+
     case replace(search: String, replacement: String)
     case prepend(String)
     case append(String)
+    case removeCharacters(count: Int, from: Edge)
     case number(BatchRenameNumbering)
     case uppercase
     case lowercase
@@ -16,6 +21,8 @@ public enum BatchRenameRule: Codable, Equatable, Sendable {
                 && leftReplacement.utf8.elementsEqual(rightReplacement.utf8)
         case let (.prepend(left), .prepend(right)), let (.append(left), .append(right)):
             left.utf8.elementsEqual(right.utf8)
+        case let (.removeCharacters(left, leftEdge), .removeCharacters(right, rightEdge)):
+            left == right && leftEdge == rightEdge
         case let (.number(left), .number(right)):
             left == right
         case (.uppercase, .uppercase), (.lowercase, .lowercase):
@@ -81,6 +88,8 @@ public enum BatchRenameRuleError: Error, Equatable, Sendable {
     case tooManyRules
     case emptySearch(ruleIndex: Int)
     case literalTooLong(ruleIndex: Int)
+    case invalidRemovalCount(ruleIndex: Int)
+    case bodyTooShort(ruleIndex: Int)
     case invalidNumbering(ruleIndex: Int)
     case numberingOverflow(ruleIndex: Int)
     /// A nil index identifies an oversized input, before applying any rule.
@@ -115,6 +124,10 @@ public enum BatchRenameRuleEngine {
                 try validateLiteral(replacement, ruleIndex: index)
             case let .prepend(text), let .append(text):
                 try validateLiteral(text, ruleIndex: index)
+            case let .removeCharacters(count, _):
+                guard (1...maximumWorkingBodyUTF8Bytes).contains(count) else {
+                    throw BatchRenameRuleError.invalidRemovalCount(ruleIndex: index)
+                }
             case let .number(numbering):
                 guard numbering.start >= 0, numbering.step >= 1,
                       (1...20).contains(numbering.width) else {
@@ -154,6 +167,13 @@ public enum BatchRenameRuleEngine {
             case let .append(text):
                 try validateWorkingSize(body.utf8.count + text.utf8.count, ruleIndex: index)
                 body += text
+            case let .removeCharacters(count, edge):
+                // String boundaries keep combining marks and joined emoji together.
+                let start = edge == .start
+                guard let boundary = body.index(start ? body.startIndex : body.endIndex,
+                    offsetBy: start ? count : -count, limitedBy: start ? body.endIndex : body.startIndex)
+                else { throw BatchRenameRuleError.bodyTooShort(ruleIndex: index) }
+                body = String(start ? body[boundary...] : body[..<boundary])
             case let .number(numbering):
                 body = try numbered(body, with: numbering, ordinal: sortedOrdinal, ruleIndex: index)
             case .uppercase:

@@ -480,6 +480,10 @@ public enum FileDrawerCollectionError: Error, Equatable, Sendable {
     case full, staleEntry, unsupported, duplicateNames, sameFolder
 }
 
+public enum FileDrawerCollectionSort: Sendable {
+    case added, name, kind
+}
+
 /// Retain the caller's sandbox grant with each pinned directory. Neither a
 /// selection nor a URL alone is authority to export or copy the current occupant.
 public struct FileDrawerCollection<Grant: Sendable>: Sendable {
@@ -491,8 +495,25 @@ public struct FileDrawerCollection<Grant: Sendable>: Sendable {
     }
 
     public static var capacity: Int { 100 }
+    private var added: [Item] = []
     public private(set) var items: [Item] = []
+    public private(set) var sort: FileDrawerCollectionSort = .added
     public init() {}
+
+    /// Derive the one displayed and exported sequence from capture order. Stable
+    /// sorting keeps same-name items from different folders in their original order.
+    public mutating func order(by sort: FileDrawerCollectionSort) {
+        self.sort = added.isEmpty ? .added : sort
+        guard self.sort != .added else { items = added; return }
+        let locale = Locale.current
+        items = added.sorted { left, right in
+            if sort == .kind {
+                let lhs = left.entry.kindKey(locale: locale), rhs = right.entry.kindKey(locale: locale)
+                if lhs != rhs { return lhs < rhs }
+            }
+            return left.entry.precedesByName(right.entry)
+        }
+    }
 
     /// A rejected batch leaves earlier captures untouched. The drawer validates
     /// each incoming entry on the action worker before updating this value.
@@ -525,11 +546,15 @@ public struct FileDrawerCollection<Grant: Sendable>: Sendable {
             known[name] = entry.identity
             additions.append(Item(directory: directory, entry: entry, grant: grant))
         }
-        items += additions
+        added += additions
+        order(by: sort)
         return additions.count
     }
 
-    public mutating func remove(where predicate: (Item) -> Bool) { items.removeAll(where: predicate) }
+    public mutating func remove(where predicate: (Item) -> Bool) {
+        added.removeAll(where: predicate)
+        order(by: sort)
+    }
 
     /// Validate the entire selection before publishing the first URL or copy.
     public func validate(forCopyTo target: FileDrawerDirectory? = nil) throws {

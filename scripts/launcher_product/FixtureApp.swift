@@ -118,7 +118,8 @@ final class LauncherProductRuntime: NSObject {
             openWithAccessStore: .init(file: root.appendingPathComponent("open-access.json")), desktopDirectory: output,
             resourceController: resources, renameOperations: rename)
         super.init()
-        let search = QuickSearchPanelController(openSettings: { [weak self] _ in self?.showControls() })
+        let search = QuickSearchPanelController(openSettings: { [weak self] _ in self?.showControls() },
+            chooseImages: { [fileOperations] in fileOperations.chooseImages(for: $0) })
         coordinator = ExternalInvocationCoordinator(model: model, search: search,
             favorites: { [favorites] in favorites }, isBlocked: { [favorites] in favorites.pendingOperations > 0 },
             reserveOperation: { [fileOperations] in fileOperations.reserveExternalPresentation() },

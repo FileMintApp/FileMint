@@ -73,6 +73,10 @@ enum ImageOutput {
         guard let destination = CGImageDestinationCreateWithURL(url as CFURL, format.identifier as CFString, 1, nil) else {
             throw ResourceError.unsupportedOutput
         }
+        try encode(image, format: format, quality: quality, to: destination)
+    }
+
+    static func encode(_ image: CGImage, format: ImageOutputFormat, quality: Double, to destination: CGImageDestination) throws {
         let context = try context(width: image.width, height: image.height, white: format == .jpeg)
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         guard let normalized = context.makeImage() else { throw ResourceError.encodingFailed }

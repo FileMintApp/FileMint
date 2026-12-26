@@ -27,6 +27,9 @@ private final class ReadGate: @unchecked Sendable {
 final class FileInfoSmoke: NSObject, NSApplicationDelegate {
     static func main() {
         let app = NSApplication.shared
+        #if FILEMINT_NATIVE_QA
+        NativeQADisplay.install()
+        #endif
         let delegate = FileInfoSmoke()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }

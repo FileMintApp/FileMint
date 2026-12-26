@@ -15,13 +15,16 @@ Record actual results in ACCEPTANCE.md.
 - Return in the editor inserts a newline; paste, select-all and undo work.
 - Without changing system keyboard settings, Tab/Shift-Tab cycles through name,
   format, destination, content, Paste, Cancel and Create with visible focus.
-  Tab from the content editor must not insert text or submit. PNG drafts skip
-  the fixed format and absent text controls; verify forward and reverse wrap.
+  Tab from the content editor must not insert text or submit. Image drafts
+  include the format menu and skip absent text controls. Verify forward and reverse wrap.
 - Existing-name confirmation defaults to Cancel. Cancelling preserves the file;
   confirming replaces only the selected file.
-- Clipboard images: use an owned PNG/TIFF fixture, inspect the full preview,
-  create twice and verify PNG dimensions/alpha, numbered names and preserved
-  original bytes. Cancel writes nothing; an existing draft remains unchanged.
+- Clipboard images: use an owned PNG/TIFF fixture with transparency. Check
+  the pixel dimensions, PNG default, JPEG white background and matching suffix
+  after toggling the format and typing .png, .jpg and .jpeg. Change the clipboard
+  after opening. Verify the captured image, PNG alpha, JPEG white background,
+  numbered collisions, preserved original bytes and untouched new clipboard.
+  Cancel writes nothing. An existing draft remains unchanged.
 - Office templates: import owned DOCX/XLSX files through the picker, then create
   with both Finder quick actions and the panel. Compare bytes with the source and
   managed asset; remove the source and repeat. Missing/damaged assets must not
@@ -258,9 +261,16 @@ This fixture does not prove that Finder has loaded the new extension.
 - Confirm native checkboxes, descriptions and both placement/deletion controls remain
   readable at minimum window size in both languages and appearances.
 - Select files, folders and multiple items with Unicode/spaces/compound extensions;
-  paste copied names and paths into a scratch document and compare exact lines.
+  paste copied names and Full Path values into a scratch document and compare exact lines.
+- Switch the Copy Paths format to Terminal Arguments and File URL in turn.
+  Verify one quoted argument per item on a single line for zsh/bash and one
+  percent-encoded file URL per line. Check an apostrophe and a literal percent
+  sign. Repeat on a folder background. Copy Names and File Drawer should still
+  use their original plain text. Check that the picker disables with the action
+  and retains its selection. The settings fixture also verifies the three
+  formats on a private pasteboard without invoking Finder.
 - Right-click the background of Downloads and a configured root folder: Copy
-  Paths copies that folder's full path, with its usual main/submenu placement.
+  Paths copies that folder's path in the selected format, at its usual menu level.
   A stale selection must not replace the background folder. Copy Names, Move,
   Permanent Delete, AirDrop and Desktop Alias must not appear for the background.
   Disable Copy Paths or the module, or remove the folder from scope before using

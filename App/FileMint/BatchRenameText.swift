@@ -6,6 +6,7 @@ import FileMintCore
 enum BatchRenameText: Hashable {
     case title, rules, nameList, ascending, descending, order, addRule, replace, delete
     case prepend, append, numbering, uppercase, lowercase, search, replacement, text
+    case removeCharacters, removalCount, removalEdge, fromStart, fromEnd, invalidRemovalCount, bodyTooShort
     case start, step, width, separator, position, before, after, currentBody, unifiedBody
     case original, proposed, state, changed, unchanged, checking, invalid, conflict
     case moveUp, moveDown, remove, paste, listHint, listTooLarge, noRules, noChanges
@@ -105,6 +106,11 @@ enum BatchRenameText: Hashable {
         case .replace: return chinese ? "替换" : "Replace"
         case .delete: return chinese ? "删除文字" : "Delete Text"
         case .prepend: return chinese ? "添加前缀" : "Prepend"
+        case .removeCharacters: return chinese ? "移除字符" : "Remove Characters"
+        case .removalCount: return chinese ? "字符数" : "Count"
+        case .removalEdge: return chinese ? "移除位置" : "Remove From"
+        case .fromStart: return chinese ? "开头" : "Start"
+        case .fromEnd: return chinese ? "末尾" : "End"
         case .append: return chinese ? "添加尾部文字" : "Append Text"
         case .numbering: return chinese ? "编号" : "Numbering"
         case .uppercase: return chinese ? "转为大写" : "Uppercase"
@@ -172,6 +178,8 @@ enum BatchRenameText: Hashable {
         case .emptySearch: return chinese ? "查找文字不能为空。" : "Find text cannot be empty."
         case .oversizedLiteral: return chinese ? "每个文字参数最多 1 KiB。" : "Each text parameter is limited to 1 KiB."
         case .invalidNumber: return chinese ? "编号起始必须为非负整数，步长至少为 1，位数为 1–20。" : "Start must be a nonnegative integer, step at least 1, and width 1–20."
+        case .invalidRemovalCount: return chinese ? "请输入 1 到 4096 之间的整数字符数。" : "Enter a whole number from 1 to 4,096."
+        case .bodyTooShort: return chinese ? "名称主体过短，请减少要移除的字符数。" : "The name body is too short. Remove fewer characters."
         case .overflow: return chinese ? "编号超出支持的整数范围。" : "Numbering exceeds the supported integer range."
         case .oversizedBody: return chinese ? "规则生成的主体超过 4 KiB。" : "A rule produces a body exceeding 4 KiB."
         case .emptyBody: return chinese ? "名称主体不能为空。" : "The name body cannot be empty."

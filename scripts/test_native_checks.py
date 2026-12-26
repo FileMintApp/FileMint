@@ -17,6 +17,29 @@ import native_checks as checks
 
 
 class SelectionTests(unittest.TestCase):
+    def test_quiet_by_default_including_explicit_and_all(self):
+        for plan in (checks.plan_checks(['App/FileMint/QuickSearchPanelController.swift']),
+                     checks.plan_checks([], explicit=['quick-search']),
+                     checks.plan_checks([], all_suites=True)):
+            quiet = checks.execution_plan(plan)
+            self.assertFalse(quiet['foreground'])
+            self.assertIn('quick-search', quiet['deferredSuites'])
+            self.assertEqual(quiet['suites'].count('background-workflows'), 1)
+            self.assertTrue(set(quiet['suites']) - set(quiet['deferredSuites'])
+                            <= {'background-workflows', 'favorite-model', 'file-tools-settings'})
+            self.assertEqual(checks.execution_plan(plan, foreground=True)['deferredSuites'], [])
+        self.assertEqual(checks.SUITES['background-workflows'].arguments, ('--verify-background',))
+        self.assertEqual(checks.SUITES['file-tools-settings'].arguments, ('--verify-icons',))
+
+    def test_foreground_requires_a_deliberate_command_line_choice(self):
+        with patch.dict(os.environ, {'NATIVE_QA_FOREGROUND': '1', 'NATIVE_QA_SUITES': 'resource-tools',
+                                     'MAKEFLAGS': '', 'MAKEOVERRIDES': ''}):
+            for option, expected in (([], False), (['NATIVE_QA_FOREGROUND=1'], True)):
+                command = ['make', '-s', 'native-qa-plan', *option]
+                plan = json.loads(subprocess.check_output(command, cwd=checks.ROOT))
+                self.assertEqual(plan['foreground'], expected)
+                self.assertEqual(plan['deferredSuites'], [] if expected else ['resource-tools'])
+
     def test_launcher_probe_requires_real_system_delivery(self):
         plan = checks.plan_checks(['scripts/launcher_integration/ProbeApp.swift',
                                   'scripts/build_launcher_integration_harness.sh'])
@@ -358,6 +381,23 @@ print('PASS native icon styles')
     def run_checks(self, rebuild=False, suites=('file-tools-settings',)):
         with redirect_stdout(io.StringIO()):
             return checks.run_plan(checks.plan_checks([], explicit=suites), rebuild=rebuild)
+
+    def test_unreviewed_mode_builds_but_never_runs_without_foreground_permission(self):
+        # Reuse the fake icon builder. A different entry point into this same
+        # fixture must default to foreground-only, even with a valid cache.
+        test_mode = checks.Suite('file-tools-settings', 'PASS native icon styles')
+        plan = checks.plan_checks([], explicit=['file-tools-settings'])
+        plan['suites'] = ['new-window-mode']
+        with patch.dict(checks.SUITES, {'new-window-mode': test_mode}), redirect_stdout(io.StringIO()):
+            for mode in ['fresh', 'reused']:
+                report = checks.run_plan(plan)
+                self.assertEqual(report['status'], 'blocked')
+                self.assertEqual(report['builds'][0]['mode'], mode)
+                self.assertEqual(report['checks'][0]['status'], 'blocked')
+                self.assertEqual(list(self.executions.iterdir()), [])
+            allowed = checks.run_plan(plan, foreground=True)
+            self.assertEqual(allowed['status'], 'passed')
+            self.assertEqual(len(list(self.executions.iterdir())), 1)
 
     def test_matching_build_is_verified_and_reused_but_checks_and_data_are_new(self):
         first = self.run_checks()

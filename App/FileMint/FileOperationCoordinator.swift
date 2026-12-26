@@ -265,9 +265,10 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
 
     /// This app-local entry cannot be constructed from a URL or ticket. The
     /// system picker provides the authority; Finder preferences are unchanged.
-    func chooseImages(for tool: ResourceTool) {
-        if fileReadTask != nil { showReadBusy(); return }
-        if fileInfoController.isWorking { fileInfoController.showBusy(); return }
+    @discardableResult
+    func chooseImages(for tool: ResourceTool) -> Bool {
+        if fileReadTask != nil { showReadBusy(); return false }
+        if fileInfoController.isWorking { fileInfoController.showBusy(); return false }
         guard !isBusy else {
             if !resourceController.focusExistingPanel() {
                 let alert = NSAlert()
@@ -275,24 +276,27 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
                 alert.informativeText = InterfaceText.busy.text(currentPreferences.language)
                 alert.runModal()
             }
-            return
+            return false
         }
         operationIsBusy = true
         defer { operationIsBusy = false; consumeQueue() }
         let picker = NSOpenPanel()
         picker.title = tool.title(currentPreferences.language)
-        picker.message = InterfaceText.chooseImages.text(currentPreferences.language)
+        picker.message = tool == .removeMetadata
+            ? ResourceText.metadataSelection.text(currentPreferences.language)
+            : InterfaceText.chooseImages.text(currentPreferences.language)
         picker.canChooseDirectories = false
         picker.allowsMultipleSelection = true
         picker.allowedContentTypes = ResourceToolsPolicy.extensions(for: tool).sorted().compactMap { UTType(filenameExtension: $0) }
-        guard picker.runModal() == .OK else { return }
+        guard picker.runModal() == .OK else { return false }
         guard ResourceToolsPolicy.allowsAppSelection(picker.urls, tool: tool) else {
             operationTitle = .resourceTools
             show(ResourceError.invalidSelection)
-            return
+            return false
         }
         let grants = picker.urls.filter { $0.startAccessingSecurityScopedResource() }
         queue.append(.selectedImages(tool, picker.urls, grants: grants))
+        return true
     }
 
     func cancelActiveReadsAndWait() async {

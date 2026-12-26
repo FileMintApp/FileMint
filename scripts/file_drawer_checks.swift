@@ -202,7 +202,9 @@ private func checkFileDrawerRootAccess(settings: PreferencesModel, folder: URL) 
 @MainActor
 func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsModel, root: URL, layoutOnly: Bool = false) async throws {
     func failure(_ detail: String) -> NSError {
-        NSError(domain: "FileDrawerQA", code: 1, userInfo: [NSLocalizedDescriptionKey: detail])
+        let responder = NSApp.keyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
+        let focus = "active=\(NSApp.isActive) key=\(NSApp.keyWindow != nil) responder=\(responder)"
+        return NSError(domain: "FileDrawerQA", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(detail) (\(focus))"])
     }
     func require(_ value: Bool, _ detail: String) throws {
         if !value { throw failure(detail) }
@@ -458,6 +460,11 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     model.selection = [downloadNotes]
     model.rename()
     try require(model.renamingEntry?.url == downloadNotes, "Could not start the inline rename during the download fixture")
+    try await wait("Filter menu could interrupt an inline rename") {
+        guard let menu = axElement("drawer.searchFilters"),
+              menu.responds(to: NSSelectorFromString("isAccessibilityEnabled")) else { return false }
+        return menu.value(forKey: "accessibilityEnabled") as? Bool == false
+    }
     try FileManager.default.moveItem(at: pendingDownload, to: finishedDownload)
     try await Task.sleep(for: .milliseconds(300))
     try require(model.renamingEntry?.url == downloadNotes && model.visibleIndex(for: pendingDownload) != nil,
@@ -530,7 +537,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
     func checkCollection() async throws {
         let folders = (1...3).map { downloads.appendingPathComponent("Source-\($0)", isDirectory: true) }
         let destination = downloads.appendingPathComponent("Delivery", isDirectory: true)
-        let sources = folders.enumerated().map { $0.element.appendingPathComponent("File-\($0.offset).txt") }
+        let sources = zip(folders, ["Zulu.csv", "Alpha.txt", "Echo.md"]).map { $0.appendingPathComponent($1) }
         let changeCount = pasteboard.changeCount
         for folder in folders + [destination] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -569,7 +576,8 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         }
         model.navigate(destination)
         try await wait("Collection controls missing at narrow width") {
-            model.directory == destination && !model.busy && !model.isSearching && axElement("drawer.collection.copy") != nil
+            model.directory == destination && !model.busy && !model.isSearching &&
+                axElement("drawer.collection.copy") != nil && axElement("drawer.collection.sort") != nil
         }
         try require(model.collection.items.map(\.id) == sources && model.transfer?.items.map(\.url) == [sources[0]],
                     "Collection replaced the separate paste batch or changed order")
@@ -579,6 +587,16 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         }
         try await press("drawer.collection.toggle")
         try await wait("The collection did not expand again") { model.collectionExpanded }
+        let directorySort = model.sort
+        model.sortCollection(.kind)
+        try require(model.collection.items.map(\.id) == [sources[0], sources[2], sources[1]],
+                    "Kind order did not use the captured extensions")
+        model.sortCollection(.added)
+        try require(model.collection.items.map(\.id) == sources, "Could not restore collection addition order")
+        let byName = [sources[1], sources[2], sources[0]]
+        model.sortCollection(.name)
+        try require(model.collection.items.map(\.id) == byName && model.sort == directorySort &&
+                    model.transfer?.items.map(\.url) == [sources[0]], "Collection sort changed the file list or paste batch")
         try captureDrawer("collection")
         guard let handle = views(of: FileDrawerCollectionSource.self, in: container).first,
               handle.bounds.width >= 20, handle.bounds.height >= 20, !handle.isHiddenOrHasHiddenAncestor,
@@ -586,9 +604,11 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             throw failure("Missing native collection drag handle")
         }
         guard let snapshot = await model.prepareCollectionDrag() else { throw failure("Could not authorize collection drag") }
+        model.sortCollection(.added)
         let writers = FileDrawerCollectionSource.dragItems(for: snapshot, at: .zero)
-        try require(model.dragging && writers.compactMap { $0.item as? URL } == sources,
-                    "External copy drag omitted or changed a source")
+        try require(model.dragging && model.collection.items.map(\.id) == byName &&
+                    writers.compactMap { $0.item as? URL } == byName,
+                    "External copy drag lost the displayed order or allowed sorting mid-drag")
         model.dragging = false
         let last = sources[2]
         try Data([42]).write(to: last, options: .atomic)
@@ -598,7 +618,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         model.copyCollectionHere()
         try await wait("Stale collection copy did not finish") { !model.busy && !model.writing && !model.isSearching }
         try require(try FileManager.default.contentsOfDirectory(atPath: destination.path).isEmpty &&
-                    model.collection.items.count == 3, "Collection copied a subset before full validation")
+                    model.collection.items.map(\.id) == byName, "Failed preflight copied a subset or changed collection order")
         model.removeCollected(last)
         try await wait("Collection copy button did not re-enable after rejecting the stale batch") {
             guard model.collectionAvailable, model.collection.items.count == 2,
@@ -608,7 +628,8 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         }
         try await press("drawer.collection.copy")
         try await wait("Copy Here did not publish both valid entries") {
-            !model.writing && !model.busy && model.collection.items.isEmpty && model.entries.count == 2
+            !model.writing && !model.busy && model.collection.items.isEmpty && model.collection.sort == .added &&
+                model.entries.count == 2
         }
         for (index, file) in sources.prefix(2).enumerated() {
             let copy = destination.appendingPathComponent(file.lastPathComponent)
@@ -621,7 +642,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         model.clipboardAvailable = false
         model.up()
         try await wait("Did not return from collection folder") { model.directory == downloads && !model.busy && !model.isSearching }
-        print("PASS collection: three sources, native shortcut, ordered drag writers, stale entry rejection and copy")
+        print("PASS collection: three sources, native shortcut, kind/name/addition order, ordered drag writers, stale entry rejection and copy")
     }
     try await checkCollection()
     func checkCollectionDestinationGrants() async throws {
@@ -1846,13 +1867,31 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         try await wait("Minimum drawer width squeezed the search field") {
             abs(window.frame.width - 240) < 1 && searchField.bounds.width >= 110 && searchField.bounds.width < 200
         }
-        for id in ["drawer.new", "drawer.pin", "drawer.close", "drawer.path.copy", "drawer.sort", "drawer.view",
+        for id in ["drawer.new", "drawer.pin", "drawer.close", "drawer.path.copy", "drawer.sort", "drawer.view", "drawer.searchFilters",
                    "drawer.clearSearch", "drawer.count", "drawer.actions", "drawer.shortcuts", "drawer.autoPreview"] {
             guard let control = axElement(id), control.responds(to: NSSelectorFromString("accessibilityFrame")),
                   let frame = (control.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue,
                   frame.width > 0, frame.minX >= window.frame.minX - 1, frame.maxX <= window.frame.maxX + 1 else {
                 throw failure("Drawer control outside the 240 pt window: " + id)
             }
+        }
+        let focus = FileDrawerBrowserFocus()
+        focus.searchField = searchField
+        try require(model.suggestedExtensions == ["txt"], "The menu did not reflect the full folder snapshot")
+        focus.applySearchFilter(.fileExtension("txt"), in: model)
+        try await wait("Choosing an extension did not narrow the active query or focus the field") {
+            !model.isSearching && model.query == model.text("Large ext:txt ", "Large 扩展名:txt ") &&
+                searchField.stringValue == model.query && searchOutline.isSearchFocused &&
+                model.selection == [movie.url] && model.visibleEntries.map(\.url) == [movie.url]
+        }
+        focus.applySearchFilter(nil, in: model)
+        try await wait("Removing a filter lost the active name query") {
+            !model.isSearching && model.query == "Large" && model.selection == [movie.url]
+        }
+        focus.applySearchFilter(.file, in: model)
+        try await wait("Files Only did not keep the name query") {
+            !model.isSearching && model.query == model.text("Large kind:file ", "Large 类型:文件 ") &&
+                model.visibleEntries.map(\.url) == [movie.url] && model.selection == [movie.url]
         }
         window.appearance = NSAppearance(named: .aqua)
         try captureDrawer("minimum-filter")
@@ -1863,10 +1902,15 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
                 && model.sortAscending == direction && searchField.stringValue.isEmpty && searchOutline.isSearchFocused
                 && axElement("drawer.clearSearch") == nil
         }
-        guard let editor = searchField.currentEditor() as? NSTextView else { throw failure("Missing cleared field editor") }
+        focus.applySearchFilter(.folder, in: model)
+        try await wait("Folders Only kept a hidden selection or returned a regular file") {
+            !model.isSearching && model.visibleEntries.map(\.name) == ["Nested"] && model.selection.isEmpty
+        }
+        guard let editor = searchField.currentEditor() as? NSTextView else { throw failure("Missing filtered field editor") }
         editor.insertText("no-such-entry", replacementRange: editor.selectedRange())
         try await wait("Missing empty search state") {
-            !model.isSearching && model.visibleEntries.isEmpty && axElement("drawer.noMatches") != nil
+            !model.isSearching && model.query == model.text("kind:folder no-such-entry", "类型:文件夹 no-such-entry") &&
+                model.visibleEntries.isEmpty && axElement("drawer.noMatches") != nil
         }
         window.appearance = NSAppearance(named: .darkAqua)
         try captureDrawer("minimum-no-matches-dark")
@@ -1880,7 +1924,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         model.selection = [movie.url]
         window.sendEvent(try drawerKeyEvent("\u{1b}", 53, []))
         try await wait("Escape after clearing the filter did not return to files") { window.firstResponder === list }
-        print("PASS drawer minimum width, active and empty search clearing, selection, order and field focus")
+        print("PASS drawer minimum width, extension and kind filters, clearing, selection, order and field focus")
     }
 
     func checkContinuousPreview() async throws {

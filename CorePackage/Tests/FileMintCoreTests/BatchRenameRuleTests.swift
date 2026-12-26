@@ -51,7 +51,35 @@ struct BatchRenameRuleTests {
         #expect(BatchRenameNumbering(separator: "é") != BatchRenameNumbering(separator: "e\u{301}"))
         #expect(BatchRenameNumbering(body: .unified("é")) != BatchRenameNumbering(body: .unified("e\u{301}")))
         #expect(BatchRenameRule.number(.init()) == .number(.init()))
+        #expect(BatchRenameRule.removeCharacters(count: 2, from: .start) != .removeCharacters(count: 2, from: .end))
+        #expect(BatchRenameRule.removeCharacters(count: 1, from: .start) != .removeCharacters(count: 2, from: .start))
         #expect(BatchRenameRule.uppercase != .lowercase)
+    }
+
+    @Test("character removal respects grapheme boundaries, exact remaining bytes and rule order")
+    func removeCharacters() throws {
+        let start = BatchRenameRule.removeCharacters(count: 2, from: .start)
+        let end = BatchRenameRule.removeCharacters(count: 1, from: .end)
+        let value = try apply([start, end], "👩🏽‍💻中e\u{301}🇨🇳")
+        #expect(Array(value.utf8) == Array("e\u{301}".utf8))
+        #expect(try apply([end], "Reporte\u{301}") == "Report")
+        #expect(try apply([.prepend("A"), start, .append("!")], "12") == "2!")
+        #expect(try apply([start, .number(.init())], "AB") == "001")
+        #expect(try apply([.removeCharacters(count: 4096, from: .end)], String(repeating: "x", count: 4096)).isEmpty)
+    }
+
+    @Test("invalid removal counts fail validation and short rows fail without partial removal")
+    func removalLimits() throws {
+        for count in [Int.min, -1, 0, 4097, Int.max] {
+            #expect(throws: BatchRenameRuleError.invalidRemovalCount(ruleIndex: 1)) {
+                try BatchRenameRuleEngine.validate([.uppercase, .removeCharacters(count: count, from: .start)], rowCount: 2)
+            }
+        }
+        for edge in [BatchRenameRule.Edge.start, .end] {
+            #expect(throws: BatchRenameRuleError.bodyTooShort(ruleIndex: 1)) {
+                try apply([.prepend("A"), .removeCharacters(count: 3, from: edge), .append("X")], "👨‍👩‍👧")
+            }
+        }
     }
 
     @Test("default and custom numbering use sorted ordinal with minimum padding")

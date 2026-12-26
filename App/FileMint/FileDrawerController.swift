@@ -275,7 +275,10 @@ final class FileDrawerController: NSObject, NSWindowDelegate {
     }
 
     private var pointerScreen: NSScreen? {
-        NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
+        #if FILEMINT_NATIVE_QA
+        if let screen = NativeQADisplay.screen { return screen }
+        #endif
+        return NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
     }
 
     private func layout(_ options: FileDrawerPreferences, force: Bool = false) {

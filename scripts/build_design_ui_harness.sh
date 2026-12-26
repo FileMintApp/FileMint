@@ -37,7 +37,7 @@ fi
 source scripts/image_compression_link.sh
 DESIGN_LINK+=("${FILEMINT_COMPRESSION_LINK[@]}")
 filemint_embed_compression "$DESIGN_APP"
-swiftc -swift-version 6 -parse-as-library -target "arm64-apple-macos13.0" \
+swiftc -swift-version 6 -parse-as-library -D FILEMINT_NATIVE_QA scripts/native_qa_display.swift scripts/native_qa_models.swift scripts/native_qa_creation.swift -target "arm64-apple-macos13.0" \
   "${DESIGN_SOURCES[@]}" SharedUI/*.swift FinderSyncExtension/FileMintFinderSync/FinderIntegrationStatus.swift \
   scripts/design_ui_smoke.swift scripts/file_drawer_checks.swift "${DESIGN_LINK[@]}" -F "$DESIGN_FRAMEWORKS" -framework Sparkle \
   -Xlinker -rpath -Xlinker "$DESIGN_FRAMEWORKS" -o "$DESIGN_APP/Contents/MacOS/FileMintDesignQA"

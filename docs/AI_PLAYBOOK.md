@@ -58,7 +58,10 @@ from the current task rather than replaying a transcript.
   technical verification, agreed user research and publicity work in their own
   phases. A fixture fix or unavailable tool must not restart unrelated acceptance.
 - For affected native interactions, inspect `make native-qa-plan` and run
-  `make verify-native-affected`. Use `NATIVE_QA_BASE` after committing or
+  `make verify-native-affected`. Keep the default quiet mode. Record deferred
+  foreground scenarios without retrying them or asking to interrupt the user.
+  Only use the foreground option or launch interactive fixtures directly when
+  the user has expressly requested a foreground session. Use `NATIVE_QA_BASE` after committing or
   `NATIVE_QA_SUITES` for a reviewed shared-file scope. Follow
   [native execution](../specs/verification/native-qa.md#automated-local-checks)
   for reports, manual boundaries and unavailable environments.

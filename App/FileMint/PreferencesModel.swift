@@ -932,6 +932,17 @@ final class PreferencesModel: ObservableObject {
         Task { await presentClipboardImage(in: directory) }
     }
 
+    func captureClipboardImage(from pasteboard: NSPasteboard) async throws -> ClipboardImage {
+        guard let items = pasteboard.pasteboardItems, items.count == 1,
+              !items[0].types.contains(.fileURL),
+              let data = items[0].data(forType: .png) ?? items[0].data(forType: .tiff) else {
+            throw ClipboardImageError.unsupported
+        }
+        return try await Task.detached(priority: .userInitiated) {
+            try ClipboardImageEncoder.encode(data)
+        }.value
+    }
+
     @discardableResult
     func presentClipboardImage(in directory: URL, pasteboard: NSPasteboard = .general, fromFinder: Bool = false,
                                finderVolumes: [FinderExternalVolume] = [], showErrorAlert: Bool = true,
@@ -942,19 +953,12 @@ final class PreferencesModel: ObservableObject {
         pendingCreationWork += 1
         defer { isPreparingCreation = false; pendingCreationWork -= 1 }
         do {
-            guard let items = pasteboard.pasteboardItems, items.count == 1,
-                  !items[0].types.contains(.fileURL),
-                  let data = items[0].data(forType: .png) ?? items[0].data(forType: .tiff) else {
-                throw ClipboardImageError.unsupported
-            }
-            let image = try await Task.detached(priority: .userInitiated) {
-                try ClipboardImageEncoder.encode(data)
-            }.value
+            let image = try await captureClipboardImage(from: pasteboard)
             // A different creation action may have opened a draft while decoding.
             guard shouldPresent() else { return .busy }
             if CustomFileSavePanelController.shared.focusExistingPanel() { return .presented }
             CustomFileSavePanelController.shared.present(in: directory, preferences: preferences,
-                imageData: image.png, imagePreview: NSImage(data: image.preview), fromFinder: fromFinder, finderVolumes: finderVolumes)
+                clipboardImage: image, fromFinder: fromFinder, finderVolumes: finderVolumes)
             return .presented
         } catch {
             let key: FileMintTextKey

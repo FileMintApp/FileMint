@@ -38,9 +38,16 @@ final class QuickSearchPanelController: NSObject, NSWindowDelegate {
     private let performFavoriteActivation: @MainActor (UUID, Bool, FavoriteLocationsModel) async throws -> Void
     private let openSettings: (PreferencesModel.Pane) -> Void
     private let openDrawer: () -> Void
+    private let chooseImages: (ResourceTool) throws -> Bool
 
     init(openSettings: @escaping (PreferencesModel.Pane) -> Void = { SettingsWindowController.shared.show(pane: $0) },
          openDrawer: @escaping () -> Void = { FileDrawerController.shared.show() },
+         chooseImages: @escaping (ResourceTool) throws -> Bool = { tool in
+             let coordinator = FileOperationCoordinator.shared
+             guard !coordinator.isBusy else { throw QuickSearchExecutionError.busy }
+             NSApp.activate(ignoringOtherApps: true)
+             return coordinator.chooseImages(for: tool)
+         },
          activateFavorite: @escaping @MainActor (UUID, Bool, FavoriteLocationsModel) async throws -> Void = { id, openFile, favorites in
         if openFile { try await favorites.openFile(id) }
         else { try await favorites.locate(id) }
@@ -48,7 +55,15 @@ final class QuickSearchPanelController: NSObject, NSWindowDelegate {
         self.performFavoriteActivation = activateFavorite
         self.openSettings = openSettings
         self.openDrawer = openDrawer
+        self.chooseImages = chooseImages
         super.init()
+    }
+
+    private var presentationScreen: NSScreen? {
+        #if FILEMINT_NATIVE_QA
+        if let screen = NativeQADisplay.screen { return screen }
+        #endif
+        return NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
     }
 
     func show(settings: PreferencesModel = .shared, favorites: FavoriteLocationsModel = .shared) {
@@ -64,8 +79,7 @@ final class QuickSearchPanelController: NSObject, NSWindowDelegate {
             return
         }
         selectQueryOnFocus = true
-        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
-        let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 900, height: 700)
+        let visible = presentationScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 900, height: 700)
         let size = NSSize(width: min(680, visible.width), height: min(500, visible.height))
         let window = QuickSearchPanel(contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -319,6 +333,19 @@ final class QuickSearchPanelController: NSObject, NSWindowDelegate {
                 openDrawer()
                 return
             }
+        case .imageTool(let tool):
+            guard isCurrent(context) else { throw QuickSearchExecutionError.unavailable }
+            guard NSApp.modalWindow == nil, NSApp.windows.allSatisfy({ $0.attachedSheet == nil }) else {
+                throw QuickSearchExecutionError.busy
+            }
+            let finishInteraction = beginRelatedInteraction()
+            defer { finishInteraction() }
+            if try chooseImages(tool) {
+                completeSearch(context)
+            } else {
+                relatedPickerDidClose(context)
+            }
+            return
         case .template(let templateID):
             guard settings.committedPreferences.templates.contains(where: { $0.id == templateID && $0.isEnabled }) else {
                 throw QuickSearchExecutionError.unavailable
@@ -662,6 +689,7 @@ private struct QuickSearchView: View {
         case .command(.openFileDrawer):
             return FileMintStrings.text(.openFileDrawer, language: language)
         case .command, .template: return QuickSearchText.create.text(language)
+        case .imageTool: return ResourceText.chooseImages.text(language)
         case .favorite: return QuickSearchText.locate.text(language)
         case .settings: return QuickSearchText.openSettings.text(language)
         }

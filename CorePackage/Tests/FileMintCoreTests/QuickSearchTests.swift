@@ -129,12 +129,41 @@ struct QuickSearchTests {
 
         #expect(search().map(\.id) == [.command(.newFile), .command(.clipboardText), .command(.clipboardImage)]
             + [0, 1, 2, 3, 4, 5, 11, 10, 9, 8].map { .favorite(items[$0].id) })
-        #expect(search(.actions).map(\.id) == [.command(.newFile), .command(.clipboardText), .command(.clipboardImage)])
+        #expect(search(.actions).map(\.id) == [
+            .command(.newFile), .command(.clipboardText), .command(.clipboardImage),
+            .imageTool(.convert), .imageTool(.compress), .imageTool(.resize), .imageTool(.icons),
+            .imageTool(.stitch), .imageTool(.ocr), .imageTool(.removeMetadata)
+        ])
         #expect(search(.templates).map(\.id) == [.template("first"), .template("later")])
         #expect(search(.favorites).map(\.id) == items.map { .favorite($0.id) })
         #expect(search(.settings) == settings)
         #expect(QuickSearchCatalog.search("", preferences: preferences, favorites: .init(), scope: .favorites).isEmpty)
         #expect(QuickSearchCatalog.search("", preferences: preferences, favorites: favorites, scope: .settings).isEmpty)
+    }
+
+    @Test("image actions use both languages independently of Finder switches and keep Settings distinct")
+    func imageActions() {
+        var preferences = FileMintPreferences.default
+        preferences.resourceTools.enabledTools.removeAll()
+        let settings = [QuickSearchResult(id: .settings("resourceTools"), title: "Resource Tools",
+                                          detail: "", symbol: "photo", keywords: ["OCR"])]
+        let queries: [(String, ResourceTool)] = [
+            ("图片转换", .convert), ("compress image", .compress), ("多尺寸", .resize),
+            ("ICNS", .icons), ("拼图", .stitch), ("Extract Text", .ocr), ("  EXIF  ", .removeMetadata)
+        ]
+        for language in [AppLanguage.english, .chinese] {
+            preferences.language = language
+            for (term, tool) in queries {
+                let results = QuickSearchCatalog.search(term, preferences: preferences, favorites: .init(),
+                                                        settings: settings, scope: .actions)
+                #expect(results.map(\.id) == [.imageTool(tool)])
+                #expect(results.first?.title == tool.title(language))
+            }
+            let all = QuickSearchCatalog.search("ocr", preferences: preferences, favorites: .init(), settings: settings)
+            #expect(all.map(\.id) == [.imageTool(.ocr), .settings("resourceTools")])
+            #expect(QuickSearchCatalog.search("ocr", preferences: preferences, favorites: .init(),
+                                              settings: settings, scope: .settings) == settings)
+        }
     }
 
     @Test("scopes retain query ranking and stable identities across categories")

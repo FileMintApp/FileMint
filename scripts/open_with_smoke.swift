@@ -14,6 +14,9 @@ final class OpenWithSmoke: NSObject, NSApplicationDelegate {
 
     static func main() {
         let app = NSApplication.shared
+        #if FILEMINT_NATIVE_QA
+        NativeQADisplay.install()
+        #endif
         let delegate = OpenWithSmoke()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)

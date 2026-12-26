@@ -66,6 +66,12 @@ Removing a saved grant retires the browsing history, transfers, previews and res
   navigation. Retain each grant only while needed. Remove dependent references
   on grant retirement. Close or disable clears the entire collection. Nothing
   persists or changes on disk by adding, removing or clearing references.
+- Sort the collection by Order Added (default), Name or Kind (extension).
+  Use the drawer's ascending natural name and kind rules, retaining addition
+  order for ties. Apply the chosen order to new additions, Drag All and Copy
+  Here. Switching back to Order Added restores the surviving captures' original
+  order. Keep the file list's sort independent. An empty collection resets its
+  order. Disable sorting during an active handoff or file operation.
 - Drag All offers one file URL per item, copy only, to another app. Recheck
   every identity, parent chain, grant and availability before handing off any
   URL. Keep access through the drag and keep the collection after it ends.
@@ -103,6 +109,16 @@ Every nonempty selection offers Open With in its action palette, including folde
 ## Search within the open folder
 
 - Search the captured names of visible direct children, including their extensions. All space-separated terms must occur, in any order. Match case, accents and character width insensitively and keep the chosen sort order. An empty search restores the listing.
+- Combine name terms with `kind:file` / `类型:文件`, `kind:folder` / `类型:文件夹`
+  and `ext:pdf` / `扩展名:pdf`. Accept full-width punctuation and an optional
+  leading dot on the extension. Match the complete final extension of regular
+  files only. Kind checks use the captured regular-file or directory flag.
+  Unknown or incomplete filters remain literal name terms.
+- A filter menu in the search row offers files, folders and common extensions
+  from the current snapshot. Choosing or removing a filter replaces recognized
+  filter terms while keeping name terms and returning focus to search. Keep the
+  active filter visible as editable text and support typing other extensions.
+  Disable the filter menu during inline rename, as for Clear Search.
 - Keep folder search on its own full-width line below the directory heading, with sort and view controls beside the heading. A nonempty filter offers Clear Search in place of the shortcut hint. Clear restores the unfiltered listing and focuses the search field without changing the directory, sort or still-visible selection. Leave marked text to the input method. Escape retains its existing focus behavior.
 - Prepare search names and sort the directory snapshot off the main thread. Reuse that snapshot between keystrokes without filesystem access or a persistent index. Cancel obsolete searches and discard completions after edits, navigation or dismissal. Selection and file actions must refer to visible, current results. Return in the search field selects the first result for that query.
 

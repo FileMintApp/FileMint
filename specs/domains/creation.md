@@ -51,8 +51,8 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - Return creates from single-line fields; Return in the content editor inserts a
   newline; Command-Return creates anywhere; Escape cancels; Tab moves focus.
 - Tab and Shift-Tab cycle explicitly through filename, format, destination,
-  editable content, Paste, Cancel and Create. Skip hidden/disabled controls,
-  including fixed image formats, without requiring the system's full keyboard
+  editable content, Paste, Cancel and Create. Skip hidden/disabled controls
+  without requiring the system's full keyboard
   navigation setting. Tab in the editor navigates rather than inserting a tab;
   it never creates a file. Focus remains visible and wraps within the panel.
 - The editor supports standard copy/paste, select-all and undo. A visible Paste
@@ -161,11 +161,19 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   off the main thread. File references and multiple clipboard items are rejected;
   never fetch paths, URLs or remote content. No clipboard writes or monitoring.
 - Accept one static image, at most 64 MiB encoded, 16 million pixels and 16,384
-  pixels per dimension. Normalize orientation, preserve transparency and displayed
-  dimensions, produce PNG and a bounded 512-pixel preview using system Image I/O.
-- Reuse the single creation panel with image preview, filename and destination.
-  Keep PNG fixed; hold captured bytes until cancellation/creation. An existing
-  draft is focused unchanged without reading a new clipboard image.
+  pixels per dimension. Normalize orientation and freeze a lossless PNG and a
+  bounded 512-pixel preview using system Image I/O. Preserve displayed dimensions.
+- Reuse the single creation panel with a keyboard-accessible PNG / JPEG choice
+  in the format field. Each draft starts in PNG, preserving transparency.
+  JPEG uses a white background for transparency in the preview and output.
+  Explain this before Create. Display the actual pixel dimensions.
+  Changing format updates the name and glyph. A typed .png, .jpg or .jpeg
+  selects that encoding, retaining the typed suffix. Other suffixes do not
+  change encoding and are replaced by the selected format on creation.
+- Encode JPEG on the background worker only at Create, in sRGB at 90% quality
+  from the frozen PNG. Switches, permission retries and failures never resample
+  the clipboard or reuse lossy output as input. Preserve the draft on failure.
+  An existing draft is focused unchanged without reading a new clipboard image.
 - Only Create writes the encoded bytes. Collisions increment; cancel creates
   nothing. Missing authorization offers the existing directory picker. Preparation
   and open drafts block updater relaunch. Errors never discard another draft.
@@ -333,7 +341,7 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   with a nonblank manual name. Clearing the override cannot create a fallback
   name. Never submit while the field editor is composing marked text. Allow restoring the rule after a manual edit. Manual and
   explicit external names take precedence and remain literal. External drafts
-  without names use the same rules. Clipboard images keep their fixed PNG flow.
+  without names use the same rules. Clipboard images keep their own format flow.
 - A Finder quick request with a missing project opens the same draft with the
   exact template, time, volume binding and destination, without writing. Preserve
   an existing open draft. Only explicit Create may complete that draft. Valid

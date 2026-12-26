@@ -312,6 +312,7 @@ struct FileDrawerView: View {
             } else if showsHints {
                 keycap("⌘F").padding(.trailing, 7)
             }
+            searchFilters
         }.frame(height: 31)
             .background {
                 RoundedRectangle(cornerRadius: FileMintStyle.searchRadius)
@@ -320,6 +321,36 @@ struct FileDrawerView: View {
             }
             .overlay(FileDrawerSearchOutline(focus: browserFocus).allowsHitTesting(false).accessibilityHidden(true))
             .disabled(model.interacting)
+    }
+
+    private var searchFilters: some View {
+        let title = label("Filter by Kind or Extension", "按类型或扩展名筛选")
+        let filtered = !FileDrawerSearchQuery(model.query).filters.isEmpty
+        return Menu {
+            Button(label("All Kinds", "所有类型")) {
+                browserFocus.applySearchFilter(nil, in: model)
+            }.disabled(!filtered)
+            Button {
+                browserFocus.applySearchFilter(.file, in: model)
+            } label: { Label(label("Files Only", "仅文件"), systemImage: "doc") }
+            Button {
+                browserFocus.applySearchFilter(.folder, in: model)
+            } label: { Label(label("Folders Only", "仅文件夹"), systemImage: "folder") }
+            Divider()
+            Text(label("Try “report ext:pdf”", "试试「报告 扩展名:pdf」"))
+            ForEach(model.suggestedExtensions, id: \.self) { suffix in
+                Button("." + suffix) {
+                    browserFocus.applySearchFilter(.fileExtension(suffix), in: model)
+                }
+            }
+        } label: {
+            Image(systemName: filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                .foregroundStyle(filtered ? palette.strong : FileMintStyle.muted)
+                .frame(width: 26, height: 27)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel(title).accessibilityIdentifier("drawer.searchFilters").help(title)
+        .disabled(model.busy || model.writing || model.dragging || model.renamingEntry != nil)
     }
 
     private func displayControls(compact: Bool) -> some View {

@@ -8,7 +8,7 @@ public enum ResourceText: Sendable {
     case copyText, saveText, saved, copied, previewHint, showOutputs, accuracyHint
     case editOptions
     case sizeSets, webSizes, thumbnailSizes, singleSize, sizeHint, invalidSizes, selectedEdges, exportedCount
-    case metadataHint, metadataDetail
+    case metadataHint, metadataDetail, metadataSelection
     case originalSize, compressedSize, sizeChange
     case sizeMode, standard, cappedJPEG, cap, floor, capHint, invalidCap, optionalEdge
     case presets, savePreset, presetName, deletePreset, overwritePreset, presetUnavailable, nameHint, presetFull
@@ -19,6 +19,7 @@ public enum ResourceText: Sendable {
         case .enable: ("Enable Resource Tools", "启用资源工具")
         case .hint: ("Process selected local images offline. Originals stay unchanged.", "离线处理选中的本地图片，保留原文件。")
         case .chooseImages: ("Choose images…", "选择图片…")
+        case .metadataSelection: ("Confirming your selection immediately creates clean copies.", "确认选择后立即生成已清理副本，保留原图。")
         case .output: ("Save to", "保存位置")
         case .sourceFolder: ("Beside each original", "各原文件所在文件夹")
         case .chooseFolder: ("Choose folder…", "选择文件夹…")

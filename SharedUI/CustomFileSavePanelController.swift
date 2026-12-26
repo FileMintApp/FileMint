@@ -1,5 +1,6 @@
 import AppKit
 import FileMintCore
+import FileMintImages
 
 @MainActor
 final class CustomFileSavePanelController: NSObject {
@@ -39,8 +40,9 @@ final class CustomFileSavePanelController: NSObject {
     private var revealAfterCreation = true
     private var isUpdatingFormatField = false
     private var isUpdatingContentField = false
-    private var imageData: Data?
-    private var imagePreview: NSImage?
+    private var clipboardImage: ClipboardImage?
+    private var imageFormatButton: NSPopUpButton?
+    private var imagePreviewView: NSImageView?
     private var hasEditedFileName = false
     private var selectedTemplateLabel: NSTextField?
     private var formatGlyph: NSImageView?
@@ -158,7 +160,7 @@ final class CustomFileSavePanelController: NSObject {
         creationApplications = preferences.creationApplications
         guard panel != nil else { return }
         applyAccentColor(preferences)
-        if imageData == nil { updateContentField() }
+        if clipboardImage == nil { updateContentField() }
         updateActionControls()
         if let focused = panel?.firstResponder as? NSView, focused.isHiddenOrHasHiddenAncestor {
             panel?.makeFirstResponder(fileNameField)
@@ -280,8 +282,7 @@ final class CustomFileSavePanelController: NSObject {
         preferences: FileMintPreferences,
         templateID: String? = nil,
         initialText: String? = nil,
-        imageData: Data? = nil,
-        imagePreview: NSImage? = nil,
+        clipboardImage: ClipboardImage? = nil,
         initialFollowUp: CreationFollowUp? = nil,
         capturedAt: Date? = nil,
         templateSnapshot: FileTemplate? = nil,
@@ -295,15 +296,15 @@ final class CustomFileSavePanelController: NSObject {
             bringPanelForward(selectFileName: false)
             return
         }
-        guard initialText == nil || (imageData == nil && templateID == nil) else { return }
-        guard external == nil || (initialText == nil && imageData == nil) else { return }
+        guard initialText == nil || (clipboardImage == nil && templateID == nil) else { return }
+        guard external == nil || (initialText == nil && clipboardImage == nil) else { return }
 
         clearDocumentPreview()
         openingEnabled = preferences.creationOpeningEnabled
         previewEnabled = preferences.templatePreviewEnabled
         editingContent = false
         pendingFollowUp = initialFollowUp
-        usesRequestFallback = initialText != nil || imageData != nil
+        usesRequestFallback = initialText != nil || clipboardImage != nil
         externalPresentation = external
         destinationSource = external != nil ? .external : (fromFinder ? .finder : .app)
         self.finderVolumes = finderVolumes
@@ -313,8 +314,7 @@ final class CustomFileSavePanelController: NSObject {
         creationApplications = preferences.creationApplications
         templates = preferences.templates
         if let templateSnapshot, let index = templates.firstIndex(where: { $0.id == templateSnapshot.id }) { templates[index] = templateSnapshot }
-        self.imageData = imageData
-        self.imagePreview = imagePreview
+        self.clipboardImage = clipboardImage
         self.documentTemplates = documentTemplates
         language = preferences.language
         revealAfterCreation = preferences.revealAfterCreation
@@ -330,8 +330,7 @@ final class CustomFileSavePanelController: NSObject {
             draft = external.seed.draft
             hasEditedFileName = external.seed.hasExplicitName
         }
-        appliedExtension = draft.extensionInput
-        if imageData != nil { appliedExtension = "png" }
+        appliedExtension = clipboardImage == nil ? draft.extensionInput : "png"
         locationSelection = CustomFileLocationSelection(directoryURL: defaultDirectory)
 
         let creationPanel = makePanel()
@@ -354,7 +353,7 @@ final class CustomFileSavePanelController: NSObject {
             "io.github.daigua.filemint.custom-file"
         )
         creationPanel.onCreate = { [weak self] in self?.createRequestedFile(nil) }
-        creationPanel.title = FileMintStrings.text(externalPresentation != nil ? .customNewFile : imageData != nil ? .pasteImageFile :
+        creationPanel.title = FileMintStrings.text(externalPresentation != nil ? .customNewFile : clipboardImage != nil ? .pasteImageFile :
             (draft.hasEditedContent ? .newFileFromClipboard : .customNewFile), language: language)
         creationPanel.titlebarAppearsTransparent = true
         creationPanel.backgroundColor = FileMintStyle.surfaceNS
@@ -390,7 +389,7 @@ final class CustomFileSavePanelController: NSObject {
         let heading = NSTextField(labelWithString: creationPanel.title)
         heading.font = .systemFont(ofSize: 23, weight: .bold)
         heading.textColor = FileMintStyle.inkNS
-        let templateLabel = wrappingLabel(imageData == nil ? templateLabelText
+        let templateLabel = wrappingLabel(clipboardImage == nil ? templateLabelText
             : FileMintStrings.text(.clipboardImageHint, language: language), maximumNumberOfLines: 2)
         templateLabel.font = .systemFont(ofSize: 12)
         selectedTemplateLabel = templateLabel
@@ -398,7 +397,7 @@ final class CustomFileSavePanelController: NSObject {
         identityText.orientation = .vertical
         identityText.alignment = .leading
         identityText.spacing = 4
-        let glyph = NSImageView(image: FileMintStyle.documentGlyph(imageData == nil ? draft.extensionInput : "png"))
+        let glyph = NSImageView(image: FileMintStyle.documentGlyph(appliedExtension))
         glyph.imageScaling = .scaleProportionallyUpOrDown
         glyph.setAccessibilityElement(false)
         glyph.widthAnchor.constraint(equalToConstant: 42).isActive = true
@@ -411,8 +410,8 @@ final class CustomFileSavePanelController: NSObject {
 
         let nameField = NSTextField(string: selectedTemplate?.suggestedFileName ?? "Untitled.\(draft.extensionInput)")
         if let external = externalPresentation { nameField.stringValue = external.seed.fileName }
-        if imageData != nil { nameField.stringValue = FileMintStrings.text(.imageFileName, language: language) }
-        nameField.placeholderString = "Untitled.txt"
+        if clipboardImage != nil { nameField.stringValue = FileMintStrings.text(.imageFileName, language: language) }
+        nameField.placeholderString = "Untitled." + appliedExtension
         nameField.setAccessibilityIdentifier("creation.filename")
         nameField.controlSize = .regular
         nameField.setAccessibilityLabel(FileMintStrings.text(.fileName, language: language))
@@ -430,24 +429,14 @@ final class CustomFileSavePanelController: NSObject {
         destinationButton.translatesAutoresizingMaskIntoConstraints = false
         destinationPopUpButton = destinationButton
 
-        let comboBox = CreationComboBox()
-        comboBox.controlSize = .small
-        comboBox.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
-        comboBox.isEditable = true
-        MintFocusOutline.install(on: comboBox)
-        comboBox.completes = false
-        comboBox.setAccessibilityLabel(FileMintStrings.text(.fileFormat, language: language))
-        comboBox.usesDataSource = true
-        comboBox.dataSource = self
-        comboBox.delegate = self
-        comboBox.stringValue = draft.extensionInput
-        if imageData != nil { comboBox.stringValue = "png"; comboBox.isEnabled = false }
-        comboBox.numberOfVisibleItems = min(8, allOptions.count)
-        comboBox.translatesAutoresizingMaskIntoConstraints = false
-        formatComboBox = comboBox
+        let formatControl = makeFormatControl()
+        formatControl.controlSize = .small
+        formatControl.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        formatControl.setAccessibilityLabel(FileMintStrings.text(.fileFormat, language: language))
+        formatControl.translatesAutoresizingMaskIntoConstraints = false
 
         let nameColumn = fieldColumn(.fileName, control: nameField)
-        let formatColumn = fieldColumn(.fileFormat, control: comboBox)
+        let formatColumn = fieldColumn(.fileFormat, control: formatControl)
         formatColumn.widthAnchor.constraint(equalToConstant: 106).isActive = true
         let firstRow = NSStackView(views: [nameColumn, formatColumn])
         firstRow.orientation = .horizontal
@@ -508,7 +497,7 @@ final class CustomFileSavePanelController: NSObject {
 
         let formatHint = wrappingLabel(FileMintStrings.text(.formatHint, language: language), maximumNumberOfLines: 2)
         formatHintView = formatHint
-        comboBox.toolTip = formatHint.stringValue
+        formatComboBox?.toolTip = formatHint.stringValue
         let form = NSStackView(views: [firstRow, formatHint, rule, fieldColumn(.saveLocation, control: destinationButton), actions])
         form.orientation = .vertical
         form.alignment = .leading
@@ -538,14 +527,15 @@ final class CustomFileSavePanelController: NSObject {
         editButton.bezelStyle = .rounded; editButton.controlSize = .small
         editButton.translatesAutoresizingMaskIntoConstraints = false
         contentHeader.addSubview(editButton)
-        editButton.isHidden = imageData != nil || !previewEnabled
+        editButton.isHidden = clipboardImage != nil || !previewEnabled
         editContentButton = editButton
         NSLayoutConstraint.activate([
             editButton.trailingAnchor.constraint(equalTo: encodingLabel.leadingAnchor, constant: -8),
             editButton.centerYAnchor.constraint(equalTo: contentHeader.centerYAnchor)
         ])
-        if imageData != nil {
+        if let clipboardImage {
             contentLabel.stringValue = FileMintStrings.text(.imagePreview, language: language)
+                + " · \(clipboardImage.width) × \(clipboardImage.height) px"
             encodingLabel.isHidden = true
         }
 
@@ -603,13 +593,14 @@ final class CustomFileSavePanelController: NSObject {
         ])
         contentContainer = contentBox
         var contentArea: NSView = contentBox
-        if imageData != nil {
+        if let clipboardImage {
             let preview = NSImageView(frame: NSRect(x: 0, y: 0, width: 500, height: 155))
-            preview.image = imagePreview
+            preview.image = NSImage(data: clipboardImage.preview)
             preview.imageScaling = .scaleProportionallyUpOrDown
             preview.translatesAutoresizingMaskIntoConstraints = false
             preview.imageFrameStyle = .grayBezel
-            preview.setAccessibilityLabel(FileMintStrings.text(.imagePreview, language: language))
+            preview.setAccessibilityLabel(contentLabel.stringValue)
+            imagePreviewView = preview
             contentArea = preview
         }
 
@@ -618,7 +609,7 @@ final class CustomFileSavePanelController: NSObject {
             maximumNumberOfLines: 2
         )
         contentHint = placeholderHint
-        if imageData != nil { formatHint.isHidden = true; placeholderHint.isHidden = true }
+        if clipboardImage != nil { formatHint.isHidden = true; placeholderHint.isHidden = true }
 
         let separator = NSBox()
         separator.boxType = .separator
@@ -685,7 +676,7 @@ final class CustomFileSavePanelController: NSObject {
 
             nameField.heightAnchor.constraint(equalToConstant: 30),
             destinationButton.heightAnchor.constraint(equalToConstant: 26),
-            comboBox.heightAnchor.constraint(equalToConstant: 26),
+            formatControl.heightAnchor.constraint(equalToConstant: 26),
 
             contentLabel.leadingAnchor.constraint(equalTo: contentHeader.leadingAnchor),
             contentLabel.centerYAnchor.constraint(equalTo: contentHeader.centerYAnchor),
@@ -701,10 +692,61 @@ final class CustomFileSavePanelController: NSObject {
         ])
 
         creationPanel.defaultButtonCell = createButton.cell as? NSButtonCell
-        creationPanel.focusOrder = [nameField, comboBox, project, restore, destinationButton, dismissNotice, actionPicker, chooseApp, textView, editButton, encodingLabel, cancelButton, createButton]
+        creationPanel.focusOrder = [nameField, formatControl, project, restore, destinationButton, dismissNotice, actionPicker, chooseApp, textView, editButton, encodingLabel, cancelButton, createButton]
         updateActionControls()
-        if imageData == nil { updateContentField() }
+        if clipboardImage == nil { updateContentField() }
         return container
+    }
+
+    private func makeFormatControl() -> NSControl {
+        if clipboardImage != nil {
+            let menu = CreationPopUpButton(frame: .zero, pullsDown: false)
+            menu.addItems(withTitles: ClipboardImage.outputFormats.map { $0.rawValue.uppercased() })
+            menu.setAccessibilityIdentifier("creation.imageFormat")
+            menu.target = self
+            menu.action = #selector(changeImageFormat(_:))
+            imageFormatButton = menu
+            return menu
+        }
+        let comboBox = CreationComboBox()
+        comboBox.isEditable = true
+        MintFocusOutline.install(on: comboBox)
+        comboBox.completes = false
+        comboBox.usesDataSource = true
+        comboBox.dataSource = self
+        comboBox.delegate = self
+        comboBox.stringValue = draft.extensionInput
+        comboBox.numberOfVisibleItems = min(8, allOptions.count)
+        formatComboBox = comboBox
+        return comboBox
+    }
+
+    @objc private func changeImageFormat(_ sender: NSPopUpButton) {
+        guard !isCreating, let fileNameField, ClipboardImage.outputFormats.indices.contains(sender.indexOfSelectedItem) else { return }
+        let format = ClipboardImage.outputFormats[sender.indexOfSelectedItem]
+        guard let name = FilenamePolicy.fileName(fileNameField.stringValue, applyingFileExtension: format.suffix,
+                                                replacingFileExtension: appliedExtension) else { return }
+        pendingFollowUp = nil
+        fileNameField.stringValue = name
+        updateImageFormat(format, suffix: format.suffix)
+    }
+
+    private func updateImageFormat(_ format: ImageOutputFormat, suffix: String) {
+        guard let clipboardImage else { return }
+        appliedExtension = suffix
+        fileNameField?.placeholderString = "Untitled." + suffix
+        imageFormatButton?.selectItem(withTitle: format.rawValue.uppercased())
+        formatGlyph?.image = FileMintStyle.documentGlyph(suffix)
+        selectedTemplateLabel?.stringValue = FileMintStrings.text(format == .jpeg ? .clipboardJPEGHint : .clipboardImageHint,
+                                                                 language: language)
+        if let panel { fitContent(in: panel) }
+        guard let thumbnail = NSImage(data: clipboardImage.preview) else { return }
+        imagePreviewView?.image = format == .png ? thumbnail : NSImage(size: thumbnail.size, flipped: false) { rect in
+            NSColor.white.setFill()
+            rect.fill()
+            thumbnail.draw(in: rect)
+            return true
+        }
     }
 
     private func formLabel(_ key: FileMintTextKey) -> NSTextField {
@@ -891,8 +933,8 @@ final class CustomFileSavePanelController: NSObject {
 
     private func resolvedFileName() -> String? {
         guard filenameError == nil else { return nil }
-        if imageData != nil, let value = fileNameField?.stringValue {
-            return FilenamePolicy.fileName(value, applyingFileExtension: "png")
+        if clipboardImage != nil, let value = fileNameField?.stringValue {
+            return FilenamePolicy.fileName(value, applyingFileExtension: appliedExtension)
         }
         if let document = selectedTemplate?.document, let value = fileNameField?.stringValue {
             return FilenamePolicy.fileName(value, applyingFileExtension: document.kind.rawValue)
@@ -916,15 +958,17 @@ final class CustomFileSavePanelController: NSObject {
         createButton?.isEnabled = false
         cancelButton?.isEnabled = false
         panel?.standardWindowButton(.closeButton)?.isEnabled = false
-        let textTemplate = FileTemplate(id: "custom", displayName: "Custom", suggestedFileName: fileName,
-                                    group: "Custom", content: draft.content, rank: 0, fileExtension: imageData == nil ? draft.normalizedFileExtension : "png")
-        let template = selectedTemplate?.document != nil && imageData == nil ? selectedTemplate! : textTemplate
+        let image = clipboardImage
+        let customTemplate = FileTemplate(id: "custom", displayName: "Custom", suggestedFileName: fileName,
+                                          group: "Custom", content: draft.content, rank: 0,
+                                          fileExtension: image == nil ? draft.normalizedFileExtension : appliedExtension)
+        let template = selectedTemplate?.document != nil && image == nil ? selectedTemplate! : customTemplate
         let boundVolumes = destinationSource == .finder ? finderVolumes : []
         let request = FileCreationRequest(destinationDirectory: directoryURL, template: template,
                                           requestedFileName: fileName,
-                                          collisionStrategy: imageData != nil || template.document != nil ? .increment : (replacement == nil ? .fail : .replace),
+                                          collisionStrategy: image != nil || template.document != nil ? .increment : (replacement == nil ? .fail : .replace),
                                           contentMode: draft.hasEditedContent ? .verbatim : .template,
-                                          fileData: imageData, capturedAt: draft.capturedAt,
+                                          capturedAt: draft.capturedAt,
                                           expectedDirectoryIdentity: externalPresentation?.directory.identity
                                             ?? (!boundVolumes.isEmpty ? finderDirectoryIdentity : nil),
                                           finderRoots: destinationSource == .finder ? finderRoots?(boundVolumes) ?? [] : nil,
@@ -944,7 +988,11 @@ final class CustomFileSavePanelController: NSObject {
             let accessed = directoryURL.startAccessingSecurityScopedResource()
             defer { if accessed { directoryURL.stopAccessingSecurityScopedResource() } }
             let outcome = await Task.detached(priority: .userInitiated) {
-                Result { try FileCreationService(documentTemplates: assets).createFile(request) }
+                Result {
+                    var submission = request
+                    submission.fileData = try image?.data(forExtension: request.template.fileExtension)
+                    return try FileCreationService(documentTemplates: assets).createFile(submission)
+                }
             }.value
             var permissionIssue: CreationRecovery?
             if case .failure(let error) = outcome, FolderAccess.isPermissionError(error) {
@@ -1043,9 +1091,10 @@ final class CustomFileSavePanelController: NSObject {
         fileNameField?.isEnabled = enabled
         projectField?.isEnabled = enabled
         restoreRuleButton?.isEnabled = enabled
-        formatComboBox?.isEnabled = enabled && imageData == nil
+        formatComboBox?.isEnabled = enabled
+        imageFormatButton?.isEnabled = enabled
         destinationPopUpButton?.isEnabled = enabled
-        contentTextView?.isEditable = enabled && imageData == nil && selectedTemplate?.document == nil && (!previewEnabled || editingContent)
+        contentTextView?.isEditable = enabled && clipboardImage == nil && selectedTemplate?.document == nil && (!previewEnabled || editingContent)
         actionPopUp?.isEnabled = enabled
         chooseAppButton?.isEnabled = enabled
         editContentButton?.isEnabled = enabled
@@ -1287,6 +1336,7 @@ final class CustomFileSavePanelController: NSObject {
         let alert = NSAlert()
         alert.messageText = FileMintStrings.text(.createFileErrorTitle, language: language)
         alert.informativeText = (error as? DocumentTemplateError).map { FileMintStrings.text($0.textKey, language: language) }
+            ?? (error as? ClipboardImageError).map { _ in FileMintStrings.text(.clipboardJPEGFailed, language: language) }
             ?? (error as? TemplateRenderError)?.message(language)
             ?? (error as? ExternalInvocationError)?.message(language)
             ?? (error as? FileInfoError)?.text.text(language)
@@ -1367,7 +1417,15 @@ extension CustomFileSavePanelController: NSComboBoxDataSource, NSComboBoxDelegat
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        guard imageData == nil else { return }
+        if clipboardImage != nil {
+            guard !isCreating, let field = notification.object as? NSTextField, field === fileNameField else { return }
+            pendingFollowUp = nil
+            if let suffix = FilenamePolicy.inferredFileExtension(from: field.stringValue),
+               suffix != appliedExtension, let format = ClipboardImage.format(forExtension: suffix) {
+                updateImageFormat(format, suffix: suffix)
+            }
+            return
+        }
         if let field = notification.object as? NSTextField, field === projectField,
            let template = selectedTemplate, template.usesProject, !hasEditedFileName {
             projectOverrides[template.id] = field.stringValue
@@ -1470,8 +1528,9 @@ extension CustomFileSavePanelController: NSWindowDelegate {
         locationSelection = nil
         createButton = nil
         cancelButton = nil
-        imageData = nil
-        imagePreview = nil
+        clipboardImage = nil
+        imageFormatButton = nil
+        imagePreviewView = nil
         selectedTemplateLabel = nil
         formatGlyph = nil
         contentLabel = nil

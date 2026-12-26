@@ -339,7 +339,8 @@ final class FinderSync: FIFinderSync {
                 FinderActions.shared.perform(.airDrop(selection), finderVolumes: action.finderVolumes)
                 return
             }
-            guard let value = FileToolsPolicy.clipboardText(for: tool, target: target) else { return }
+            guard let value = FileToolsPolicy.clipboardText(for: tool, target: target,
+                pathFormat: preferences.fileTools.copyPathFormat) else { return }
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
             guard pasteboard.setString(value, forType: .string) else {

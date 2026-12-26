@@ -44,8 +44,16 @@ For changed native interactions, plan and run the existing isolated QA fixtures:
 make native-qa-plan
 make verify-native-affected
 make verify-native-affected NATIVE_QA_BASE=HEAD~1
-make verify-native-affected NATIVE_QA_SUITES=batch-rename,file-tools-settings
+make verify-native-affected NATIVE_QA_SUITES=background-workflows,file-tools-settings
 ```
+
+The default mode keeps keyboard focus with the user. It builds the selected
+fixtures, runs background checks and lists deferred foreground interactions
+as blocked (exit 2). Only for an explicitly requested foreground session, use
+`make verify-native-affected NATIVE_QA_SUITES=quick-search NATIVE_QA_FOREGROUND=1`.
+Specify this on the command line for that run. Exporting a shell variable
+does not enable it. A second display can keep windows out of the way, but
+the keyboard is still shared.
 
 The runner builds signed stable QA apps serially and writes a fresh JSON report
 with per-suite logs under `build/native-checks.noindex`. Exit 0 requires successful

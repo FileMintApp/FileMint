@@ -449,7 +449,7 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   do not turn the homepage into a hard-coded release banner or simulated app UI.
 - Keep Quick Search in the navigation and hero scenarios, with a dedicated
   bilingual showcase after File Drawer. Use typographic Control-Option-K keycaps
-  and the four actual search categories: creation actions, enabled templates,
+  and the four actual search categories: actions (including creation and image tools), enabled templates,
   saved favorites and settings. Explain that the global shortcut starts off,
   can be customized and works while FileMint is running. Keycaps illustrate the
   shortcut; do not simulate a working native search panel or imply whole-disk

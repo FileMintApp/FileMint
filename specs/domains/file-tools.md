@@ -36,9 +36,18 @@ Load for: Optional Finder file/folder actions, batch rename, selection snapshots
   immutable target, not the later window/selection. Recheck current module,
   child and scope preferences before executing an old menu item. Background
   Copy Paths keeps the existing switch, icon and menu-placement preference.
-- Copy Names writes each last path component including its extension; Copy Paths
-  writes each full filesystem path. Multiple values are joined by one newline,
-  with no trailing newline. Preserve Unicode, spaces and literal characters.
+- Copy Names writes each last path component including its extension. Finder's
+  existing Copy Paths row has an output format picker. Full Path (default)
+  preserves each absolute path literally. File URL writes percent-encoded local
+  file URLs as text. Names, full paths and file URLs use LF separators without a
+  trailing newline. Keep Finder order, Unicode and spaces.
+- Terminal Arguments quotes each absolute path separately for zsh and bash,
+  escaping apostrophes, backslashes, control characters and interactive history
+  expansion markers. Separate arguments by a single space so a multi-selection
+  can follow one command. Never add a command
+  or run a shell. Apply the current format on click for both the selection and
+  the background directory. Keep the existing menu item and placement. The
+  setting does not affect Copy Names, File Drawer or File Info.
 - Only an explicit menu action writes the clipboard. Copy Names and Copy Paths
   never read file contents. Do not crawl folders, monitor the clipboard or log paths. Copy actions do not
   create, rename or delete files. Report clipboard-write failure.
@@ -519,13 +528,19 @@ The following rules apply only to batch rename, not to the existing tools above.
 ### Rules and name lists
 
 - Rule mode supports ordered literal, case-sensitive replace/delete; prepend or
-  append text; numbering before/after a current body or a unified body; and
+  append text; remove characters from either end of the body;
+  numbering before/after a current body or a unified body; and
   locale-independent Unicode uppercase/lowercase. No regex, ignore-case search,
   dates, arbitrary-position insertion or extension editing. Recompute from
   original bodies on every revision; validate final names rather than silently
   repairing intermediate text. Replace all nonoverlapping scalar-exact matches
   left-to-right once; do not search again inside inserted replacement text.
   An empty search string is invalid; deletion uses an empty replacement.
+- Remove Characters takes a count of 1–4,096 and an edge (default one character
+  from the start). Count extended grapheme clusters in the current body, keeping
+  the remaining bytes intact. A shorter body is a row error. An exact-length
+  removal may leave an empty intermediate body for a later rule. A final empty
+  body remains invalid. Presets retain the chosen count and edge.
 - Numbering covers all selected rows in order: start + zero-based sorted ordinal × step.
   Start is 0…Int64.max; step is 1…Int64.max; padding width is 1…20 and is a minimum,
   never digit truncation. Check arithmetic before allocation. Defaults are start 1,

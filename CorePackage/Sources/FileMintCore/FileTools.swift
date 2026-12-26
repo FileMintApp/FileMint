@@ -29,10 +29,67 @@ public enum DeleteConfirmation: String, Codable, CaseIterable, Sendable {
     }
 }
 
+public enum FilePathCopyFormat: String, Codable, CaseIterable, Sendable {
+    case fullPath, terminalArguments, fileURL
+
+    public var title: FileMintTextKey {
+        switch self {
+        case .fullPath: .copyFullPath
+        case .terminalArguments: .copyTerminalArguments
+        case .fileURL: .copyFileURL
+        }
+    }
+
+    public var hint: FileMintTextKey {
+        switch self {
+        case .fullPath: .copyFullPathHint
+        case .terminalArguments: .copyTerminalArgumentsHint
+        case .fileURL: .copyFileURLHint
+        }
+    }
+
+    fileprivate func text(for urls: [URL]) -> String {
+        switch self {
+        case .fullPath:
+            return urls.map(\.path).joined(separator: "\n")
+        case .fileURL:
+            return urls.map { URL(fileURLWithPath: $0.path, isDirectory: $0.hasDirectoryPath).absoluteString }
+                .joined(separator: "\n")
+        case .terminalArguments:
+            return urls.map { Self.terminalArgument($0.path) }.joined(separator: " ")
+        }
+    }
+
+    // zsh and bash ANSI-C quotes keep each path one argument, even for file
+    // names containing apostrophes, literal escape sequences or line breaks.
+    private static func terminalArgument(_ path: String) -> String {
+        var result = "$'"
+        for scalar in path.unicodeScalars {
+            switch scalar {
+            // Interactive Bash 3.2 can expand ! after a backslash-quoted apostrophe.
+            case "'": result += "\\x27"
+            case "!": result += "\\x21"
+            case "\\": result += "\\\\"
+            case "\n": result += "\\n"
+            case "\r": result += "\\r"
+            case "\t": result += "\\t"
+            default:
+                switch scalar.properties.generalCategory {
+                case .control, .lineSeparator, .paragraphSeparator:
+                    for byte in scalar.utf8 { result += String(format: "\\x%02x", Int(byte)) }
+                default: result.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        return result + "'"
+    }
+}
+
 public struct FileToolsPreferences: Codable, Equatable, Sendable {
     public var isEnabled = false
     public var copyNames = true
     public var copyPaths = true
+    public var copyPathFormat = FilePathCopyFormat.fullPath
     public var copyContents = false
     public var scanQRCode = false
     public var move = true
@@ -51,7 +108,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case isEnabled, copyNames, copyPaths, copyContents, scanQRCode, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo
-        case mainMenuTools, moveHereInMainMenu, deleteConfirmation, fileVisibility, defaultApplication
+        case mainMenuTools, moveHereInMainMenu, deleteConfirmation, fileVisibility, defaultApplication, copyPathFormat
     }
 
     public init(from decoder: Decoder) throws {
@@ -59,6 +116,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
         isEnabled = (try? values.decode(Bool.self, forKey: .isEnabled)) ?? false
         copyNames = (try? values.decode(Bool.self, forKey: .copyNames)) ?? true
         copyPaths = (try? values.decode(Bool.self, forKey: .copyPaths)) ?? true
+        copyPathFormat = (try? values.decode(FilePathCopyFormat.self, forKey: .copyPathFormat)) ?? .fullPath
         copyContents = (try? values.decode(Bool.self, forKey: .copyContents)) ?? false
         scanQRCode = (try? values.decode(Bool.self, forKey: .scanQRCode)) ?? false
         move = (try? values.decode(Bool.self, forKey: .move)) ?? true
@@ -150,7 +208,7 @@ public enum FileToolsPolicy {
         case .selection(let selection):
             return availableTools(selection: selection, isItemMenu: true, preferences: preferences)
         case .directory(let directory):
-            guard directory.isFileURL,
+            guard OpenWithPolicy.isLocalFileURL(directory),
                   FolderScope.contains(directory, in: preferences.finderFolderURLs),
                   preferences.fileTools.allows(.copyPaths) else { return [] }
             return [.copyPaths]
@@ -160,7 +218,7 @@ public enum FileToolsPolicy {
     public static func availableTools(selection: [URL], isItemMenu: Bool,
                                       preferences: FileMintPreferences) -> [FileTool] {
         guard isItemMenu, !selection.isEmpty,
-              selection.allSatisfy({ $0.isFileURL && FolderScope.contains($0, in: preferences.finderFolderURLs) })
+              selection.allSatisfy({ OpenWithPolicy.isLocalFileURL($0) && FolderScope.contains($0, in: preferences.finderFolderURLs) })
         else { return [] }
         return FileTool.allCases.filter {
             $0 != .fileVisibility && preferences.fileTools.allows($0) && ($0 != .batchRename || canBatchRename(selection))
@@ -184,17 +242,22 @@ public enum FileToolsPolicy {
         return normalized.allSatisfy { $0.path != "/" && $0.deletingLastPathComponent().path == parent }
     }
 
-    public static func clipboardText(for tool: FileTool, selection: [URL]) -> String? {
-        guard tool == .copyNames || tool == .copyPaths else { return nil }
-        return selection.map { tool == .copyNames ? $0.lastPathComponent : $0.path }.joined(separator: "\n")
+    public static func clipboardText(for tool: FileTool, selection: [URL],
+                                     pathFormat: FilePathCopyFormat = .fullPath) -> String? {
+        switch tool {
+        case .copyNames: selection.map(\.lastPathComponent).joined(separator: "\n")
+        case .copyPaths: pathFormat.text(for: selection)
+        default: nil
+        }
     }
 
-    public static func clipboardText(for tool: FileTool, target: FileToolTarget) -> String? {
+    public static func clipboardText(for tool: FileTool, target: FileToolTarget,
+                                     pathFormat: FilePathCopyFormat = .fullPath) -> String? {
         switch target {
         case .selection(let selection):
-            return clipboardText(for: tool, selection: selection)
+            return clipboardText(for: tool, selection: selection, pathFormat: pathFormat)
         case .directory(let directory):
-            return tool == .copyPaths ? directory.path : nil
+            return tool == .copyPaths ? pathFormat.text(for: [directory]) : nil
         }
     }
 }

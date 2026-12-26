@@ -659,7 +659,7 @@ extension CreationMenuAction {
         switch self {
         case .newFile: pair = ("Choose a name, format and content before creating.", "填写文件名、格式和内容后创建")
         case .clipboardText: pair = ("Read clipboard text once and confirm before creating.", "读取一次剪贴板文字，确认后创建")
-        case .clipboardImage: pair = ("Save one clipboard image as a PNG file.", "将剪贴板中的单张图片保存为 PNG")
+        case .clipboardImage: pair = ("Save one clipboard image as PNG or JPEG.", "将剪贴板中的单张图片保存为 PNG 或 JPEG")
         }
         return language.resolved() == .chinese ? pair.1 : pair.0
     }

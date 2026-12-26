@@ -140,6 +140,49 @@ struct ImageProcessorTests {
             #expect(throws: ClipboardImageError.self) { try ClipboardImageEncoder.encode(Data(contentsOf: file)) }
         }
     }
+
+    @Test("clipboard JPEG uses the oriented capture on white and leaves the transparent PNG intact")
+    func clipboardJPEG() throws {
+        let context = try ImageOutput.context(width: 80, height: 40)
+        // Device RGB varies by display. Keep the expected red in the same
+        // explicit sRGB space as the independent output pixel samples.
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        context.setFillColor(try #require(CGColor(colorSpace: space, components: [1, 0, 0, 1])))
+        context.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+        let tiff = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(tiff, "public.tiff" as CFString, 1, nil))
+        let image = try #require(context.makeImage())
+        CGImageDestinationAddImage(destination, image, [kCGImagePropertyOrientation: 6] as CFDictionary)
+        try #require(CGImageDestinationFinalize(destination))
+        let draft = try ClipboardImageEncoder.encode(tiff as Data)
+        #expect(ClipboardImage.outputFormats == [.png, .jpeg])
+        #expect(ClipboardImage.format(forExtension: "JpG") == .jpeg)
+        #expect(ClipboardImage.format(forExtension: "jpeg") == .jpeg)
+        #expect(ClipboardImage.format(forExtension: "PNG") == .png)
+        #expect(throws: ClipboardImageError.self) { try draft.data(forExtension: "pdf") }
+        for suffix in ["jpg", "JPEG", "png"] {
+            let bytes = try draft.data(forExtension: suffix)
+            let png = suffix == "png"
+            if png { #expect(bytes == draft.png) }
+            let source = try #require(CGImageSourceCreateWithData(bytes as CFData, nil))
+            #expect(CGImageSourceGetType(source) as String? == (png ? "public.png" : "public.jpeg"))
+            let output = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            try #require(output.width == 40 && output.height == 80)
+            let rgba = try pixels(output)
+            let samples = [20, 60].map { y in
+                let start = (y * output.width + 20) * 4
+                return Array(rgba[start..<(start + 4)])
+            }
+            #expect(samples.contains { $0[0] > 240 && $0[1] < 15 && $0[2] < 15 && $0[3] == 255 },
+                    "Expected the solid red half in \(suffix), got \(samples)")
+            if png {
+                #expect(samples.contains { $0[3] == 0 })
+            } else {
+                #expect(samples.contains { $0.allSatisfy { $0 > 245 } })
+            }
+        }
+    }
+
     @Test("preview is bounded and reports real oriented source dimensions")
     func boundedPreview() throws {
         try workspace { root in
