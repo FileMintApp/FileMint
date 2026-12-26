@@ -2,23 +2,34 @@
   <a href="README.md" lang="en">English</a> &nbsp; · &nbsp; <strong>简体中文</strong>
 </p>
 
-<p align="center"><img src="Resources/IconSource/FileMint-AppIcon-1024.png" width="88" height="88" alt=""></p>
 <h1 align="center">FileMint</h1>
 <p align="center">
-  <strong>在 Mac 屏幕边缘，给项目文件夹留个位置。</strong><br>
-  写稿时想找张配图？拉开 FileDraw，按空格预览，把选好的照片拖进文档。<br>
-  FileMint 也能让你在 Finder 里右键新建文件、套用模板、批量改名和调整图片尺寸。
+  用 FileDraw 从屏幕边缘取用文件，在 Finder 里右键新建文档、批量改名、处理图片。
 </p>
 <p align="center">
   <a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>下载 Mac 版</strong></a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/#filemint-film"><strong>宣传片 · 38 秒</strong></a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/filedraw-demo.html"><strong>在线体验 FileDraw</strong></a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo">抽屉演示 · 17 秒</a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/new-file.html#finder-demo">右键工具 · 25 秒</a>
+  <a href="https://filemintapp.github.io/FileMint/filedraw-demo.html"><strong>在线体验</strong></a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/#coast-shot">▶ 海边那张 · 18 秒</a>
 </p>
+
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/#coast-shot"><img src="website/public/images/current/coast-share-zh.jpg" width="860" alt="给 Mac 添个文件抽屉。看 18 秒短片，了解如何预览照片并拖进稿子。"></a>
+</p>
+
 <p align="center">
   <sub>M 系列 Mac &nbsp; · &nbsp; macOS 13.0 及以上 &nbsp; · &nbsp; 非商业使用免费</sub>
 </p>
+
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/">官网</a> &nbsp; · &nbsp;
+  <a href="#安装-filemint">安装</a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/guide.html">使用指南</a> &nbsp; · &nbsp;
+  <a href="#常用操作">常用操作</a> &nbsp; · &nbsp;
+  <a href="https://github.com/FileMintApp/FileMint/issues">反馈</a>
+</p>
+
+<details>
+<summary>更多演示和截图</summary>
 
 <p align="center">
   <a href="https://filemintapp.github.io/FileMint/#filemint-film"><img src="website/public/images/current/filemint-film-zh.webp" width="44%" alt="观看 FileMint 宣传片《从新建到成稿》"></a>
@@ -31,12 +42,10 @@
 </p>
 
 <p align="center">
-  <a href="https://filemintapp.github.io/FileMint/">官网</a> &nbsp; · &nbsp;
-  <a href="#安装-filemint">安装</a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/guide.html">使用指南</a> &nbsp; · &nbsp;
-  <a href="#常用操作">常用操作</a> &nbsp; · &nbsp;
-  <a href="https://github.com/FileMintApp/FileMint/issues">反馈</a>
+  <a href="https://filemintapp.github.io/FileMint/#file-drawer-demo">抽屉实录 · 17 秒</a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/new-file.html#finder-demo">右键工具 · 25 秒</a>
 </p>
+</details>
 
 ## FileDraw
 
@@ -217,5 +226,18 @@ Finder 扩展离线运行。主应用运行期间，默认每七天最多向 Git
 欢迎随缘打赏，支持后续开发。所有功能均可免费用于非商业场景。商业授权需单独办理。
 
 <p align="center"><img src="ReceivePayment/wx.JPG" width="190" alt="微信收款码"> &nbsp; <img src="ReceivePayment/ali.JPG" width="190" alt="支付宝收款码"></p>
+
+</details>
+
+<details>
+<summary>下班.zip · 折角纸表情包</summary>
+
+<p align="center">
+  <img src="website/public/images/current/fold-01.png" width="118" alt="我存哪儿了">
+  <img src="website/public/images/current/fold-05.png" width="118" alt="还是第一版">
+  <img src="website/public/images/current/fold-08.png" width="118" alt="下班.zip">
+</p>
+
+[下载 8 张折角纸表情，含 GIF 和透明 PNG](https://filemintapp.github.io/FileMint/extras/filemint-fold.zip)
 
 </details>

@@ -377,7 +377,14 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   across the scenarios, with readable labels at narrow widths.
 - Lead both homepages and READMEs with FileDraw, the public name for the native
   file drawer. Use File Drawer / 文件抽屉 when referring to the in-app controls.
-  Put an entry to the walkthrough next to the hero download and feature it
+  Keep download and the interactive demo as the two main homepage actions.
+  At `#coast-shot`, show the localized drawer, a coastal photo and the folded
+  paper character. Play the 18-second 海边那张 / The Coast Shot only on
+  activation, using the matching language, optional captions and native
+  controls. Use the original portrait cut on narrow phones and landscape
+  elsewhere. Identify the music, development build, examples and illustrated
+  drag. Keep the walkthrough and full film links beside the short film.
+- Feature the 17-second FileDraw walkthrough at `#file-drawer-demo` and
   in the README before the Finder and other tool workflows. Show real
   matching-language captures of browsing, folder search and selected-item
   actions. Both homepages and READMEs use the same silent recording of the English
@@ -392,8 +399,8 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   Link to setup and keyboard use in both guides. Explain that the drawer is off
   by default, opens while FileMint is running and browses folders with the
   user's authorization.
-- Feature the 38-second FileMint product film separately from the FileDraw
-  and Finder walkthroughs. Both README posters link to the matching homepage
+- Feature the 38-second FileMint product film after the feature tour, separate
+  from the short and the walkthroughs. Both README film posters link to the matching homepage
   player at `#filemint-film`. Offer the landscape cut on desktop and the
   portrait cut on narrow phones. Serve the original 1080p60 MP4 exports
   without re-encoding. Keep playback user-initiated with native
@@ -501,6 +508,13 @@ owns the rules, supported storage, counts, explicit actions and recovery behavio
   instructions live in docs. Feature a matching-language cover, a short
   demo-first introduction and scannable examples. Mark preview features as
   unreleased separately from stable downloads and the future checklist.
+  Use the same localized FileDraw cover for homepage sharing previews and the
+  README. Link the cover and the 18-second short to the localized homepage at
+  `#coast-shot`, alongside download and online demo links. Keep the full film,
+  workspace screenshot and extra recordings in a disclosure.
+  Offer the same eight Chinese-captioned stickers (GIF and transparent PNG)
+  after the website download section and in a disclosure at the end of both
+  READMEs. Use static previews and download the ZIP only on request.
   Optional donations link the supplied ReceivePayment images.
 - Repository description, Topics and bilingual introductory copy describe the
   implemented macOS Finder extension and its actual file/image tasks. Use natural

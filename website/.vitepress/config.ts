@@ -25,18 +25,19 @@ export default defineConfig({
     const translatedSource = english ? chineseSource : englishSource
     const canonical = pageUrl(pageData.relativePath)
     const language = english ? 'en' : 'zh'
-    const finderCreation = chineseSource === 'new-file.md'
-    const coverPath = finderCreation
-      ? `images/finder-create-menu-${language}.jpg`
-      : `images/current/workspaces-${language}.jpg`
-    const cover = new URL(coverPath, siteUrl).href
+    const [image, width, height] = chineseSource === 'index.md'
+      ? ['current/coast-share', '1600', '840']
+      : chineseSource === 'new-file.md'
+        ? ['finder-create-menu', '920', '365']
+        : ['current/workspaces', '1520', '760']
+    const cover = new URL(`images/${image}-${language}.jpg`, siteUrl).href
     const head: HeadConfig[] = [
       ['link', { rel: 'canonical', href: canonical }],
       ['meta', { property: 'og:type', content: 'website' }],
       ['meta', { property: 'og:image', content: cover }],
       ['meta', { property: 'og:image:type', content: 'image/jpeg' }],
-      ['meta', { property: 'og:image:width', content: finderCreation ? '920' : '1520' }],
-      ['meta', { property: 'og:image:height', content: finderCreation ? '365' : '760' }],
+      ['meta', { property: 'og:image:width', content: width }],
+      ['meta', { property: 'og:image:height', content: height }],
       ['meta', { name: 'twitter:image', content: cover }],
       ['meta', { property: 'og:site_name', content: 'FileMint' }],
       ['meta', { property: 'og:title', content: title }],

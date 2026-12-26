@@ -127,12 +127,30 @@ async function copyCommand() {
     copyResult.value = t('请选中命令并手动拷贝', 'Select and copy the command manually')
   }
 }
-const film = ref<HTMLVideoElement>()
+
 const portrait = ref(false)
 onMounted(() => {
   // Pick one cut per visit so rotating the phone won't restart playback.
   portrait.value = window.matchMedia('(max-width: 560px) and (orientation: portrait)').matches
 })
+
+const shortPlayer = ref<HTMLVideoElement>()
+const shortOpen = ref(false)
+const shortName = computed(() => `coast${portrait.value ? '-portrait' : ''}-${props.lang}`)
+const shortPoster = computed(() => withBase(`/images/current/${shortName.value}.webp`))
+const shortSource = computed(() => withBase(`/videos/${shortName.value}.mp4`))
+
+async function playShort() {
+  shortOpen.value = true
+  await nextTick()
+  const player = shortPlayer.value
+  if (!player) return
+  player.focus({ preventScroll: true })
+  player.scrollIntoView({ block: 'nearest' })
+  // Leave native controls in place if the browser requires another gesture.
+  await player.play().catch(() => {})
+}
+
 const filmName = computed(() => portrait.value ? 'filemint-film-portrait' : 'filemint-film')
 const filmSource = computed(() => withBase(`/videos/${filmName.value}-zh.mp4`))
 const filmPoster = computed(() => withBase(`/images/current/${filmName.value}-${props.lang}.webp`))
@@ -157,36 +175,47 @@ const productIcon = withBase('/apple-touch-icon.png')
             width="116" height="116" alt="">
         </div>
         <p class="hero-product">FileMint</p>
-        <h1>{{ t('常用文件，', 'Your files, ') }}<em>{{ t('就在手边', 'within reach.') }}
+        <h1>{{ t('给 Mac 添个', 'A file drawer ') }}<em>{{ t('文件抽屉', 'for your Mac.') }}
           <svg class="underline" viewBox="0 0 300 17" preserveAspectRatio="none" aria-hidden="true">
             <path d="M4 13Q104 -4 295 9Q301 11 295 13Q154 5 6 17Q0 17 4 13Z" fill="currentColor"/>
           </svg>
           <AppIcon name="pointer" />
         </em></h1>
-        <p class="hero-description">{{ t('从屏幕边缘拉出 FileDraw，预览文件，直接拖进其他 App。', 'Open FileDraw at the screen edge and drag files into your app.') }}
+        <p class="hero-description">{{ t('写稿时想找张图？拉开 FileDraw，按空格预览，拖进稿子。', 'Open FileDraw, preview a photo with Space and drag it into your draft.') }}
           <br>{{ t('还能在 Finder 里右键新建文档、批量改名、处理图片。', 'Right-click in Finder to create files, rename a batch or edit images.') }}</p>
         <div class="hero-actions">
           <a class="button-primary" :href="LATEST_RELEASE_URL"><AppIcon name="apple" />{{ t('下载 Mac 版', 'Download for Mac') }}</a>
-          <a class="button-secondary hero-watch" href="#filemint-film" @click.exact="film?.play()"><AppIcon name="play" />{{ t('宣传片 · 38 秒', 'Watch film · 38s') }}</a>
           <a class="button-secondary hero-try" :href="drawerDemo"><AppIcon name="pointer" />{{ t('在线体验', 'Try online') }}</a>
-          <a class="button-secondary" href="#file-drawer-demo"><AppIcon name="film" />{{ t('抽屉实录 · 17 秒', 'FileDraw · 17s') }}</a>
         </div>
-        <p class="hero-compat">macOS 13+ <span>·</span> {{ t('M 系列 Mac', 'M-series Macs') }} <span>·</span> <LatestRelease :lang="lang" /></p>
+        <p class="hero-compat"><span>macOS 13+ · {{ t('M 系列 Mac', 'M-series Macs') }}</span> <LatestRelease :lang="lang" /></p>
       </header>
 
-      <figure id="filemint-film" class="film product-film wrap">
-        <video ref="film" controls playsinline preload="none" :src="filmSource" :poster="filmPoster"
-          :class="{ portrait }" :width="portrait ? 1080 : 1920" :height="portrait ? 1920 : 1080"
-          aria-labelledby="product-film-title" aria-describedby="product-film-description">
-          <track kind="subtitles" srclang="en" label="English" :default="lang === 'en'"
-            :src="withBase('/videos/filemint-film-en.vtt')">
-          <a :href="filmSource">{{ t('打开宣传片 MP4', 'Open the film as MP4') }}</a>
+      <figure id="coast-shot" class="film coast-shot wrap">
+        <button v-if="!shortOpen" class="show-coast" type="button" @click="playShort" aria-describedby="coast-description"
+          :aria-label="t('播放《海边那张》，18 秒，有配乐', 'Play The Coast Shot, 18 seconds with music')">
+          <img class="coast-bg" :src="withBase('/images/coast-1500.webp')" width="1500" height="938" alt="">
+          <img class="coast-window" v-bind="workspaces.drawer.photo" alt="">
+          <span class="coast-print"><img :src="withBase('/images/coast-720.webp')" width="720" height="450" alt=""></span>
+          <img class="coast-paper" :src="withBase('/images/current/fold-search.png')" width="384" height="384" alt="">
+          <span class="play-coast">
+            <AppIcon name="play" />{{ t('海边那张', 'The Coast Shot') }}
+            <span>{{ t('18 秒', '18s') }}</span>
+          </span>
+        </button>
+        <video v-else ref="shortPlayer" controls playsinline preload="none" :src="shortSource"
+          :poster="shortPoster" :class="{ portrait }"
+          :width="portrait ? 1080 : 1920" :height="portrait ? 1920 : 1080"
+          :aria-label="t('海边那张', 'The Coast Shot')" aria-describedby="coast-description">
+          <track kind="captions" :srclang="lang" :label="t('简体中文', 'English')" :src="withBase('/videos/coast-' + lang + '.vtt')">
+          <a :href="shortSource">{{ t('打开短片 MP4', 'Open short film MP4') }}</a>
         </video>
         <figcaption>
-          <strong id="product-film-title">{{ t('FileMint 宣传片《从新建到成稿》', 'FileMint · From First File to Final Draft') }}</strong>
-          <span>{{ t('38 秒 · 中文画面 · 有配乐', '38s · Chinese visuals · English subtitles · Music') }}</span>
+          <span id="coast-description">{{ t('有配乐 · 开发版与示例文件 · 拖放示意', 'Music · Development build · Sample files and simulated drag') }}</span>
+          <span class="more-films">
+            <a class="text-link" href="#file-drawer-demo">{{ t('抽屉实录 · 17 秒', 'Walkthrough · 17s') }}</a>
+            <a class="text-link" href="#filemint-film">{{ t('产品全片 · 38 秒', 'Full film · 38s') }}</a>
+          </span>
         </figcaption>
-        <p id="product-film-description">{{ t('在 Finder 里右键新建简报，给照片批量编号，导出三种尺寸，再用快捷搜索和 FileDraw 把素材带进《海岸手记》。画面使用开发版界面和示例文件。', 'Start a brief in Finder, number photos in a batch and export three sizes. Quick Search and FileDraw bring the pieces together in Coastal Journal. Features sample files and a development build.') }}</p>
       </figure>
 
       <div ref="tabs" class="scene-tabs" role="tablist" :aria-label="t('切换工作区', 'Choose a workspace')">
@@ -224,7 +253,7 @@ const productIcon = withBase('/apple-touch-icon.png')
 
     <section id="file-drawer" class="section-band wrap watch-grid">
       <figure id="file-drawer-demo" class="film">
-        <video controls playsinline preload="none" :poster="drawerPoster" width="1920" height="1080"
+        <video controls playsinline preload="none" loading="lazy" :poster="drawerPoster" width="1920" height="1080"
           aria-labelledby="film-name" aria-describedby="film-description">
           <source :src="drawerVideo" type="video/mp4">
           <a :href="drawerVideo">{{ t('打开 MP4', 'Open MP4') }}</a>
@@ -345,6 +374,21 @@ const productIcon = withBase('/apple-touch-icon.png')
       </a></li></ul>
     </section>
 
+    <figure id="filemint-film" class="film product-film wrap">
+      <video controls playsinline preload="none" loading="lazy" :src="filmSource" :poster="filmPoster"
+        :class="{ portrait }" :width="portrait ? 1080 : 1920" :height="portrait ? 1920 : 1080"
+        aria-labelledby="product-film-title" aria-describedby="product-film-description">
+        <track kind="subtitles" srclang="en" label="English" :default="lang === 'en'"
+          :src="withBase('/videos/filemint-film-en.vtt')">
+        <a :href="filmSource">{{ t('打开宣传片 MP4', 'Open the film as MP4') }}</a>
+      </video>
+      <figcaption>
+        <strong id="product-film-title">{{ t('FileMint 宣传片《从新建到成稿》', 'FileMint · From First File to Final Draft') }}</strong>
+        <span>{{ t('38 秒 · 中文画面 · 有配乐', '38s · Chinese visuals · English subtitles · Music') }}</span>
+      </figcaption>
+      <p id="product-film-description">{{ t('在 Finder 里右键新建简报，给照片批量编号，导出三种尺寸，再用快捷搜索和 FileDraw 把素材带进《海岸手记》。画面使用开发版界面和示例文件。', 'Start a brief in Finder, number photos in a batch and export three sizes. Quick Search and FileDraw bring the pieces together in Coastal Journal. Features sample files and a development build.') }}</p>
+    </figure>
+
     <section id="privacy" class="privacy-band"><div class="wrap privacy-layout">
       <div><p class="overline"><AppIcon name="lock" />{{ t('隐私与权限', 'Privacy & permissions') }}</p><h2>{{ t('文件留在你的 Mac。', 'Your files stay on your Mac.') }}</h2></div>
       <div><p>{{ t('新建文件、批量改名、图片处理与 OCR 都在本机完成。FileMint 只在你粘贴或选择从剪贴板新建时读取剪贴板。抽屉按需列出你打开的文件夹。', 'Creation, batch renaming, image processing and OCR run locally. FileMint reads the clipboard only when you paste or create a file from it. FileDraw lists folders as you open them.') }}</p>
@@ -371,5 +415,15 @@ const productIcon = withBase('/apple-touch-icon.png')
       <p role="status" class="copy-status">{{ copyResult }}</p>
     </div>
     </section>
+
+    <aside id="fold" class="fold-note wrap">
+      <img :src="withBase('/images/current/fold-08.png')" alt="" width="82" height="82" loading="lazy">
+      <div>
+        <strong>{{ t('今天就改到这儿。', 'Done for the day.') }}</strong>
+        <a :href="withBase('/extras/filemint-fold.zip')" class="text-link" download>
+          {{ t('带走 8 张折角纸表情', 'Get 8 stickers with Chinese captions') }} <span>GIF + PNG ↓</span>
+        </a>
+      </div>
+    </aside>
   </main>
 </template>

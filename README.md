@@ -2,23 +2,34 @@
   <strong>English</strong> &nbsp; · &nbsp; <a href="README.zh-CN.md" lang="zh-CN">简体中文</a>
 </p>
 
-<p align="center"><img src="Resources/IconSource/FileMint-AppIcon-1024.png" width="88" height="88" alt=""></p>
 <h1 align="center">FileMint</h1>
 <p align="center">
-  <strong>Keep a project folder at the edge of your Mac screen.</strong><br>
-  Need a photo for your draft? Open FileDraw, press Space to preview a shot, then drag it into your document.<br>
-  FileMint also adds Finder shortcuts to create files from templates, rename batches and resize images.
+  Keep files at the edge of your Mac screen with FileDraw. Create files, rename batches and edit images in Finder.
 </p>
 <p align="center">
   <a href="https://github.com/FileMintApp/FileMint/releases/latest"><strong>Download for Mac</strong></a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/en/#filemint-film"><strong>Watch the film · 38s</strong></a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/en/filedraw-demo.html"><strong>Try FileDraw online</strong></a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo">FileDraw · 17s</a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/en/new-file.html#finder-demo">Finder tools · 25s</a>
+  <a href="https://filemintapp.github.io/FileMint/en/filedraw-demo.html"><strong>Try online</strong></a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/en/#coast-shot">▶ The Coast Shot · 18s</a>
 </p>
+
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/en/#coast-shot"><img src="website/public/images/current/coast-share-en.jpg" width="860" alt="A file drawer for your Mac. Watch The Coast Shot to see how to preview a photo and drag it into a draft."></a>
+</p>
+
 <p align="center">
   <sub>M-series Macs &nbsp; · &nbsp; macOS 13.0 or later &nbsp; · &nbsp; Free for non-commercial use</sub>
 </p>
+
+<p align="center">
+  <a href="https://filemintapp.github.io/FileMint/en/">Website</a> &nbsp; · &nbsp;
+  <a href="#install-filemint">Install</a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/en/guide.html">User guide</a> &nbsp; · &nbsp;
+  <a href="#workflows">Workflows</a> &nbsp; · &nbsp;
+  <a href="https://github.com/FileMintApp/FileMint/issues">Feedback</a>
+</p>
+
+<details>
+<summary>More videos and screenshots</summary>
 
 <p align="center">
   <a href="https://filemintapp.github.io/FileMint/en/#filemint-film"><img src="website/public/images/current/filemint-film-en.webp" width="44%" alt="Watch the FileMint film From First File to Final Draft"></a>
@@ -31,12 +42,10 @@
 </p>
 
 <p align="center">
-  <a href="https://filemintapp.github.io/FileMint/en/">Website</a> &nbsp; · &nbsp;
-  <a href="#install-filemint">Install</a> &nbsp; · &nbsp;
-  <a href="https://filemintapp.github.io/FileMint/en/guide.html">User guide</a> &nbsp; · &nbsp;
-  <a href="#workflows">Workflows</a> &nbsp; · &nbsp;
-  <a href="https://github.com/FileMintApp/FileMint/issues">Feedback</a>
+  <a href="https://filemintapp.github.io/FileMint/en/#file-drawer-demo">FileDraw walkthrough · 17s</a> &nbsp; · &nbsp;
+  <a href="https://filemintapp.github.io/FileMint/en/new-file.html#finder-demo">Finder tools · 25s</a>
 </p>
+</details>
 
 ## FileDraw
 
@@ -217,5 +226,18 @@ Personal, educational, research and other non-commercial use is free. Non-commer
 Donations support development. Every feature is available for non-commercial use regardless of donation. Commercial licensing is handled separately.
 
 <p align="center"><img src="ReceivePayment/wx.JPG" width="190" alt="WeChat Pay donation QR code"> &nbsp; <img src="ReceivePayment/ali.JPG" width="190" alt="Alipay donation QR code"></p>
+
+</details>
+
+<details>
+<summary>After hours · FileMint stickers</summary>
+
+<p align="center">
+  <img src="website/public/images/current/fold-01.png" width="118" alt="Where did I save it?">
+  <img src="website/public/images/current/fold-05.png" width="118" alt="Back to v1">
+  <img src="website/public/images/current/fold-08.png" width="118" alt="Clocking off">
+</p>
+
+[Download eight stickers with Chinese captions (GIF and transparent PNG)](https://filemintapp.github.io/FileMint/extras/filemint-fold.zip)
 
 </details>

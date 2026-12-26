@@ -81,16 +81,27 @@ test('Finder file creation pages share the same localized menu shown on the page
   }
 })
 
-test('sharing a translated page uses the matching README cover at the production URL', async () => {
+test('sharing the homepage uses the localized FileDraw cover from the README', async () => {
   for (const [lang, relativePath, readme] of [
     ['zh', 'index.md', 'README.zh-CN.md'], ['en', 'en/index.md', 'README.md']
   ]) {
     const head = await config.transformHead({ pageData: { relativePath }, title: 'FileMint', description: '' })
-    const path = `images/current/workspaces-${lang}.jpg`
+    const path = `images/current/coast-share-${lang}.jpg`
     const image = site + path
     assert.deepEqual(entries(head, 'meta', 'property', 'og:image'), [{ property: 'og:image', content: image }])
+    assert.deepEqual(entries(head, 'meta', 'property', 'og:image:width'), [{ property: 'og:image:width', content: '1600' }])
+    assert.deepEqual(entries(head, 'meta', 'property', 'og:image:height'), [{ property: 'og:image:height', content: '840' }])
     assert.deepEqual(entries(head, 'meta', 'name', 'twitter:image'), [{ name: 'twitter:image', content: image }])
     assert.ok(statSync(new URL('../public/' + path, import.meta.url)).size > 0)
     assert.ok(readFileSync(new URL('../../' + readme, import.meta.url), 'utf8').includes('website/public/' + path))
+  }
+})
+
+test('the guide keeps its workspace preview and original dimensions', async () => {
+  for (const [lang, relativePath] of [['zh', 'guide.md'], ['en', 'en/guide.md']]) {
+    const head = await config.transformHead({ pageData: { relativePath }, title: 'FileMint', description: '' })
+    assert.equal(entries(head, 'meta', 'property', 'og:image')[0].content, site + `images/current/workspaces-${lang}.jpg`)
+    assert.equal(entries(head, 'meta', 'property', 'og:image:width')[0].content, '1520')
+    assert.equal(entries(head, 'meta', 'property', 'og:image:height')[0].content, '760')
   }
 })

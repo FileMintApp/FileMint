@@ -28,11 +28,54 @@ test('workspace controls precede the focusable selected panel in the template', 
     .filter(node => node.tag === 'a')
   assert.deepEqual(links.map(node => attribute(node, 'href') ??
     node.props.find(prop => prop.arg?.content === 'href')?.exp.content),
-    ['LATEST_RELEASE_URL', '#filemint-film', 'drawerDemo', '#file-drawer-demo'])
+    ['LATEST_RELEASE_URL', 'drawerDemo'])
   assert.ok(links.every(node => !node.props.some(prop => prop.name === 'if')))
+  const cover = workspace.children.find(node => attribute(node, 'id') === 'coast-shot')
+  assert.ok(cover && workspace.children.indexOf(cover) < workspace.children.indexOf(tabs))
+  const recordings = cover.children.find(node => node.tag === 'figcaption').children
+    .find(node => attribute(node, 'class') === 'more-films')
+  assert.deepEqual(recordings.children.map(node => attribute(node, 'href')), ['#file-drawer-demo', '#filemint-film'])
   assert.equal(attribute(panel, 'tabindex'), '0')
   const tab = tabs.children.find((node) => attribute(node, 'role') === 'tab')
   assert.equal(attribute(tab, 'aria-controls'), attribute(panel, 'id'))
+})
+
+test('the FileDraw cover opens a localized short only on request, with both cuts and captions', () => {
+  const landing = readFileSync(root + '.vitepress/theme/LandingPage.vue', 'utf8')
+  const cover = landing.match(/<figure id="coast-shot"[\s\S]*?<\/figure>/)?.[0]
+  assert.ok(cover)
+  assert.match(cover, /<button[^>]*@click="playShort"/)
+  assert.match(cover, /<video v-else[^>]*controls playsinline preload="none"/)
+  assert.match(cover, /<track kind="captions" :srclang="lang"/)
+  assert.doesNotMatch(cover, /autoplay/)
+  for (const [lang, prefix, file] of [['zh', '', 'README.zh-CN.md'], ['en', 'en/', 'README.md']]) {
+    const intro = readFileSync(root + '../' + file, 'utf8').split('<details>')[0]
+    const link = `href="https://filemintapp.github.io/FileMint/${prefix}#coast-shot"`
+    assert.equal(intro.split(link).length - 1, 2, 'text and cover should both link to the short')
+    assert.ok(intro.includes(`${link}><img src="website/public/images/current/coast-share-${lang}.jpg"`))
+    const captions = readFileSync(root + `public/videos/coast-${lang}.vtt`, 'utf8')
+    assert.match(captions, /^WEBVTT[\s\S]*--> 00:00:18\.000/)
+    for (const cut of ['coast', 'coast-portrait']) {
+      assert.ok(statSync(root + `public/videos/${cut}-${lang}.mp4`).size > 0)
+      assert.ok(statSync(root + `public/images/current/${cut}-${lang}.webp`).size > 0)
+    }
+  }
+})
+
+test('both README disclosures and the website offer one sticker pack with static previews', () => {
+  const landing = readFileSync(root + '.vitepress/theme/LandingPage.vue', 'utf8')
+  const pack = 'extras/filemint-fold.zip'
+  assert.ok(landing.includes(`withBase('/${pack}')`))
+  assert.ok(statSync(root + 'public/' + pack).size > 0)
+  for (const file of ['README.md', 'README.zh-CN.md']) {
+    const details = readFileSync(root + '../' + file, 'utf8').split('<details>').at(-1)
+    assert.ok(details.includes(`https://filemintapp.github.io/FileMint/${pack}`))
+    for (const name of ['fold-01', 'fold-05', 'fold-08']) {
+      const path = `public/images/current/${name}.png`
+      assert.ok(details.includes('website/' + path))
+      assert.ok(statSync(root + path).size > 0)
+    }
+  }
 })
 
 test('both README posters lead to the product film, separate from the FileDraw walkthrough', () => {
