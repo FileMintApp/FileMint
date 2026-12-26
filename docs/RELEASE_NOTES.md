@@ -1,7 +1,7 @@
 <!-- Future releases after 0.8.0 use docs/RELEASE_NOTES_TEMPLATE.md.
 Keep released entries unchanged; add the next version only during release preparation. -->
 
-# FileMint 1.1.0
+# FileMint 1.1.1
 
 ## 更新摘要
 

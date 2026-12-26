@@ -16,7 +16,12 @@ the same changes included successful native rename and creation runs, and
 failed foreground keyboard scenarios for the drawer and Quick Search.
 Those focus checks remain separate from the background result. Alternate
 display placement was tested with synthetic geometry only. See the
-[release record](tasks/release-1.1.0.md) for details and limitations.
+[release record](tasks/release-1.1.1.md) for details and limitations.
+
+After switching collection sort to a key-path binding for the 1.1.1
+candidate, `run.5lmaygsu` passed the background workflows on the same
+Mac without a visible window or keyboard focus. The signed foreground
+keyboard scenarios were not repeated.
 
 ## Image export limits, presets and retry — 2026-12-25
 

@@ -1,8 +1,8 @@
-# FileMint 1.1.0 · 从选择素材到交付文件
+# FileMint 1.1.1 · 从选择素材到交付文件
 
 Status: in-progress
 
-Next action: build, notarize and publish from the clean v1.1.0 tag, then record remote results.
+Next action: verify the replacement build on macOS 15 and 26, then finish publication and record remote results.
 
 ## Objective and scope
 
@@ -18,11 +18,12 @@ Next action: build, notarize and publish from the clean v1.1.0 tag, then record 
 
 ## Decisions and progress
 
-- 起点为主仓 main 的 `5bd0616`。Latest 为 1.0.1，appcast 构建号为 36。本次增加多个兼容功能，选 1.1.0（37）。
+- 起点为主仓 main 的 `5bd0616`。上一稳定版为 1.0.1（36）。首个候选 1.1.0（37）保留为未发布草稿，后续候选为 1.1.1（38）。
 - 功能与静默 QA 提交为 `09190e4`。双语文档、站点和发布版本随标记提交一起交付。
 - 从 FileDrawerSearchIndex、BatchRename、FileToolsPolicy、CustomFileSavePanelController、QuickSearchCatalog 和 FileOperationCoordinator 接入。
 - [本轮市场调研](../research/2026-12-26-finder-to-delivery.md)对照厂商说明与本地实现，区分本轮增量、已有能力和后续候选。
 - 为避免打断输入，原生检查改为默认静默。后台模型检查使用私有剪贴板和合成文件，窗口型用例只能显式启动。多屏前台验收优先使用其他屏幕。该行为只影响开发测试。
+- 首个候选 `51f76cb` 本机公证通过。[macOS 15](https://github.com/FileMintApp/FileMint/actions/runs/51897135309/job/160451816982) 和 [macOS 26](https://github.com/FileMintApp/FileMint/actions/runs/51897135309/job/160451817210) 的离线测试通过，Xcode 16.4 和 26.6 编译收集区排序菜单时在相同的 Swift IRGen 符号处崩溃。反解符号指向把隔离方法转为绑定 setter 的适配函数。改用与目录排序相同的属性绑定，保留排序和操作期间的写入限制。保留原始标签和草稿，重新构建并提交公证。
 
 ## Evidence
 
@@ -39,6 +40,8 @@ Environment: macOS 27.3.1, arm64, Xcode 27.2。工作区基于 `5bd0616`。本�
 | 静默补充回归 | passed | `run.e1d6h4ho` 进一步验证取消移动后筛选和选区保持、无结果时清除旧选择。未复验前台按键及焦点切换。 |
 | 启动器隔离构建 | passed | `run.P66wZi` 通过编译、签名和 App Intents 元数据检查，未调用真实快捷指令或 Raycast。 |
 | 窗口用例 | blocked | `run.iqbko9do` 的批量重命名、模板、打开方式、文件信息和资源工具宿主均已重新编译和验签。静默模式逐项记录前台运行延后，未运行这五个程序，整体返回 2。多屏仅验证合成坐标。 |
+| 1.1.1 本机验证 | passed | `verify38.log` 通过全套离线检查，`build38.log` 通过未签名 Release 编译，核验两个 arm64 可执行文件和 1.1.1（38）元数据。与 `51f76cb` 比较网站源码、README、包配置与锁文件相同，保留该次站点验证记录。 |
+| 1.1.1 静默复核 | passed | `run.5lmaygsu` 使用新的排序属性重跑收集、跨目录操作、图片和搜索用例，无可见窗口或键盘焦点。 |
 
 ## Handoff
 

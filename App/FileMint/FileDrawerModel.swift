@@ -1370,9 +1370,14 @@ extension FileDrawerModel {
         message = nil
     }
 
-    func sortCollection(_ sort: FileDrawerCollectionSort) {
-        guard collectionAvailable, !collection.items.isEmpty, collection.sort != sort else { return }
-        collection.order(by: sort)
+    // Use the same key-path binding as folder sort. Converting an isolated
+    // setter method to a Binding closure crashes Swift 6.1.2 release IRGen.
+    var collectionSort: FileDrawerCollectionSort {
+        get { collection.sort }
+        set {
+            guard collectionAvailable, !collection.items.isEmpty, collection.sort != newValue else { return }
+            collection.order(by: newValue)
+        }
     }
 
     func finishCollectionCopy(_ completed: [URL]) {

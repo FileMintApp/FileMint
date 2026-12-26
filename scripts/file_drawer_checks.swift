@@ -588,13 +588,13 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
         try await press("drawer.collection.toggle")
         try await wait("The collection did not expand again") { model.collectionExpanded }
         let directorySort = model.sort
-        model.sortCollection(.kind)
+        model.collectionSort = .kind
         try require(model.collection.items.map(\.id) == [sources[0], sources[2], sources[1]],
                     "Kind order did not use the captured extensions")
-        model.sortCollection(.added)
+        model.collectionSort = .added
         try require(model.collection.items.map(\.id) == sources, "Could not restore collection addition order")
         let byName = [sources[1], sources[2], sources[0]]
-        model.sortCollection(.name)
+        model.collectionSort = .name
         try require(model.collection.items.map(\.id) == byName && model.sort == directorySort &&
                     model.transfer?.items.map(\.url) == [sources[0]], "Collection sort changed the file list or paste batch")
         try captureDrawer("collection")
@@ -604,7 +604,7 @@ func checkFileDrawer(settings: PreferencesModel, favorites: FavoriteLocationsMod
             throw failure("Missing native collection drag handle")
         }
         guard let snapshot = await model.prepareCollectionDrag() else { throw failure("Could not authorize collection drag") }
-        model.sortCollection(.added)
+        model.collectionSort = .added
         let writers = FileDrawerCollectionSource.dragItems(for: snapshot, at: .zero)
         try require(model.dragging && model.collection.items.map(\.id) == byName &&
                     writers.compactMap { $0.item as? URL } == byName,

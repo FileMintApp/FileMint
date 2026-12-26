@@ -93,7 +93,7 @@ struct FileDrawerCollectionBar: View {
         case .kind: kind
         }
         return Menu {
-            Picker(title, selection: Binding(get: { model.collection.sort }, set: model.sortCollection)) {
+            Picker(title, selection: $model.collectionSort) {
                 Text(added).tag(FileDrawerCollectionSort.added)
                 Text(name).tag(FileDrawerCollectionSort.name)
                 Text(kind).tag(FileDrawerCollectionSort.kind)

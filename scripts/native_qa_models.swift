@@ -97,7 +97,7 @@ func checkBackgroundDrawer(settings: PreferencesModel, favorites: FavoriteLocati
     let boardVersion = board.changeCount
     drawer.copySelection(move: false)
     try await collect(2)
-    drawer.sortCollection(.kind)
+    drawer.collectionSort = .kind
     drawer.query = ""
     drawer.navigate(inbox)
     try await wait("Second source did not open") { ready(in: inbox) }
@@ -105,13 +105,13 @@ func checkBackgroundDrawer(settings: PreferencesModel, favorites: FavoriteLocati
     try await collect(4)
     try require(drawer.collection.items.map(\.id) == [zulu, report2, report10, alpha],
                 "New entries ignored the chosen kind order")
-    drawer.sortCollection(.added)
+    drawer.collectionSort = .added
     try require(drawer.collection.items.map(\.id) == [report2, report10, alpha, zulu],
                 "Restoring collection order changed captures")
-    drawer.sortCollection(.name)
+    drawer.collectionSort = .name
     let byName = [alpha, report2, report10, zulu]
     guard let drag = await drawer.prepareCollectionDrag() else { throw failure("Collection validation failed") }
-    drawer.sortCollection(.added)
+    drawer.collectionSort = .added
     try require(drag.items.map(\.id) == byName && drawer.collection.items.map(\.id) == byName &&
                 drawer.collection.sort == .name && drawer.transfer?.items.map(\.url) == [report2, report10],
                 "Collection handoff changed order or the independent paste batch")
