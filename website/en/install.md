@@ -43,7 +43,7 @@ Both installation methods require you to enable the Finder extension.
 
 [Follow the setup steps](./guide#complete-the-first-time-setup) · [See the Finder menu](./new-file)
 
-You can try document templates and clipboard actions directly in the app. Importing a Word or Excel document stores an independent copy on your Mac. After copying a screenshot, choose **Paste Image as File…** to read it, review the preview and click **Create** to save a PNG. [See files and templates](./guide#create-a-file-where-you-are).
+You can try document templates and clipboard actions directly in the app. Importing a Word or Excel document stores an independent copy on your Mac. After copying a screenshot, choose **Paste Image as File…** to read it. Choose PNG or JPEG, review the preview and click **Create**. [See files and templates](./guide#create-a-file-where-you-are).
 
 ## Later updates
 

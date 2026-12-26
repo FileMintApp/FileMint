@@ -3,6 +3,21 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## Finder workflows and quiet native checks — 2026-12-26
+
+On the 1.1.0 worktree based on `5bd0616` (arm64 macOS 27.3.1, Xcode 27.2),
+the signed Design QA host ran with activation prohibited. It verified filters,
+selected identities, ordered collection handoff, copy collisions, private
+clipboard image creation and stale Quick Search requests, then confirmed it
+had no visible windows or key window (`run.k6or4728`). Run `run.e1d6h4ho`
+also verified selection after cancelling a move and clearing a stale result
+when a search has no matches. Earlier checks of
+the same changes included successful native rename and creation runs, and
+failed foreground keyboard scenarios for the drawer and Quick Search.
+Those focus checks remain separate from the background result. Alternate
+display placement was tested with synthetic geometry only. See the
+[release record](tasks/release-1.1.0.md) for details and limitations.
+
 ## Image export limits, presets and retry — 2026-12-25
 
 On arm64 macOS 27.3.1 with Xcode 27.2, `make verify-native-affected` passed

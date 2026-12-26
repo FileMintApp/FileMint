@@ -10,7 +10,8 @@ sharing service only when you explicitly choose it.
   New File from Clipboard or Paste Image as File. The text creation action reads
   one plain-text item when explicitly chosen and uses it to prefill a draft;
   only Create writes it to a file. Copy Names and Copy Paths write to the
-  clipboard only after you explicitly choose either Finder menu action. The
+  clipboard only after you explicitly choose either Finder menu action. Path
+  formatting produces text only. FileMint never executes the copied arguments. The
   clipboard is never watched or saved as a history.
 - Open with App passes selected items or Finder's captured, authorized directory
   to a local app you configured. It does not change default file associations;
@@ -20,8 +21,9 @@ sharing service only when you explicitly choose it.
   It validates complete text or a supported RTF subset before publishing the
   clipboard; failures and cancellation do not publish partial results. Content
   is not logged, cached or uploaded. Another copy supersedes pending publication.
-- Quick Search matches the existing configured actions, templates, favorites and
-  settings locally, without crawling folders. Query and selection restoration
+- Quick Search matches actions, templates, favorites and settings locally,
+  without crawling folders. Searching for an image tool reads no images. You
+  choose input files explicitly in the system picker. Query and selection restoration
   stays in memory for the current app session. The optional global shortcut
   registers only its configured key combination with macOS while FileMint runs;
   it does not record unrelated keys or require Input Monitoring or Accessibility.
@@ -35,6 +37,9 @@ sharing service only when you explicitly choose it.
   after Copy Text, and writes a TXT file only after Save. Original images are
   preserved; owned temporary output is cleaned up on completion or cancellation.
   Cloud placeholders must be downloaded by the user before processing.
+- Personal image export presets store names and settings locally. They exclude
+  source files, destinations and access grants. Retry information is released
+  when you close the tool.
 - Preferences contain enabled file types, custom template content, language,
   login/menu bar choices, automatic-update preference and last check attempt time,
   file-tool switches, menu placement, deletion-confirmation choice, folder paths and security-scoped bookmarks needed to remember

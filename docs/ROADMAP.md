@@ -2,6 +2,12 @@
 
 [中文 README](../README.zh-CN.md#项目目录与模板) 和 [English README](../README.md#project-folders-and-templates) 记录开发版能力，官网复用相应的 `roadmap` 区域。新计划、开发版和公开下载分开标识。更新公开内容后运行 `SITE_BASE=/FileMint/ pnpm run site:build`。
 
+## 1.1.0 素材整理与交付
+
+先在 FileDraw 筛选和排序，再从快捷搜索调用本地图片工具。批量改名可以移除不同的等长前缀。Finder 路径支持终端参数或文件 URL，剪贴板图片可保存为 PNG 或 JPEG。
+
+下一步优先验证收集区直接批处理的需求和授权边界，再评估选中文件名复用和 PDF 按页导出。见[竞品依据与取舍](research/2026-12-26-finder-to-delivery.md)和[本版验证](tasks/release-1.1.0.md)。
+
 ## 开发版创建流程
 
 以下四项已在源码中实现。具体环境、自动化结果和未覆盖边界见[本次验收记录](tasks/2026-12-12-readme-goals.md#evidence)。发布前仍需核对安装版 Finder 和外部文件夹授权。

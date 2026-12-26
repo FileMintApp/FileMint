@@ -60,7 +60,7 @@
 
 **在 Mac 上开启。** 文件抽屉默认关闭。在 **扩展功能 → 文件抽屉** 开启后，保持 FileMint 运行，按 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>D</kbd>（Control + Option + D）唤出抽屉。选一个文件夹，按系统提示授权。屏幕的四条边、四个角都能放置抽屉。
 
-找到想要的照片后，可以[直接拖到「预览」图标上打开][drawer-drag]，也可以拖进已打开的 App 窗口。无需先加入收集区。
+在搜索框输入 [`海岸 ext:jpg`](https://filemintapp.github.io/FileMint/guide.html#drawer-filters)，只看文件名含「海岸」的 JPG。找到照片后，可以[直接拖到「预览」图标上打开][drawer-drag]，也可以拖进已打开的 App 窗口。
 
 **在浏览器里体验。** [打开交互演示](https://filemintapp.github.io/FileMint/filedraw-demo.html)，换个位置拉开抽屉，试试筛选和预览。网页只使用示例文件，不访问你 Mac 上的文件和剪贴板。
 
@@ -86,7 +86,7 @@ brew install --cask filemintapp/tap/filemint
   <a href="website/public/images/current/search-zh.webp"><img src="website/public/images/current/search-zh.webp" width="580" alt="快捷搜索中输入「项目」，结果包含一个模板和两份收藏的文件"></a>
 </p>
 
-在 FileMint 中按 <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd>，可以找新建操作、已启用的模板、常用文件与文件夹，以及设置页。想在其他 App 里随时搜索，可到 **通用 → 快捷搜索** 开启全局快捷键。它默认关闭，建议组合为 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>K</kbd>，也可以自行录制，在 FileMint 运行时生效。
+在 FileMint 中按 <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd>，可以找新建操作、模板、常用位置和设置。搜 [`OCR` 或「压缩图片」](https://filemintapp.github.io/FileMint/guide.html#image-actions)，按回车直接选图。想在其他 App 里随时搜索，可到 **通用 → 快捷搜索** 开启全局快捷键。它默认关闭，建议组合为 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>K</kbd>，也可以自行录制，在 FileMint 运行时生效。
 
 [快捷搜索指南](https://filemintapp.github.io/FileMint/guide.html#用快捷搜索找到操作、模板和设置) &nbsp; · &nbsp; [在 macOS 13.3 及以上使用快捷指令或 Raycast](docs/SHORTCUTS_AND_LAUNCHERS.zh-CN.md)
 
@@ -110,7 +110,7 @@ brew install --cask filemintapp/tap/filemint
 
 - **沿用熟悉的格式。** 在「模板与类型」保存常用小标题，或者导入 Word 文档、Excel 工作簿。每次新建都得到独立副本。可以为每种格式指定默认模板，也可以用 `.filemint-templates` 模板包分享。
 - **先写几行再保存。** 在 Finder 或 FileMint 中选择「新建文件…」，填写名称、保存位置和正文。按 <kbd>⌘</kbd> <kbd>↩</kbd> 创建，按 <kbd>Esc</kbd> 取消。还可以指定创建后用哪个 App 打开。
-- **把剪贴板内容存成文件。** 拷贝文字后，选「从剪贴板新建…」继续编辑。拷贝截图后，选「图片粘贴为文件…」预览，再保存为 PNG。
+- **把剪贴板内容存成文件。** 拷贝文字后，选「从剪贴板新建…」继续编辑。拷贝截图后，选「图片粘贴为文件…」预览，再保存为保留透明度的 PNG 或白底 JPEG。
 
 [Finder 右键新建文件](https://filemintapp.github.io/FileMint/new-file.html) &nbsp; · &nbsp; [复用 Word 与 Excel 模板](https://filemintapp.github.io/FileMint/guide.html#create-word-excel-in-finder)
 
@@ -128,9 +128,11 @@ brew install --cask filemintapp/tap/filemint
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
+| 把路径粘贴到终端 | 在[路径格式](https://filemintapp.github.io/FileMint/guide.html#copy-paths)选择「终端参数」。用 Finder 拷贝多个路径时，每个路径会单独加引号。也可选择完整路径或文件 URL。 |
 | 拷贝整份文本 | [拷贝文件内容](https://filemintapp.github.io/FileMint/guide.html#拷贝文件内容)一次读取一个本地文本文件，源文件和解码后的文本各限 8 MiB。 |
 | 在终端打开目录 | 在[使用 App 打开](https://filemintapp.github.io/FileMint/guide.html#用自己的-app-打开项目或当前文件夹)中添加终端或编辑器。在 Finder 文件夹空白处或选中项目上点右键，就能交给它打开。 |
 | 处理要分享的图片 | [资源工具](https://filemintapp.github.io/FileMint/guide.html#处理图片与提取文字)支持转换格式、压缩、缩放、拼接、生成图标、OCR 提取文字和移除隐私元数据。原图会保留。 |
+| 上传限制为每张 500 KB | 在压缩图片中选[指定大小 JPEG](https://filemintapp.github.io/FileMint/guide.html#jpeg-limit)，设置上限和最低画质。常用参数可以存为预设，整批处理后可只重试未完成项。 |
 
 「批量重命名」「文件信息」和「拷贝文件内容」默认关闭，在 **扩展功能 → 文件（夹）工具** 中按需开启。图片工具可以在 FileMint 里直接使用，也可以单独开启 Finder 菜单。
 
@@ -140,8 +142,8 @@ brew install --cask filemintapp/tap/filemint
 
 <!-- #region preview -->
 - [**从 FileDraw 直接拖出**][drawer-drag] 把文件或文件夹拖到 App 图标或已打开的窗口。多选后拖动任一选中项即可一起拖出。接收 App 决定如何打开、预览或导入。
-- [**跨文件夹收集**][drawer-collection] 在 FileDraw 中选中素材，按 ⇧⌘S 加入收集区。把整组拖到 Finder，或在目标目录选「拷贝到此处」。关闭抽屉即清空收集区，原件保留。
-- [**复用重命名预设**][rename-presets] 把编号规则和排序存成预设。下次选中一批照片，载入预设，核对 `海岸-001.jpg` 等新名称后再确认。
+- [**跨文件夹收集**][drawer-collection] 在 FileDraw 中按 ⇧⌘S 收集素材。按添加顺序、名称或类型排好，整组拖到 Finder，或在目标目录选「拷贝到此处」。关闭抽屉即清空收集区，原件保留。
+- [**复用重命名预设**][rename-presets] 用「移除字符」去掉开头或末尾的旧编号，再统一编号。把规则和排序存成预设，下次载入后核对新名称再确认。
 - [**一次导出多个尺寸**][resize-sets] 在「调整图片尺寸」选择「网页配图」，按 480、960、1920 像素三档长边导出副本。小图不放大，相同尺寸只导出一份。
 - [**用项目变量创建目录**][project-variables] 填一次客户名、项目名和日期，让目录名、文件名和起始文本保持一致。Word 和 Excel 文件保留模板原文。
 - [**扫描图片中的二维码**][scan-qr-code] 在「文件（夹）工具」开启扫码，右键 Finder 中的图片即可在本机识别。结果按图片分组，可逐条拷贝，链接不会自动打开。

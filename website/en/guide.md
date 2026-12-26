@@ -1,6 +1,6 @@
 ---
 title: FileMint User Guide
-description: Set up FileDraw and Finder, drag files into apps, create projects from templates, reuse rename presets, scan QR codes and export images in multiple sizes.
+description: Set up FileDraw and Finder, filter files by kind, batch rename photos, save clipboard images, extract text with Quick Search or export JPEGs under a size limit.
 pageClass: guide-page
 ---
 
@@ -57,6 +57,12 @@ Open a folder from the edge of your screen, start a document in Finder or find a
 
 Choose an edge or a corner under **File Drawer → Appearance → Screen position**. You can set width and height separately. The drawer remembers the last folder by default, or you can set a location to use each time. In the file list, ⌘⌥1, ⌘⌥2 and ⌘⌥3 switch between icons, list and compact list.
 
+### Filter by kind or extension {#drawer-filters}
+
+In FileDraw on Mac, press ⌘F and open the filter menu in the search bar. Choose **Files Only**, **Folders Only** or a common extension from the open folder. **All Kinds** removes the filter and keeps your search words.
+
+Type `coast ext:pdf` to see PDFs with “coast” in their names. Try `coast kind:folder` for folders or `coast kind:file` for files. The extension matches the final part of a filename, so `ext:gz` finds `Archive.tar.gz`. Search stays within the current list.
+
 ### Drag directly from FileDraw into an app {#drawer-drag}
 
 <p class="doc-tip">Available in FileDraw on Mac only</p>
@@ -77,8 +83,9 @@ You can drag locally available regular files and folders into other apps. An ali
 <p class="doc-tip">Available in FileDraw on Mac only. The web demo uses sample files without a collection.</p>
 
 1. In the file list, select items and press ⇧⌘S or choose **Add to Collection**. Visit another folder and add more. Click the count at the bottom to review names and source folders. Pin the drawer to keep it open when switching windows.
-2. To copy into Finder, open the destination folder. Grab the **Drag All** handle at the bottom of the drawer and drop it on an empty spot in the Finder window. The originals and the collection stay in place.
-3. To copy within the drawer, browse to another folder and choose **Copy Here** (two documents in narrow drawers). Resolve duplicate names, occupied destinations or changed sources before copying. Completed copies leave the collection. Unfinished items stay available.
+2. Use **Sort Collection** at the bottom to sort by **Name** or **Kind (extension)**, or return to the default **Order Added**. Drag All and Copy Here use the collection order. The file list keeps its own sort order.
+3. To copy into Finder, open the destination folder. Grab the **Drag All** handle at the bottom of the drawer and drop it on an empty spot in the Finder window. The originals and the collection stay in place.
+4. To copy within the drawer, browse to another folder and choose **Copy Here** (two documents in narrow drawers). Resolve duplicate names, occupied destinations or changed sources before copying. Completed copies leave the collection. Unfinished items stay available.
 
 Collect up to 100 available local files or ordinary folders. Repeated additions count once. Links, aliases, packages and undownloaded items are excluded. Closing the drawer clears the collection. Removing items or clearing the collection leaves the originals untouched.
 
@@ -132,9 +139,13 @@ Choose **New File → New File…** and enter the full name, such as `Project Br
 
 Copy a passage of plain text, then choose **New File from Clipboard…** in Finder, the menu bar or the app. FileMint reads the text once and fills in a draft. Review the name and content, then click **Create**. This action takes one nonempty plain-text item. For copied file references, use Finder’s own Paste command.
 
-### Save a clipboard image as PNG
+<div id="save-a-clipboard-image-as-png" aria-hidden="true"></div>
 
-Copy a screenshot or bitmap image, then choose **Paste Image as File…** from the sidebar creation menu or Finder’s **New File** menu. Check the preview, name and destination, then click **Create**. A number is added if the name is taken. Cancelling discards the preview.
+### Save a clipboard image as PNG or JPEG {#clipboard-image}
+
+1. Copy a screenshot or bitmap, then choose **Paste Image as File…** from the sidebar creation menu or Finder’s **New File** menu. Copy the image itself. Copying a file in Finder puts a file reference on the clipboard.
+2. Check the preview and pixel dimensions. **PNG** is the default and keeps transparency. Choosing **JPEG** under **Format** fills transparent areas with white and changes the suffix to `.jpg`. Typing a filename ending in `.png`, `.jpg` or `.jpeg` also selects that format.
+3. Check the destination and click **Create**. FileMint adds a number if the name is taken. Switching formats keeps the original capture. Cancelling saves nothing. For an upload with a size limit, you can then [export a smaller JPEG](#jpeg-limit).
 
 ### Save reusable templates
 
@@ -227,6 +238,12 @@ In FileMint, press <span class="doc-chord"><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>K<
 
 Open Quick Search from the top of the settings sidebar. Search for “filename rules” to find Templates & Types or “scan QR code” to find File & Folder Tools. To [scan a QR code](#scan-qr-code), select images in Finder.
 
+### Open image tools from Quick Search {#image-actions}
+
+Press ⌘⇧K and type `OCR` for **Extract Text…** or `ICNS` for **Generate Icons…**. With the search field empty, press ⌘2 for **Actions** to browse all seven [image tools](#process-images-and-extract-text). These work even when their Finder menu is off.
+
+Press Return to choose local images. Cancelling the picker keeps your query and selection. Searching for `EXIF` finds **Remove Private Metadata…**. Check the selected images carefully because confirming the picker starts making clean copies immediately.
+
 ### Enable the global shortcut
 
 To open Quick Search while working in another app, turn on **Enable Global Shortcut** in **General → Quick Search**. It starts off and suggests **Control + Option + K (⌃⌥K)** on first use. Record another combination if you prefer one or if FileMint reports a conflict. The shortcut works while FileMint is running. Press it again when the panel has focus to dismiss it.
@@ -256,6 +273,12 @@ Go to **Extensions → File & Folder Tools**. Enable the master switch, then cho
   <img :src="withBase('/images/current/rename-en.webp')" width="1800" height="1279" loading="lazy" alt="Batch Rename previews seven camera filenames numbered Coast-001.jpg through Coast-007.jpg">
   <span>View full size <span aria-hidden="true">↗</span></span>
 </a>
+
+### Remove characters from the start or end of names {#remove-characters}
+
+In Batch Rename, choose **Rules → Add Rule → Remove Characters**. To turn `IMG_0032.jpg` into `0032.jpg`, set **Remove From** to **Start** and **Count** to `4`. Choosing **End** removes characters just before the extension. This rule removes the same number of characters from every name. To remove every occurrence of the exact text `IMG_`, use **Delete Text**.
+
+Each rule removes 1–4,096 characters. A combined emoji counts as one character. Adjust the rules if any name is too short or the final name body is empty. Presets remember the count and the end you chose.
 
 ### Reuse Batch Rename presets {#rename-presets}
 
@@ -295,9 +318,21 @@ Enable **Copy File Contents** and right-click one ordinary local text file to co
 
 Use JPEG, PNG, HEIC/HEIF, TIFF, BMP or static GIF images up to 64 MiB each. If the menu is missing, remove folders, aliases, links and other formats from the selection. If no code is found, try a sharper image that shows the entire code.
 
+### Copy paths, terminal arguments or file URLs {#copy-paths}
+
+In **File & Folder Tools**, enable **Copy File / Folder Paths** and choose a **Path Format**. Right-click the selected items in Finder and choose the command. Right-click a folder background to copy the path of the folder itself.
+
+| Path Format | Clipboard text |
+| --- | --- |
+| Full Path (default) | One path per line with spaces intact, such as `/Users/Shared/Coast Map.pdf`. |
+| Terminal Arguments | Each path is quoted separately, with spaces between arguments. Paste after a zsh or bash command. FileMint copies only the arguments and runs no commands. |
+| File URL | One URL per line with spaces encoded as `%20`, such as `file:///Users/Shared/Coast%20Map.pdf`. |
+
+This setting applies to the Finder command. FileDraw and File Info continue to copy plain paths.
+
 ### Organize selected items
 
-- **Copy Names or Paths.** Multiple items appear one per line. Choose **Copy Paths** on a folder background to copy the current directory’s full path.
+- **Copy File / Folder Names.** Each name includes its extension and appears on a separate line.
 - **Move File / Folder.** Start with the source items, then choose **Move Selected Items Here** on the destination folder background. Resolve any name conflicts before retrying the remaining items.
 - **AirDrop or Send Alias to Desktop.** AirDrop opens the macOS share interface. A desktop alias points to the original item.
 - **Delete Permanently.** By default FileMint asks for confirmation. The action bypasses Trash and cannot be undone. Deleting a symbolic link removes the link itself.
@@ -308,7 +343,7 @@ After enabling **Toggle Hidden Files**, choose it on a Finder folder background 
 
 ## Process images and extract text
 
-Open **Extensions → Resource Tools → Use Tools**. Choose an action and pick local images. To start from a Finder selection instead, enable the Finder menu on the same page and choose the actions you want. This integration starts off.
+Choose an action in **Extensions → Resource Tools → Use Tools** or [Quick Search](#image-actions), then pick local images. To work with a Finder selection, enable the Finder menu in Resource Tools and choose the actions you want. This integration starts off.
 
 <a class="doc-shot" :href="withBase('/images/current/resource-en.webp')" target="_blank" rel="noopener noreferrer">
   <img :src="withBase('/images/current/resource-en.webp')" width="1800" height="1315" loading="lazy" alt="Resize Image previews a coastal photo beside the PNG output format, 1920-pixel longest edge and destination">
@@ -317,17 +352,35 @@ Open **Extensions → Resource Tools → Use Tools**. Choose an action and pick 
 
 To convert, compress or resize, review the image, parameters and output location before saving the new file. You can also generate icons or stitch two or more images. After extracting text with OCR, edit the result in the window, then copy it or save it as TXT. The original images are kept.
 
+### Keep each JPEG under a file size limit {#jpeg-limit}
+
+1. Open **Compress Image…** and select **Limit JPEG size**. For a form that accepts up to 500 KB per image, set **Per image (KB)** to `500`. Enter a whole number from 1 to 65,536. One KB equals 1,000 bytes.
+2. Set **Minimum quality** from 10% to 100%. To reduce dimensions, enter an optional maximum edge of 1–16,384 pixels. Smaller images stay at their original size. All copies use JPEG with white behind transparent areas.
+3. Check the destination and click **Process images**. Review each output size and the total for multiple copies. If an image still exceeds the limit at minimum quality, FileMint skips that output. Raise the limit, lower the minimum quality or reduce the longest edge, then [retry unfinished exports](#retry-exports).
+
+Choose **Original format** to keep the original format and dimensions. This mode has no size limit and the copy may be larger than the original.
+
+### Save image export presets {#image-presets}
+
+Set your options in **Compress Image…**, **Convert Image…** or **Resize Image…**. Click **Save preset…** and enter a name such as “Upload 500 KB”. Next time, choose it under **My presets** in the same tool. Check the settings and destination, then click **Process images**. Each tool stores up to 32 presets and asks before replacing a matching name. Presets keep options only. They exclude images and destinations.
+
 ### Export multiple image sizes {#resize-sets}
 
 <p class="doc-tip">Up to five sizes per image</p>
 
 In **Resource Tools**, open **Resize Image…** and select your images. Under **Size sets**, choose **Web** (480, 960, 1920 px) or **Thumbnails** (160, 320, 640 px). You can also enter 1–5 different longest edges as whole numbers from 1 to 16,384 pixels, separated by commas. Click each thumbnail to check its output sizes. Choose the format and destination, then click **Process images**.
 
-If the longest edge of `Coast.jpg` is 800 px, the Web set with PNG selected produces just `Coast-480px.png` and `Coast-800px.png`. FileMint avoids enlargement and combines matching sizes. If processing stops, check the completed copies in Finder before exporting any missing sizes.
+If the longest edge of `Coast.jpg` is 800 px, the Web set with PNG selected produces just `Coast-480px.png` and `Coast-800px.png`. FileMint avoids enlargement and combines matching sizes.
+
+### Retry only unfinished exports {#retry-exports}
+
+Compression, conversion and resizing can continue past individual image failures. Keep the results window open, review the failed items and click **Retry failed** or **Retry unfinished**. To change settings first, choose **Adjust before retry**. Completed copies stay in place.
+
+When only some sizes of an image have been exported, FileMint locks the export settings and retries only the missing sizes. Use **Choose folder…** to change the output location.
 
 ### Remove private image metadata
 
-Choose downloaded JPEG, PNG, TIFF or supported single-image HEIC files and run **Remove Private Metadata**. Choosing the Finder command starts the job immediately. After a readback check succeeds, FileMint writes a separate `-clean` copy. It strips location, capture time, camera identifiers, IPTC and XMP metadata. Check for personal information in filenames and visible pixels separately. Re-encoding can also change file size or color.
+Choose downloaded JPEG, PNG, TIFF or supported single-image HEIC files and run **Remove Private Metadata…**. Processing starts immediately when you choose the Finder command or confirm the image picker in the app or Quick Search. After a readback check succeeds, FileMint writes a separate `-clean` copy. It strips location, capture time, camera identifiers, IPTC and XMP metadata. Check for personal information in filenames and visible pixels separately. Re-encoding can also change file size or color.
 
 ## Appearance and updates
 
@@ -346,6 +399,12 @@ Keep the panel open while you resolve the issue. Cancelling an authorization pro
 | Access restored but writing denied | Check **Sharing & Permissions** in Finder’s Get Info window and review system privacy settings. |
 | Volume read-only, full or over quota | Choose a writable disk or free space and retry. |
 | Name taken or path too long | Rename the file or shorten the path. If FileMint preserved an earlier file, inspect the recovery location first. |
+
+### Create files on an SMB share {#smb}
+
+Connect to the share in Finder. To use the context menu, add your working folder manually in **Finder & Folders**. On some SMB servers, a new file can appear while it is still being copied. Wait for FileMint to finish before using it.
+
+If you lose the connection or see “The new file could not be verified”, check the destination for an incomplete file before retrying. If the volume cannot complete the operation safely, use a local folder or another disk.
 
 ### Other common issues
 

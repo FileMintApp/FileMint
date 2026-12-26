@@ -1,6 +1,72 @@
 <!-- Future releases after 0.8.0 use docs/RELEASE_NOTES_TEMPLATE.md.
 Keep released entries unchanged; add the next version only during release preparation. -->
 
+# FileMint 1.1.0
+
+## 更新摘要
+
+从挑选文件到交付图片，少切换几个窗口。
+
+- 在 FileDraw 按扩展名筛选文件，把不同目录的素材收集起来，排好顺序再一起拖出。
+- 用快捷搜索打开七项图片工具。导出 JPEG 时可以设置每张的大小上限、保存预设，只重试未完成的项目。
+- 剪贴板图片可存成透明 PNG 或白底 JPEG。批量改名时可从开头或末尾移除指定数量的字符。
+- 在 Finder 拷贝路径时，可选完整路径、终端参数或文件 URL。改进了在部分 SMB 共享目录中新建文件的兼容性。
+
+## 开始使用
+
+- 在 FileMint 中按 **⇧⌘K**，输入 `OCR` 或「压缩图片」，按回车选图。空白搜索按 **⌘2** 可浏览所有动作。无需启用 Finder 的资源工具菜单。
+- 在 **扩展功能 → 文件抽屉** 启用 FileDraw，默认按 **⌃⌥D** 打开。试试搜索 `报告 ext:pdf`。选中素材后按 **⇧⌘S** 加入收集区。
+- 右键操作需要启用 Finder 扩展，并把工作目录加入菜单范围。在 **扩展功能 → 文件（夹）工具** 开启工具，按需启用「批量重命名」，或在「拷贝文件（夹）路径」下选择路径格式。
+
+## 详细改进
+
+- **文件抽屉** 的筛选菜单列出当前目录的常见扩展名，也可输入 `类型:文件夹` 或 `扩展名:jpg`。收集区独立按添加顺序、名称或类型排列，整组拖出和「拷贝到此处」沿用这一顺序。接收应用可能另行排序。
+- **压缩图片 → 指定大小 JPEG** 可设置每张上限、最低画质和可选的最长边。500 KB 表示 500,000 字节。透明区域会变白。达不到上限时提示原因，保留原图。压缩、转换和调整尺寸都能保存个人预设，在当前窗口只重试未完成项。
+- **快捷搜索** 在取消选图后保留查询。选择「移除隐私元数据」并确认选图会立即生成清理后的副本。其他图片工具先打开处理窗口。
+- **图片粘贴为文件…** 默认 PNG，切换到 JPEG 时预览白底并更新后缀。切换格式沿用最初的图片，点击「创建」才写文件。
+- **批量重命名 → 移除字符** 可去掉长度相同、内容不同的编号，保留受保护的扩展名。名称过短时预览会标明问题，规则可存入预设。
+- **路径格式** 默认仍是完整路径。终端参数适用于 zsh 和 bash，逐个路径加引号。文件 URL 每行一个。只改变 Finder 拷贝的文字。
+- 在不支持独占改名或硬链接的部分 **SMB 共享目录**，新文件可以直接以独占方式创建，保留同名文件。写入期间文件可能提前可见。若写入中断且无法安全清理，会提示检查未完成的文件。
+
+## 升级须知
+
+- 适用于搭载 Apple M 系列芯片、运行 macOS 13.0 或更新版本的 Mac。快捷指令与启动器要求 macOS 13.3 或更新版本。支持 Intel Mac 的最后一个版本为 0.5.10。
+- 从 1.0.1 升级时，先保存草稿并完成文件操作，再打开 **关于 → 检查更新… → 更新并重启**。保留偏好、模板和已保存的目录授权。macOS 可能要求重新启用 Finder 扩展或确认授权。
+- 旧模板中的文件名变量仍需手动勾选「展开变量」。外接磁盘自动菜单和二维码扫描默认关闭。
+- 使用 0.5.7、0.5.8 或不支持应用内安装的旧版时，请手动安装一次。使用 0.3.0–0.5.0 时，请用浏览器重新下载 DMG。[旧版升级与校验说明](https://github.com/FileMintApp/FileMint/blob/main/docs/INSTALL.md)
+
+## Highlights
+
+Pick files, put them in order and prepare images for delivery with fewer trips between windows.
+
+- Filter by extension in FileDraw. Collect items across folders, sort them and drag them out together.
+- Open seven image tools from Quick Search. Set a size limit per JPEG, save export presets and retry only unfinished items.
+- Save clipboard images as transparent PNGs or white-backed JPEGs. Trim a fixed number of characters from either end of a batch of names.
+- Copy full paths, terminal arguments or file URLs in Finder. File creation now works on more SMB shares.
+
+## Getting started
+
+- In FileMint, press **⇧⌘K**, type `OCR` or `Compress Image` and press Return to choose images. Press **⌘2** with an empty query to browse all actions. The Finder Resource Tools menu can stay off.
+- Enable **Extensions → File Drawer** and press **⌃⌥D** by default. Try `report ext:pdf`. Select files and press **⇧⌘S** to add them to the collection.
+- For Finder commands, enable the Finder extension and include your working folder in its menu locations. Turn on **Extensions → File & Folder Tools**. Enable **Batch Rename** or choose a path format under **Copy File / Folder Paths**.
+
+## Details
+
+- **FileDraw** suggests common extensions from the open folder. You can also type `kind:folder` or `ext:jpg`. Sort the collection independently by order added, name or kind. Drag All and Copy Here use that order. Receiving apps may reorder items.
+- **Compress Image → Limit JPEG size** accepts a per-image cap, minimum quality and an optional maximum edge. A 500 KB cap means 500,000 bytes. Transparent areas turn white. If a file cannot fit, you get an explanation and the original stays intact. Compress, Convert and Resize support personal presets and selective retry in the open window.
+- **Quick Search** retains your query when you cancel image selection. Confirming your selection for Remove Private Metadata immediately starts creating clean copies. Other tools open their panels first.
+- **Paste Image as File…** starts with PNG. Choosing JPEG updates the suffix and shows transparent areas on white. Switching formats uses the original capture. Only Create writes a file.
+- **Batch Rename → Remove Characters** can strip different prefixes or endings of the same length while protecting extensions. The preview flags short names. You can save the rule in a preset.
+- **Path Format** defaults to Full Path. Terminal Arguments quotes each path separately for zsh and bash. File URL returns one URL per line. This preference applies only to Finder’s Copy Paths command.
+- On **SMB shares** without exclusive rename or hard links, FileMint can create new files with exclusive access while preserving existing names. A new file may be visible during writing. If a write fails and cleanup is unsafe, FileMint warns you about the incomplete file.
+
+## Before you update
+
+- FileMint supports Apple M-series Macs running macOS 13.0 or later. Shortcuts and Launchers require macOS 13.3 or later. The last release for Intel Macs was 0.5.10.
+- To update from 1.0.1, save drafts and finish file operations, then choose **About → Check for Updates… → Update and Restart**. Preferences, templates and saved folder access carry over. macOS may ask you to enable the Finder extension or grant access again.
+- Existing templates keep literal filenames until you enable **Use variables**. Automatic external disk menus and QR scanning remain off by default.
+- If you use 0.5.7, 0.5.8 or an older version without in-app installation, install this release manually once. For 0.3.0–0.5.0, download a fresh DMG in your browser. [Legacy upgrade paths and checksum instructions](https://github.com/FileMintApp/FileMint/blob/main/docs/INSTALL.md)
+
 # FileMint 1.0.1
 
 ## 更新摘要

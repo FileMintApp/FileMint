@@ -1,6 +1,6 @@
 ---
 title: Create a new file from Finder’s right-click menu
-description: Add a New File menu to Finder on your Mac. Create TXT, Markdown, Word and Excel files in the current folder with FileMint’s native Finder extension.
+description: Add a New File menu to Finder on your Mac. Create TXT, Markdown, Word and Excel files, or save a copied screenshot as PNG or JPEG in the current folder.
 pageClass: new-file-page
 aside: false
 ---
@@ -48,6 +48,15 @@ Right-click the background of a Finder folder and pick TXT, Markdown, Word or Ex
 To set the name and write the first few lines, choose **New File…** and fill in the draft. Press <span class="doc-chord"><kbd>⌘</kbd> <kbd>↩</kbd></span> to create the file or <kbd>Esc</kbd> to discard the draft.
 
 [Set up Finder](./guide#complete-the-first-time-setup) · [Make a reusable template](./guide#save-reusable-templates)
+
+Working on a NAS? Connect to the share in Finder, then add the menu location manually. [See tips for SMB shares](./guide#smb).
+
+## Save clipboard contents in the current folder
+
+- **Text.** Copy a passage, then right-click in Finder and choose **New File → New File from Clipboard…**. Choose a text format such as `.md`, review the draft and click **Create**.
+- **Screenshot.** Copy a screenshot and choose **New File → Paste Image as File…**. PNG keeps transparency by default. JPEG fills transparent areas with white. Review the dimensions, name and location, then click **Create**.
+
+[Save a clipboard image](./guide#clipboard-image) · [Export a JPEG under a size limit](./guide#jpeg-limit)
 
 ## Start from a Word or Excel template
 

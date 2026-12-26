@@ -19,7 +19,7 @@ function capture(name: string, width: number, height: number, zh: string, en: st
 const workspaces = computed(() => ({
   drawer: {
     label: 'FileDraw', name: t('FileDraw 文件抽屉', 'FileDraw for macOS'), icon: 'drawer',
-    text: t('从屏幕边缘拉开项目文件夹，按空格预览照片，拷贝路径，接着写文档。', 'Bring a project folder to the edge of your screen with FileDraw. Preview a photo, copy its path and keep writing in the same app.'),
+    text: t('从屏幕边缘打开项目文件夹。输入「海岸 ext:jpg」筛选照片，按空格预览，或把不同文件夹里的素材收集起来，排好顺序一起拖出。', 'Open a project folder at the edge of your screen. Type “coast ext:jpg” to filter photos and press Space to preview. Collect files across folders, sort them and drag them out together.'),
     photo: capture('drawer', 1312, 1136, 'FileDraw 的位置侧栏、当前目录和文件列表', 'FileDraw with its locations sidebar, current folder and file list'),
     link: drawerGuide.value
   },
@@ -37,7 +37,7 @@ const workspaces = computed(() => ({
   },
   images: {
     label: t('图片工具', 'Images'), name: t('资源工具 · 调整尺寸', 'Resource Tools · Resize Image'), icon: 'image',
-    text: t('在本机预览图片，调整输出参数，再保存一份副本。也可以拼接多张图，或用 OCR 提取照片里的文字。', 'Preview an image on your Mac, adjust its output settings and save a separate copy. Stitch several images together or extract text from a photo with OCR.'),
+    text: t('一次导出多个尺寸，或在压缩时为每张 JPEG 设置大小上限。把常用参数存成预设，下次选好图片就能用。原图保留。', 'Export several sizes at once or set a KB limit for each JPEG in Compress Image. Save your settings as a preset for the next batch. Your originals stay intact.'),
     photo: capture('resource', 1800, 1315, '调整图片尺寸窗口中的海岸照片预览、尺寸参数与输出位置', 'Resize Image with a coastal photograph, size controls and output destination'),
     link: guide('处理图片与提取文字', 'process-images-and-extract-text')
   },
@@ -49,7 +49,7 @@ const workspaces = computed(() => ({
   },
   search: {
     label: t('快捷搜索', 'Quick Search'), name: t('快捷搜索', 'Quick Search'), icon: 'search',
-    text: t('搜索新建操作、已启用的模板、常用位置和设置。在「通用」开启可自定义的 ⌃⌥K 后，从其他 App 也能唤出搜索。', 'Find a creation action, enabled template, favorite or setting. Enable the customizable ⌃⌥K shortcut in General to open search from another app.'),
+    text: t('搜索新建操作、图片工具、已启用的模板、常用位置和设置。在「通用」开启可自定义的 ⌃⌥K 后，从其他 App 也能唤出搜索。', 'Find a creation action, image tool, enabled template, favorite or setting. Enable the customizable ⌃⌥K shortcut in General to open search from another app.'),
     photo: capture('search', 1360, 1000, '快捷搜索的输入框、类别和结果列表', 'Quick Search with its search field, categories and results'),
     link: searchGuide.value
   }
@@ -89,7 +89,7 @@ const tools = computed(() => [
   {
     title: t('批量重命名', 'Batch Rename'), link: guide('批量重命名', 'batch-rename'),
     photo: capture('rename', 1800, 1279, '批量重命名窗口并排显示原名和预览的新名称', 'Batch Rename showing original and proposed names side by side'),
-    text: t('给同一文件夹中的文件编号，逐行核对新旧名称。扩展名受保护，遇到冲突会停止。需要时可预览并撤销最近一次成功的改名。', 'Number a batch in one folder and compare the old and new names side by side. Extensions stay protected and conflicts block the rename. Preview and undo the last successful batch when needed.'),
+    text: t('从开头或末尾移除旧编号，再统一编号。逐行核对新旧名称，保留扩展名。遇到冲突会停止，最近一次成功的批量改名可以撤销。', 'Strip old numbers from either end of each name, then renumber the batch. Review names side by side. Extensions stay protected, conflicts block the rename and you can undo the last successful batch.'),
     scope: t('本地可写 APFS · 2–1,000 个项目', 'Local writable APFS · 2–1,000 items')
   },
   {
@@ -100,7 +100,7 @@ const tools = computed(() => [
   }
 ])
 const actions = computed(() => [
-  { icon: 'file', title: t('新建与模板', 'Creation & templates'), text: t('从文本或 Office 模板开始，也能把剪贴板里的文字或图片存成文件。', 'Start with a text or Office template, or save copied text or an image as a file.'), link: workspaces.value.create.link },
+  { icon: 'file', title: t('新建与模板', 'Creation & templates'), text: t('从文本或 Office 模板开始，也能把剪贴板里的文字存成文件，或把截图存成 PNG、JPEG。', 'Start with a text or Office template, save copied text to a file or turn a screenshot into a PNG or JPEG.'), link: workspaces.value.create.link },
   { icon: 'copy', title: t('拷贝文件内容', 'Copy File Contents'), text: t('按需开启后，右键即可拷贝完整的受支持文本。源文件与解码后的文本各限 8 MiB。', 'Enable this tool to copy a supported text file from Finder. The source and decoded text are each limited to 8 MiB.'), link: guide('拷贝文件内容', 'copy-file-contents') },
   { id: 'resources', icon: 'image', title: t('图片与 OCR', 'Images & OCR'), text: t('转换、压缩、缩放、生成图标、拼接、识别文字，或清理隐私元数据。', 'Convert, compress, resize, generate icons, stitch, recognize text or remove private metadata.'), link: workspaces.value.images.link },
   { icon: 'star', title: t('常用位置', 'Favorite Locations'), text: t('收藏项目文件夹或常用文件，在 Finder 或快捷搜索中再次找到它们。', 'Save project folders and frequently used files, then find them from Finder or Quick Search.'), link: guide('保存和查找常用文件-夹', 'save-and-find-favorite-locations') },
@@ -260,7 +260,7 @@ const productIcon = withBase('/apple-touch-icon.png')
         <div class="chapter-copy">
           <p class="overline"><AppIcon name="search" />{{ t('快捷搜索', 'Quick Search') }}</p>
           <h2>{{ t('下一份草稿，', 'A few keys') }}<br><em>{{ t('从键盘开始。', 'to a new draft.') }}</em></h2>
-          <p>{{ t('输入模板名，用方向键选中结果，按回车进入草稿。快捷搜索也能找到新建操作、常用位置和设置页。', 'Type a template name, select it with the arrow keys and press Return to open a draft. You can also find creation actions, saved favorites and settings pages.') }}</p>
+          <p>{{ t('输入模板名，用方向键选中结果，按回车进入草稿。要提取截图里的文字，输入 OCR，按回车选图即可。', 'Type a template name, select it with the arrow keys and press Return to open a draft. To extract text from a screenshot, type OCR and press Return to choose an image.') }}</p>
           <div class="keycaps" role="img" aria-label="Control + Option + K"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>K</kbd></div>
           <p class="shortcut-note">{{ t('全局快捷键默认关闭，可在「通用」启用或更改。FileMint 运行时可用。', 'The global shortcut starts off. Enable or customize it in General. FileMint must be running.') }}</p>
           <a class="text-link" :href="searchGuide">{{ t('查看快捷搜索指南', 'Quick Search guide') }} ↗</a>

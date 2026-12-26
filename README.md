@@ -60,7 +60,7 @@ Follow the on-screen keys to filter Coastal Journal by `coast`, preview a photog
 
 **On your Mac**, turn on **Extensions → File Drawer**. It starts off. While FileMint is running, press <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>D</kbd> (Control–Option–D) and choose a folder. Grant access if prompted. You can place the drawer at any edge or corner.
 
-When you find the photo you want, [drag it straight onto the Preview icon][drawer-drag] to open it, or drop it into an open app window. You don’t need to add it to the collection first.
+Type [`coast ext:jpg`](https://filemintapp.github.io/FileMint/en/guide.html#drawer-filters) to see just the JPG files with “coast” in their names. [Drag a photo straight onto the Preview icon][drawer-drag] to open it, or drop it into an open app window.
 
 **In your browser**, [try the interactive demo](https://filemintapp.github.io/FileMint/en/filedraw-demo.html). Move the drawer, filter a folder or preview a file. The simulation uses sample files and leaves your Mac’s files and clipboard alone.
 
@@ -86,7 +86,7 @@ brew install --cask filemintapp/tap/filemint
   <a href="website/public/images/current/search-en.webp"><img src="website/public/images/current/search-en.webp" width="580" alt="Quick Search results for Project include a template and two saved files"></a>
 </p>
 
-Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd> in FileMint to search creation actions, enabled templates, favorites and settings. To search from other apps while FileMint is running, enable the optional global shortcut in **General → Quick Search**. It starts off. Use the suggested <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>K</kbd> or record your own combination.
+Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd> in FileMint to search creation actions, enabled templates, favorites and settings. Type [`OCR` or `Compress Image`](https://filemintapp.github.io/FileMint/en/guide.html#image-actions) and press Return to choose images. To search from other apps while FileMint is running, enable the optional global shortcut in **General → Quick Search**. It starts off. Use the suggested <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>K</kbd> or record your own combination.
 
 [Quick Search guide](https://filemintapp.github.io/FileMint/en/guide.html#find-actions-templates-and-settings-with-quick-search) &nbsp; · &nbsp; [Set up Shortcuts or Raycast on macOS 13.3+](docs/SHORTCUTS_AND_LAUNCHERS.md)
 
@@ -110,7 +110,7 @@ Create a note, number seven photos, compress a copy and extract a schedule with 
 
 - **Start with your own layout.** Save reusable headings in **Templates & Types**, or import a Word document or Excel workbook. Each new document is an independent copy. Choose a default per format and share templates as a `.filemint-templates` package.
 - **Write a few lines first.** Choose **New File…** in Finder or FileMint to edit the name, folder and text. Press <kbd>⌘</kbd> <kbd>↩</kbd> to create or <kbd>Esc</kbd> to cancel. You can also choose which app opens the new file.
-- **Start with the clipboard.** **New File from Clipboard…** opens copied text for editing. **Paste Image as File…** lets you review a screenshot and save it as a PNG.
+- **Start with the clipboard.** **New File from Clipboard…** opens copied text for editing. **Paste Image as File…** lets you review a screenshot and save it as a PNG with transparency or a JPEG with a white background.
 
 [Create a file in Finder](https://filemintapp.github.io/FileMint/en/new-file.html) &nbsp; · &nbsp; [Reuse Word and Excel templates](https://filemintapp.github.io/FileMint/en/guide.html#create-word-excel-in-finder)
 
@@ -128,9 +128,11 @@ Create a note, number seven photos, compress a copy and extract a schedule with 
 
 | Task | Where to start |
 | --- | --- |
+| Paste paths into Terminal | Set [Path Format](https://filemintapp.github.io/FileMint/en/guide.html#copy-paths) to **Terminal Arguments** to quote each path separately in Finder. Full paths and file URLs are also available. |
 | Copy a text file in full | [Copy File Contents](https://filemintapp.github.io/FileMint/en/guide.html#copy-file-contents) reads one local text file. The source and decoded text are each limited to 8 MiB. |
 | Open a folder in a terminal | Add your terminal or editor in [Open with App](https://filemintapp.github.io/FileMint/en/guide.html#open-selected-items-or-the-current-folder-with-your-apps). Choose it from a Finder folder’s background menu or pass it a selection. |
 | Prepare images for sharing | [Resource Tools](https://filemintapp.github.io/FileMint/en/guide.html#process-images-and-extract-text) can convert, compress, resize or stitch images, generate icons, extract text with OCR and remove private metadata. Originals stay intact. |
+| Meet a 500 KB upload limit | In Compress Image, choose [Limit JPEG size](https://filemintapp.github.io/FileMint/en/guide.html#jpeg-limit) and set the per-image cap and minimum quality. Save a preset for next time and retry just the unfinished exports. |
 
 Batch Rename, File Info and Copy File Contents are off by default. Enable them in **Extensions → File & Folder Tools**. You can use image tools directly in FileMint or turn on their Finder menu separately.
 
@@ -140,8 +142,8 @@ Choose a task for step-by-step instructions, including which options to turn on.
 
 <!-- #region preview -->
 - [**Drag directly from FileDraw**][drawer-drag] Drop files or folders onto an app icon or into an open window. Drag any selected item to take the whole selection. The receiving app decides whether to open, preview or import it.
-- [**Collect across folders**][drawer-collection] Press ⇧⌘S in FileDraw to collect files. Drag them into Finder or choose **Copy Here** in another folder. Closing the drawer clears the collection and keeps the originals.
-- [**Reuse rename presets**][rename-presets] Save a numbering rule and sort order. Load the preset for your next batch of photos and review names like `Coast-001.jpg` before you rename them.
+- [**Collect across folders**][drawer-collection] Press ⇧⌘S in FileDraw to collect files. Sort by order added, name or kind, then drag them into Finder or choose **Copy Here** in another folder. Closing the drawer clears the collection and keeps the originals.
+- [**Reuse rename presets**][rename-presets] Use **Remove Characters** to strip old numbers from the start or end of each name, then renumber the files. Save the rules and sort order as a preset. Review the new names each time you use it.
 - [**Export multiple image sizes**][resize-sets] Choose **Web** in Resize Image for copies with longest edges of 480, 960 and 1920 px. FileMint never enlarges an image and exports each resulting size just once.
 - [**Use project variables**][project-variables] Enter a client, project and date once to fill in folder names, filenames and starter text. Word and Excel documents keep their original contents.
 - [**Scan QR codes in images**][scan-qr-code] Enable Scan QR Code in File & Folder Tools, then right-click images in Finder. Scan locally and copy individual results grouped by image. Links never open automatically.

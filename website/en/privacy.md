@@ -21,12 +21,12 @@ File creation, templates, image processing and text recognition run on your Mac.
 | Your action | What FileMint reads |
 | --- | --- |
 | Paste or create a file from the clipboard | Text is read when you paste or choose the command. New File from Clipboard uses one plain-text item to fill in a draft. Create writes the file. |
-| Paste Image as File | Choosing the command reads the clipboard image for a preview. Confirm to save a PNG. FileMint never monitors the clipboard or keeps a clipboard history. |
+| [Paste Image as File](./guide#clipboard-image) | Choosing the command reads the image once. Switching between PNG and JPEG uses the same capture. Only **Create** writes a file. FileMint never monitors the clipboard or keeps a clipboard history. |
 | Copy File Contents | FileMint reads one supported text file you select. Source and decoded text are each limited to 8 MiB. Only a complete, validated result reaches the clipboard. Failure or cancellation publishes no partial text. |
 | Open File Info | Opening the window reads the selected file’s metadata. Clicking Calculate reads its contents. Checksums stay in that window until you choose to copy or compare them. |
 | Open FileDraw or Quick Search | The drawer lists and filters just the authorized folder you open. It refreshes the list when items are added, removed or renamed and stops watching when you leave the folder. Quick Search matches local actions, templates, favorites and settings. Its query and selection stay in memory for the current session. |
 | [Scan QR Code](./guide#scan-qr-code) | The Finder command reads only the images you select. Scanning runs locally without camera or screen recording access. FileMint never follows links or runs decoded content. Only **Copy** writes a result to the clipboard. Closing the window clears the results. |
-| Use Resource Tools | FileMint reads only the local images you select. Previews and OCR results are released when the window closes. You choose when to copy text, save a TXT file or export an image. Metadata removal checks a new copy and preserves the original. |
+| Use Resource Tools | FileMint reads only the local images you select. Searching for a tool reads no images. Metadata removal starts making and checking a separate copy when you confirm the image picker or choose the Finder command. The original stays intact. Closing the window clears previews and OCR results. |
 
 ## What stays on your Mac {#what-it-does-not-collect}
 
@@ -45,6 +45,10 @@ File creation, templates, image processing and text recognition run on your Mac.
 **[External disk menus](./guide#external-disks).** When enabled, the Finder extension checks mount and device information to decide where to show menus. It doesn’t scan files on those disks. Settings store only the switch. File operations still require permission.
 
 **[Rename presets](./guide#rename-presets).** When you save a preset, FileMint keeps its name, rule text, parameters and sort order on this Mac. Presets exclude selected files, paths, permissions and name lists. Settings and template exports omit presets. Delete them from the Presets menu in Batch Rename.
+
+**[Image export presets](./guide#image-presets).** Compression, conversion and resizing each save preset names and settings on this Mac. Presets exclude images, paths, destinations and access grants. Closing the tool clears the list of unfinished exports.
+
+**[Copying paths](./guide#copy-paths).** Finder’s path format preference stays on your Mac. Terminal Arguments places quoted paths on the clipboard. FileMint runs no commands.
 
 **File operations.** Copying names or paths and batch renaming use information about the selected items without reading file contents. Records for interrupted renames and the most recent undo stay on your Mac. Delete Permanently handles the selected items using your confirmation setting and does not log their paths or contents. **Open with App** hands selected items or the current folder to the local app you choose. That app controls what happens next.
 

@@ -1,6 +1,6 @@
 ---
 title: Mac Finder 右键新建文件
-description: 在 Mac 的 Finder 右键菜单直接新建 TXT、Markdown、Word 或 Excel 文件。查看 FileMint 的实机菜单、安装步骤和模板用法。
+description: 在 Mac 的 Finder 右键菜单直接新建 TXT、Markdown、Word 或 Excel 文件，把剪贴板中的截图保存为 PNG 或 JPEG。查看 FileMint 的实机菜单和模板用法。
 pageClass: new-file-page
 aside: false
 ---
@@ -48,6 +48,15 @@ import { LATEST_RELEASE_URL } from './.vitepress/theme/release.mjs'
 想先写好名字和内容，可以选 **新建文件…**，填写文件名、格式与正文。按 <span class="doc-chord"><kbd>⌘</kbd> <kbd>↩</kbd></span> 创建，按 <kbd>Esc</kbd> 放弃草稿。
 
 [查看 Finder 首次设置](./guide#先完成首次设置) · [制作自己的模板](./guide#保存常用模板)
+
+在 NAS 的共享目录工作？先在 Finder 连接共享目录，再手动添加菜单位置。[查看 SMB 共享目录的使用提示](./guide#smb)
+
+## 把剪贴板内容保存到当前文件夹
+
+- **文字**　拷贝一段文字，在 Finder 右键选择 **新建文件 → 从剪贴板新建…**。可以改成 `.md` 等文本格式，核对正文后点击 **创建**。
+- **截图**　拷贝一张截图，选择 **新建文件 → 图片粘贴为文件…**。默认的 PNG 保留透明区域，改选 JPEG 会将透明区域填成白色。核对图片尺寸、名称和位置后点击 **创建**。
+
+[查看剪贴板图片用法](./guide#clipboard-image) · [按大小上限导出 JPEG](./guide#jpeg-limit)
 
 ## 用 Word 或 Excel 模板
 
