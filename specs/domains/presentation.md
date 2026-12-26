@@ -97,6 +97,9 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - Finder and menu-bar menus retain native rendering. Keep entry points, creation
   actions, saved locations and application management in recognizable groups.
   Use separators at those group boundaries in the menu bar.
+- The native [Finder path bar](file-tools.md#finder-path-bar) tool uses the
+  regular menu controls and a blue/teal `rectangle.split.3x1` symbol. Explain
+  the Finder-only permission before use. Do not imply a new navigation surface.
 - A selected post-creation application shows its native icon beside its name in
   the template editor and creation panel, including an unsaved temporary choice.
   Resolve only an explicitly selected local reference; an unavailable application

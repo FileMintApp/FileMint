@@ -1,7 +1,7 @@
 import Foundation
 
 public enum FileTool: String, Codable, CaseIterable, Sendable {
-    case copyNames, copyPaths, copyContents, scanQRCode, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo, defaultApplication, fileVisibility
+    case copyNames, copyPaths, copyContents, scanQRCode, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo, defaultApplication, fileVisibility, finderPathBar
 
     public var title: FileMintTextKey {
         switch self {
@@ -17,6 +17,7 @@ public enum FileTool: String, Codable, CaseIterable, Sendable {
         case .fileInfo: .fileInfo
         case .defaultApplication: .changeDefaultApplication
         case .fileVisibility: .fileVisibility
+        case .finderPathBar: .finderPathBar
         }
     }
 }
@@ -100,6 +101,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
     public var fileInfo = false
     public var defaultApplication = false
     public var fileVisibility = false
+    public var finderPathBar = false
     public var mainMenuTools: Set<FileTool> = []
     public var moveHereInMainMenu = true
     public var deleteConfirmation: DeleteConfirmation = .required
@@ -108,7 +110,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case isEnabled, copyNames, copyPaths, copyContents, scanQRCode, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo
-        case mainMenuTools, moveHereInMainMenu, deleteConfirmation, fileVisibility, defaultApplication, copyPathFormat
+        case mainMenuTools, moveHereInMainMenu, deleteConfirmation, fileVisibility, finderPathBar, defaultApplication, copyPathFormat
     }
 
     public init(from decoder: Decoder) throws {
@@ -127,6 +129,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
         fileInfo = (try? values.decode(Bool.self, forKey: .fileInfo)) ?? false
         defaultApplication = (try? values.decode(Bool.self, forKey: .defaultApplication)) ?? false
         fileVisibility = (try? values.decode(Bool.self, forKey: .fileVisibility)) ?? false
+        finderPathBar = (try? values.decode(Bool.self, forKey: .finderPathBar)) ?? false
         mainMenuTools = (try? values.decode(Set<FileTool>.self, forKey: .mainMenuTools)) ?? []
         moveHereInMainMenu = (try? values.decode(Bool.self, forKey: .moveHereInMainMenu)) ?? true
         deleteConfirmation = (try? values.decode(DeleteConfirmation.self, forKey: .deleteConfirmation)) ?? .required
@@ -148,6 +151,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
         case .fileInfo: fileInfo = enabled
         case .defaultApplication: defaultApplication = enabled
         case .fileVisibility: fileVisibility = enabled
+        case .finderPathBar: finderPathBar = enabled
         }
     }
 
@@ -165,6 +169,7 @@ public struct FileToolsPreferences: Codable, Equatable, Sendable {
         case .fileInfo: return fileInfo
         case .defaultApplication: return defaultApplication
         case .fileVisibility: return fileVisibility
+        case .finderPathBar: return finderPathBar
         }
     }
 }
@@ -186,6 +191,11 @@ public enum FileToolsPolicy {
         if (isItemMenu || isContainer), allowsHiddenFilesToggle(in: directory, preferences: preferences) {
             actions.append(FileMenuAction(directory: directory, tool: .fileVisibility, target: .directory(directory)))
         }
+        if preferences.fileTools.allows(.finderPathBar), let toolTarget,
+           let folder = pathBarFolder(directory: directory, target: toolTarget),
+           allowsFinderPathBarToggle(in: folder, preferences: preferences) {
+            actions.append(FileMenuAction(directory: folder, tool: .finderPathBar, target: .directory(folder)))
+        }
         return actions
     }
 
@@ -193,6 +203,49 @@ public enum FileToolsPolicy {
         preferences.fileTools.allows(.fileVisibility)
             && (directory.host == nil || directory.host == "" || directory.host == "localhost")
             && FolderScope.contains(directory, in: preferences.finderFolderURLs)
+    }
+
+    public static func allowsFinderPathBarToggle(in directory: URL, preferences: FileMintPreferences) -> Bool {
+        preferences.fileTools.allows(.finderPathBar)
+            && pathBarPath(directory.absoluteString) != nil
+            && FolderScope.contains(directory, in: preferences.finderFolderURLs)
+    }
+
+    /// Finder can report the selected folder itself as the menu destination.
+    /// The native path bar belongs to the window containing that selection.
+    private static func pathBarFolder(directory: URL, target: FileToolTarget) -> URL? {
+        switch target {
+        case .directory(let folder): return folder
+        case .selection(let items):
+            guard let first = items.first, let callback = pathBarPath(directory.absoluteString) else { return nil }
+            let parent = first.deletingLastPathComponent()
+            let parentPath = parent.path
+            var matches = callback == parentPath
+            for item in items {
+                guard let path = pathBarPath(item.absoluteString), path != "/",
+                      item.deletingLastPathComponent().path == parentPath else { return nil }
+                if callback == path { matches = true }
+            }
+            return matches ? parent : nil
+        }
+    }
+
+    public static func finderPathBarTarget(_ finderURL: String, matches directory: URL) -> Bool {
+        guard let path = pathBarPath(finderURL) else { return false }
+        return path == pathBarPath(directory.absoluteString)
+    }
+
+    /// Compare local file URLs lexically. Checking the entire
+    /// envelope rejects credentials, remote hosts, queries and silent URL repairs.
+    private static func pathBarPath(_ raw: String) -> String? {
+        guard raw.utf8.count <= 16_384, let parts = URLComponents(string: raw) else { return nil }
+        let encoded = parts.percentEncodedPath
+        guard raw == "file://" + encoded || raw == "file://localhost" + encoded || raw == "file:" + encoded,
+              encoded.hasPrefix("/"), !encoded.lowercased().contains("%2f"),
+              let path = encoded.removingPercentEncoding, !path.utf8.contains(0),
+              !path.contains("//"), !path.hasPrefix("/.file/"),
+              !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }) else { return nil }
+        return path != "/" && path.hasSuffix("/") ? String(path.dropLast()) : path
     }
 
     public static func target(directory: URL, selection: [URL], isItemMenu: Bool,
@@ -221,7 +274,8 @@ public enum FileToolsPolicy {
               selection.allSatisfy({ OpenWithPolicy.isLocalFileURL($0) && FolderScope.contains($0, in: preferences.finderFolderURLs) })
         else { return [] }
         return FileTool.allCases.filter {
-            $0 != .fileVisibility && preferences.fileTools.allows($0) && ($0 != .batchRename || canBatchRename(selection))
+            $0 != .fileVisibility && $0 != .finderPathBar && preferences.fileTools.allows($0)
+                && ($0 != .batchRename || canBatchRename(selection))
                 && ($0 != .fileInfo || FileDigestService.supportsMenuSelection(selection))
                 && ($0 != .defaultApplication || DefaultApplicationSelection.supportsMenuSelection(selection))
                 && ($0 != .copyContents || FileContentCopyPolicy.supportsMenuSelection(selection))

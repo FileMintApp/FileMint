@@ -53,6 +53,8 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
     private let tickets: FileOperationTicketStore
     private let ticketClock: @Sendable () -> Date
     private let hiddenFilesToggle: @MainActor (AppLanguage) -> Void
+    typealias PathBarToggle = @MainActor (URL, FinderWindowIdentity, @escaping @Sendable () -> Bool) async throws -> Bool
+    private let pathBarToggle: PathBarToggle
     private let preferencesFile: URL?
     private let rememberedAccess: RememberedFileAccess
     private let aliasAccessStore: DesktopAliasAccessStore
@@ -78,11 +80,15 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
              try FileDigestService.calculate($0, choice: $1, cancellation: $2, progress: $3)
          }, contentPasteboard: NSPasteboard = .general,
          contentReader: @escaping FileContentCopyController.Reader = { try FileContentRead.read($0, cancellation: $1) },
-         hiddenFilesToggle: @escaping @MainActor (AppLanguage) -> Void = { FinderHiddenFilesService.toggle(language: $0) }) {
+         hiddenFilesToggle: @escaping @MainActor (AppLanguage) -> Void = { FinderHiddenFilesService.toggle(language: $0) },
+         pathBarToggle: @escaping PathBarToggle = { directory, window, allowed in
+             try await FinderPathBarService.toggle(in: directory, window: window, validate: allowed)
+         }) {
         self.store = store
         self.tickets = tickets
         self.ticketClock = ticketClock
         self.hiddenFilesToggle = hiddenFilesToggle
+        self.pathBarToggle = pathBarToggle
         self.preferencesFile = preferencesFile
         rememberedAccess = RememberedFileAccess(preferencesFile: preferencesFile)
         self.aliasAccessStore = aliasAccessStore
@@ -121,16 +127,31 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
             }
             return
         }
-        if FileOperationTicketStore.isToggleHiddenFilesURL(url) {
+        if FileOperationTicketStore.isToggleHiddenFilesURL(url) || FileOperationTicketStore.isToggleFinderPathBarURL(url) {
             let release = reserveExternalPresentation()
             let intake = consumeTicket(url)
             Task {
                 defer { release?() }
-                guard let ticket = try? await intake.value, case .toggleHiddenFiles(let directory) = ticket.request,
-                      release != nil else { return }
-                let preferences = FileMintPreferencesStore(fileURL: preferencesFile).load(finderVolumes: ticket.finderVolumes ?? [])
-                guard FileToolsPolicy.allowsHiddenFilesToggle(in: directory, preferences: preferences) else { return }
-                hiddenFilesToggle(preferences.language)
+                guard let ticket = try? await intake.value, release != nil else { return }
+                let store = FileMintPreferencesStore(fileURL: preferencesFile)
+                let volumes = ticket.finderVolumes ?? []
+                let preferences = store.load(finderVolumes: volumes)
+                switch ticket.request {
+                case .toggleHiddenFiles(let directory):
+                    guard FileToolsPolicy.allowsHiddenFilesToggle(in: directory, preferences: preferences) else { return }
+                    hiddenFilesToggle(preferences.language)
+                case .toggleFinderPathBar(let directory, let pid, let number):
+                    guard pid > 0, number > 0, directory.path != desktopDirectory.path,
+                          FileToolsPolicy.allowsFinderPathBarToggle(in: directory, preferences: preferences) else { return }
+                    do {
+                        _ = try await pathBarToggle(directory, .init(processID: pid, windowNumber: number)) {
+                            FileToolsPolicy.allowsFinderPathBarToggle(in: directory, preferences: store.load(finderVolumes: volumes))
+                        }
+                    } catch {
+                        showPathBarError(error, language: preferences.language)
+                    }
+                default: return
+                }
             }
             return
         }
@@ -333,6 +354,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
                         case .copyContents: operationTitle = .copyFileContents
                         case .scanQRCode: operationTitle = .scanQRCode
                         case .toggleHiddenFiles: operationTitle = .fileVisibility
+                        case .toggleFinderPathBar: operationTitle = .finderPathBar
                         case .permanentDelete: operationTitle = .permanentDelete
                         case .airDrop: operationTitle = .airDrop
                         case .desktopAlias: operationTitle = .sendAliasToDesktop
@@ -355,7 +377,7 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
         if !finderVolumes.isEmpty, currentPreferences.finderFolderURLs.isEmpty { throw FileMoveError.staleRequest }
 
         switch ticket.request {
-        case .batchRename, .fileInfo, .defaultApplication, .copyContents, .scanQRCode, .toggleHiddenFiles:
+        case .batchRename, .fileInfo, .defaultApplication, .copyContents, .scanQRCode, .toggleHiddenFiles, .toggleFinderPathBar:
             // These payloads are valid only on their immediate-intake routes.
             throw FileMoveError.staleRequest
         case .favoriteAdd(let items):
@@ -715,6 +737,33 @@ final class FileOperationCoordinator: NSObject, NSSharingServiceDelegate {
     private func releaseAccess() {
         for url in access { url.stopAccessingSecurityScopedResource() }
         access = []
+    }
+
+    private func showPathBarError(_ error: Error, language: AppLanguage) {
+        func text(_ key: FileMintTextKey) -> String { FileMintStrings.text(key, language: language) }
+        switch error as? FinderPathBarServiceError {
+        case .denied:
+            let alert = NSAlert()
+            alert.messageText = text(.finderPathBar)
+            alert.informativeText = text(.pathBarPermission)
+            alert.addButton(withTitle: text(.openSystemSettings))
+            alert.addButton(withTitle: text(.cancel)).keyEquivalent = "\u{1b}"
+            NSApp.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn {
+                let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Automation")!
+                if !NSWorkspace.shared.open(url) {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
+                }
+            }
+        case .authorizedRetry:
+            FavoriteFeedbackController.show(text(.pathBarRetry), symbol: "checkmark.circle")
+        case .stale:
+            FavoriteFeedbackController.show(text(.pathBarStale), symbol: "info.circle")
+        case .unconfirmed:
+            FavoriteFeedbackController.show(text(.pathBarUnconfirmed), symbol: "exclamationmark.circle")
+        case .unavailable, nil:
+            FavoriteFeedbackController.show(text(.pathBarUnavailable), symbol: "info.circle")
+        }
     }
 
     private func show(_ error: Error) {

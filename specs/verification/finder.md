@@ -23,6 +23,12 @@ A Core test does not prove a visible menu, native authorization, Dock state or
 a successful installation. Record the tested build, environment, scenario and
 observed result; mark unavailable checks as not run.
 
+`FinderPathBarTests` covers scope, menu capture, URL matching, toolbar/sidebar
+exclusion, placement and one-use routing. The quiet `background-workflows`
+fixture injects Apple event replies and dispatches private tickets through
+the main app coordinator. It never requests Automation or sends an event to
+Finder. Live controls require [Finder QA](../../docs/FINDER_QA.md#file-and-folder-tools).
+
 `DefaultApplicationTests` covers menu eligibility, capture and stale one-use
 tickets. The signed `default-application` fixture exercises the main-app route
 and picker. The [Finder QA](../../docs/FINDER_QA.md#file-and-folder-tools) check

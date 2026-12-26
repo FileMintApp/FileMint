@@ -132,6 +132,8 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
             Task {
                 do {
                     await favoriteModel.waitUntilLoaded()
+                    try checkFinderPathBarEvents()
+                    try await checkFinderPathBarDispatch(root: root)
                     try await checkBackgroundDrawer(settings: model, favorites: favoriteModel, root: root)
                     try await checkBackgroundCreation(settings: model, root: root)
                     try await checkBackgroundSearch(favorites: favoriteModel)
@@ -1904,6 +1906,11 @@ final class DesignUISmoke: NSObject, NSApplicationDelegate {
         let preferences = model.committedPreferences
         let destinations = QuickSearchSettingsCatalog.entries(language: preferences.language)
         let catalog = favorites.catalog
+        for query in ["path bar", "navigation bar", "路径栏", "导航条"] {
+            let results = QuickSearchCatalog.search(query, preferences: preferences, favorites: catalog,
+                                                    settings: destinations, scope: .settings)
+            guard results.map(\.id) == [.settings("fileTools")] else { throw ResourceError.failed }
+        }
         for (query, tool) in [("OCR", ResourceTool.ocr), ("压缩图片", .compress), ("EXIF", .removeMetadata)] {
             let matches = QuickSearchCatalog.search(query, preferences: preferences, favorites: catalog,
                                                     settings: destinations)

@@ -85,6 +85,7 @@ enum FileToolAppearance {
         case .fileInfo: (.systemTeal, .systemBlue)
         case .defaultApplication: (.systemMint, .systemTeal)
         case .fileVisibility: (.systemIndigo, .systemPurple)
+        case .finderPathBar: (.systemBlue, .systemTeal)
         case .convert: (.systemBlue, .systemTeal)
         case .compress: (.systemOrange, .systemRed)
         case .resize: (.systemIndigo, .systemBlue)

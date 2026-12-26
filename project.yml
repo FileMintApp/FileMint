@@ -90,11 +90,15 @@ targets:
         SUEnableInstallerLauncherService: true
         SUEnableDownloaderService: false
         LSUIElement: true
+        NSAppleEventsUsageDescription: "When you choose Show/Hide Path Bar, FileMint checks the current Finder folder and changes the visibility of that window’s path bar."
         NSHumanReadableCopyright: "Copyright © XiaoDaiGua-Ray"
     entitlements:
       path: Config/FileMint.entitlements
       properties:
         com.apple.security.app-sandbox: true
+        com.apple.security.automation.apple-events: true
+        com.apple.security.temporary-exception.apple-events:
+          - com.apple.finder
         com.apple.security.network.client: true
         com.apple.security.temporary-exception.mach-lookup.global-name:
           - $(PRODUCT_BUNDLE_IDENTIFIER)-spks

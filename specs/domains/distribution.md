@@ -6,6 +6,10 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 
 ## Build and test products
 
+- For [Finder path bar](file-tools.md#finder-path-bar), keep the app sandbox
+  and include a localized Apple events purpose string, hardened runtime
+  automation entitlement and sandbox Apple events exception restricted to
+  `com.apple.finder`. Neither automation entitlement belongs to Finder Sync.
 - The production Xcode target writes a `FileMint.bundle` for
   Debug and Release, including direct Xcode builds and CI. Use a generic Xcode
   bundle target to omit the application registration step. Keep the executable

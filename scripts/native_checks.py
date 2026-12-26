@@ -79,6 +79,7 @@ FIXTURE_INPUTS = {
     "file-info": ("scripts/file_info_smoke.swift", "scripts/file_content_copy_checks.swift"),
     "resource-tools": ("scripts/resource_tools_smoke.swift",),
     "design-ui": ("scripts/design_ui_smoke.swift", "scripts/file_drawer_checks.swift", "scripts/native_qa_models.swift",
+                  "scripts/finder_path_bar_checks.swift", "scripts/finder_path_bar_event_checks.swift",
                   "scripts/native_qa_creation.swift", "CorePackage/Tests/FileMintCoreTests/Fixtures/update-release-notes.md"),
     "hotkey-sandbox": ("scripts/hotkey_sandbox",),
     "favorite-model": ("scripts/verify_favorite_model.sh", "scripts/favorite_model_smoke.swift"),
@@ -86,6 +87,7 @@ FIXTURE_INPUTS = {
 MANUAL = {
     "finder": "Installed Finder menu/callback delivery needs the affected Finder QA scenario.",
     "finder-hidden-files": "Live hidden-file display and permission need an authorized signed app and real Finder context menus.",
+    "finder-path-bar": "Live path bar changes require a signed app, Finder Automation consent and real Finder context menus.",
     "folder-grants": "External folder picker and saved access across process restarts need signed installed-app checks.",
     "folder-access-matrix": "Signed directory access probes require the native picker and the user-confirmed macOS Full Disk Access switch.",
     "move-sandbox": "The existing move fixture still requires explicit external-folder authorization.",
@@ -102,6 +104,8 @@ MANUAL = {
 
 # Shared-file rules are conservative; --suite is the reviewed behavior-based override.
 RULES = (
+    (("App/FileMint/FinderPathBarService.swift", "SharedUI/FinderWindowIdentity.swift", "scripts/finder_path_bar*checks.swift"),
+      ("background-workflows", "file-tools-settings"), ("finder-path-bar",)),
     (("App/FileMint/FinderHiddenFilesService.swift", "scripts/finder_hidden_files_checks.swift"),
       ("finder-hidden-files", "file-tools-settings"), ("finder-hidden-files",)),
     (("App/FileMint/GlobalShortcut*.swift", "CorePackage/Sources/FileMintCore/GlobalShortcut.swift"), ("hotkey-sandbox", "quick-search", "design-ui"), ("global-hotkey",)),

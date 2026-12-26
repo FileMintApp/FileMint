@@ -83,6 +83,11 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 - Toggle Hidden Files is an independently configurable File & Folder Tools child,
   initially off when its saved setting is absent. Its Finder context menu and
   on-demand permission flow live in [file tools](file-tools.md#toggle-hidden-files-in-finder).
+- The [Finder path bar](file-tools.md#finder-path-bar) switch is independent,
+  off by default. Its click opens the app in the background and uses immediate
+  operation admission, including during a permission request. Quick Search
+  matches path bar and navigation bar terms in both languages and opens File
+  & Folder Tools settings without toggling Finder or requesting Automation.
 - Open with App has an initially empty persistent application list. Explicitly
   adding an app enables its entry; its independent placement defaults to submenu.
   Saved list order controls each Finder menu level. See [Open with App](open-with.md)

@@ -133,7 +133,12 @@ final class FinderSync: FIFinderSync {
             moveHereItem = item
         }
         let toolActions = FileToolsPolicy.menuActions(directory: directory, selection: selection,
-            isItemMenu: menuKind == .contextualMenuForItems, isContainer: isContainer, preferences: preferences)
+            isItemMenu: menuKind == .contextualMenuForItems, isContainer: isContainer, preferences: preferences).filter {
+                // Open/Save panels also host Finder Sync. A Desktop click has no
+                // browser window and shares its URL with the Desktop folder.
+                $0.tool != .finderPathBar || ($0.directory.path != DesktopAliasService.desktopDirectory.path &&
+                                             FinderWindowIdentity.foregroundFinder != nil)
+            }
         let tools = toolActions.compactMap(\.tool)
         let layout = FileToolsMenuLayout(tools: tools, hasMoveDestination: moveHereItem != nil,
                                          preferences: preferences.fileTools)
@@ -293,6 +298,17 @@ final class FinderSync: FIFinderSync {
         guard let action = actions.take(item.tag), let tool = action.tool,
               let target = action.fileToolTarget else { return }
         let selection = action.selection
+        if tool == .finderPathBar {
+            guard let window = FinderWindowIdentity.capture() else { return }
+            Task { @MainActor in
+                let preferences = FileMintPreferencesStore().load(finderVolumes: action.finderVolumes)
+                guard FileToolsPolicy.allowsFinderPathBarToggle(in: action.directory, preferences: preferences) else { return }
+                FinderActions.shared.perform(.toggleFinderPathBar(directory: action.directory,
+                    processID: window.processID, windowNumber: window.windowNumber),
+                    finderVolumes: action.finderVolumes, errorTitle: .finderPathBar)
+            }
+            return
+        }
         Task { @MainActor in
             let preferences = FileMintPreferencesStore().load(finderVolumes: action.finderVolumes)
             if tool == .fileVisibility {

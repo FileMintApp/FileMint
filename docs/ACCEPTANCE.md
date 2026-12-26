@@ -3,6 +3,17 @@
 Observations below apply to the revisions and environments stated in each entry.
 Use [HARNESS](../specs/HARNESS.md) to select present-day verification.
 
+## Native Finder path bar command — 2026-12-26
+
+On the worktree based on `5c84e4b` (arm64 macOS 27.3.1, Xcode 27.2),
+quiet run `run.gpqcsjxy` verified menu icons, settings search and private
+path bar tickets. An in-memory Apple event receiver checked both toggle
+directions, external changes, rejection, fresh consent, stale windows
+and a lost write reply. The background check passed again in `run.h_rqpz40`
+after removing a mutable test capture. No real Finder permission or display changed.
+Signed installed delivery, actual Finder behavior and macOS 13/14 remain
+unverified. See [task evidence](tasks/finder-path-bar.md).
+
 ## Finder workflows and quiet native checks — 2026-12-26
 
 On the 1.1.0 worktree based on `5bd0616` (arm64 macOS 27.3.1, Xcode 27.2),

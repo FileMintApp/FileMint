@@ -99,6 +99,37 @@ Load for: Optional Finder file/folder actions, batch rename, selection snapshots
   Keep one stable action label. Success is silent. No event monitoring, global
   key posting, Finder preference edits or restarts, file reads or item mutations.
 
+## Finder path bar
+
+- Show/Hide Path Bar / 显示/隐藏路径栏 is an opt-in File & Folder Tools
+  command for Finder's built-in path bar. Give it its own switch, icon and
+  main/submenu placement. Missing or malformed values default off and submenu.
+  It shares no state with hidden files. No custom bar, polling or saved guess
+  about the native state. Keep a stable bilingual label. Menu construction
+  never sends Apple events, asks for consent or enumerates files.
+- Offer the action once in a scoped folder's background or item menu.
+  Use the captured folder, or the common parent of the clicked items when
+  consistent with the callback. Exclude toolbar and sidebar contexts. A
+  selected folder must not redirect a window action inside that folder.
+  Exclude the Desktop root, which Finder Sync also reports for clicks on
+  the desktop itself. Only offer it while the system Finder is in front.
+  The private one-use ticket binds the folder, Finder PID, visible window
+  number and applicable volume bindings. Use the window number only as a
+  guard, independently from Finder's scripting ID. No images or titles.
+  Check route, age, switches and menu scope. Consume busy and stale
+  requests without queueing them.
+- Only an explicit click can request [Finder Automation](finder-permissions.md#folders-and-permissions).
+  After a new grant require a fresh click. The main app checks the front
+  Finder window and directory, reads its actual path bar visibility, sets
+  the opposite value by window ID and verifies the result. Recheck identity,
+  location and current settings before writing. Refuse missing, unsupported
+  or changed windows. No keystrokes, Finder preferences writes, restarts,
+  file access, clipboard access or fallback to an unrelated window.
+  If a write or its confirmation times out, advise checking the native
+  View menu before trying another toggle. Never retry a write automatically.
+  Offer concise localized guidance on denial or failure. Successful toggles
+  leave Finder in front.
+
 ## Change the default app
 
 - Change Default App… / 更改默认应用… is an independent child switch, default

@@ -17,7 +17,8 @@ Quiet mode permits only the headless favorite model, file-tool icon and
 private pasteboard checks, and `background-workflows`. The last runs with
 activation prohibited. It exercises current-folder filters, selection and
 collection ordering, copy collision and partial completion, private image
-capture, PNG/JPEG writes and search dispatch guards. It accompanies quiet
+capture, PNG/JPEG writes, search dispatch guards and the Finder path bar
+command with synthetic authorization and Apple event replies. It accompanies quiet
 drawer, design and Quick Search selections. The JSON plan lists
 `deferredSuites`. A deferred check leaves the run blocked (exit 2) unless
 another failure takes precedence. Keep those gaps without automatically

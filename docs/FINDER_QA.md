@@ -420,6 +420,17 @@ This fixture does not prove that Finder has loaded the new extension.
   with no permission or completion window. Repeat after relaunch and after
   revoking the test app's permission. Restore the initial Finder display state.
 
+- For Show/Hide Path Bar, enable the file tools switch and command. Verify
+  one entry on a folder background, a file and a selected child folder in a
+  scoped Finder window. Check main/submenu placement. Exclude the Desktop
+  root, sidebar, toolbar and other apps' Open panels. Opening the menu alone
+  must not prompt. Decline Automation and confirm unchanged visibility, then
+  allow Finder control in System Settings. On a first-time grant require a
+  fresh click. Verify both directions against Finder's View menu, including
+  after an external ⌥⌘P change. Check another tab, another window at the same
+  path and a folder change during authorization. Never act on a stale target.
+  Restore the initial Finder path bar state.
+
 ## Distribution
 
 - `make verify`, Release build, nested signatures, arm64-only executables, matching

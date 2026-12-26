@@ -142,6 +142,7 @@ public enum FileMintTextKey: String, CaseIterable, Sendable {
     case templatesAndTypes
     case finderAndFolders
     case fileVisibility, fileVisibilityHint, hiddenFilesPermission, hiddenFilesUnavailable
+    case finderPathBar, finderPathBarHint, pathBarPermission, pathBarRetry, pathBarStale, pathBarUnavailable, pathBarUnconfirmed
     case accessibilitySettingsPath, deviceControlSettingsPath, openSystemSettings
     case generalSettingsHint
     case creationSettingsHint
@@ -464,6 +465,18 @@ public enum FileMintStrings {
         .templatesAndTypes: ("Templates & Types", "模板与类型"),
         .finderAndFolders: ("Finder & Folders", "Finder 与文件夹"),
         .fileVisibility: ("Toggle Hidden Files", "切换隐藏文件显示"),
+        .finderPathBar: ("Show/Hide Path Bar", "显示/隐藏路径栏"),
+        .finderPathBarHint: ("Right-click in Finder to toggle its path bar (⌥⌘P), except at the Desktop root. After granting Automation access to Finder, choose this command again.",
+                             "在 Finder 窗口中右键切换原生路径栏（⌥⌘P），桌面根目录除外。首次允许自动化控制 Finder 后，请再选择一次此命令。"),
+        .pathBarPermission: ("Allow FileMint to control Finder in System Settings → Privacy & Security → Automation, then choose the command again.",
+                             "请在「系统设置 → 隐私与安全 → 自动化」中展开 FileMint，允许控制 Finder，然后重新选择此命令。"),
+        .pathBarRetry: ("Finder access granted. Choose Show/Hide Path Bar again in the window you want to change.",
+                        "已获授权。请在目标 Finder 窗口再次右键选择「显示/隐藏路径栏」。"),
+        .pathBarStale: ("The window or settings changed. Choose the command again in the intended Finder folder.",
+                        "窗口或设置已变化，请在目标 Finder 文件夹中重新选择此命令。"),
+        .pathBarUnavailable: ("Open a folder in the front Finder window and try again.", "请在最前方的 Finder 窗口打开文件夹后重试。"),
+        .pathBarUnconfirmed: ("Couldn’t verify the change. Check Show Path Bar in Finder’s View menu.",
+                             "未能确认切换结果，请在 Finder 的「显示」菜单中查看路径栏状态。"),
         .fileVisibilityHint: ("Show or hide hidden files in Finder, just like pressing ⌘⇧. macOS asks for permission to send the shortcut on first use.", "和按下 ⌘⇧. 一样，可以切换 Finder 中隐藏文件的显示。首次使用需在 macOS 中允许发送快捷键。"),
         .hiddenFilesPermission: ("To let FileMint send ⌘⇧. to Finder, turn on FileMint in %@. Once the switch is on, quit and reopen FileMint, then choose this command again.", "要让 FileMint 向 Finder 发送 ⌘⇧.，请在「%@」中打开 FileMint 的开关。开关开启后，请退出并重新打开 FileMint，再选择此命令。"),
         .hiddenFilesUnavailable: ("Could not send the shortcut to Finder. Open Finder and try again, or press ⌘⇧. directly in Finder.", "无法向 Finder 发送快捷键。请打开 Finder 后重试，或直接在 Finder 中按 ⌘⇧.。"),

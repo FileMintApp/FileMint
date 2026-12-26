@@ -56,7 +56,7 @@ public struct MenuIconCustomization: Codable, Equatable, Sendable {
 
 public enum MenuIconSlot: String, CaseIterable, Sendable {
     case newFile, customNewFile, clipboardText, clipboardImage
-    case fileTools, moveHere, copyNames, copyPaths, copyContents, scanQRCode, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo, defaultApplication, fileVisibility
+    case fileTools, moveHere, copyNames, copyPaths, copyContents, scanQRCode, move, permanentDelete, airDrop, desktopAlias, batchRename, fileInfo, defaultApplication, fileVisibility, finderPathBar
     case resourceTools, convert, compress, resize, icons, stitch, ocr, removeMetadata
     case openWith, favoriteLocations
 
@@ -79,6 +79,7 @@ public enum MenuIconSlot: String, CaseIterable, Sendable {
         case .fileInfo: "info.circle"
         case .defaultApplication: "app.badge.checkmark"
         case .fileVisibility: "eye.slash"
+        case .finderPathBar: "rectangle.split.3x1"
         case .resourceTools: "photo.on.rectangle"
         case .convert: "arrow.triangle.2.circlepath"
         case .compress: "arrow.down.right.and.arrow.up.left"
@@ -108,6 +109,7 @@ extension FileTool {
         case .fileInfo: .fileInfo
         case .defaultApplication: .defaultApplication
         case .fileVisibility: .fileVisibility
+        case .finderPathBar: .finderPathBar
         }
     }
 }

@@ -17,6 +17,16 @@ import native_checks as checks
 
 
 class SelectionTests(unittest.TestCase):
+    def test_path_bar_events_use_background_input_and_preserve_the_real_finder_boundary(self):
+        for path in ['App/FileMint/FinderPathBarService.swift', 'SharedUI/FinderWindowIdentity.swift',
+                     'scripts/finder_path_bar_event_checks.swift', 'scripts/finder_path_bar_checks.swift']:
+            plan = checks.execution_plan(checks.plan_checks([path]))
+            self.assertCountEqual(plan['suites'], ['file-tools-settings', 'background-workflows'])
+            self.assertEqual(plan['deferredSuites'], [])
+            self.assertEqual([item['id'] for item in plan['manualChecks']], ['finder-path-bar'])
+            if path.startswith('scripts/'):
+                self.assertIn(path, checks.FIXTURE_INPUTS['design-ui'])
+
     def test_quiet_by_default_including_explicit_and_all(self):
         for plan in (checks.plan_checks(['App/FileMint/QuickSearchPanelController.swift']),
                      checks.plan_checks([], explicit=['quick-search']),

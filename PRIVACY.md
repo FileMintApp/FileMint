@@ -30,6 +30,12 @@ sharing service only when you explicitly choose it.
 - Toggle Hidden Files sends `⌘⇧.` to Finder after an explicit context-menu click.
   You control the permission under Device Control and Data Access on macOS 27
   or later, or Accessibility on earlier versions.
+- Show/Hide Path Bar is off by default. Only after a click, FileMint uses
+  the Finder process and window number to guard against window switches, and
+  Automation for Finder to check the front window's folder and read, change
+  and verify its native path bar visibility. It does not track windows in the
+  background, save a browsing history or read file contents. Manage consent
+  in System Settings → Privacy & Security → Automation.
 - Resource Tools reads only explicitly selected local images. Conversion,
   compression, resizing, icons, stitching and Vision text recognition run on the
   Mac without uploading images or recognized text. Previews and OCR results are

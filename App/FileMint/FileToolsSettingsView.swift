@@ -127,6 +127,7 @@ struct FileToolsSettingsView: View {
         case .fileInfo: .fileInfoHint
         case .defaultApplication: .changeDefaultApplicationHint
         case .fileVisibility: .fileVisibilityHint
+        case .finderPathBar: .finderPathBarHint
         }
     }
 }

@@ -6,6 +6,11 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
 
 ## Folders and permissions
 
+- The [native path bar command](file-tools.md#finder-path-bar) uses Automation
+  from the main app to the running system Finder only. Request it only on
+  explicit invocation. A new grant never replays an old click. Denial
+  guidance goes to Privacy & Security → Automation. The extension remains
+  unprivileged. No Accessibility, screen capture or file grants are needed.
 - Finder menus include the current user's real home directory and its children
   by default, plus folders explicitly added by the user. Resolve the home URL
   from the operating system, never by a username, display label or fixed
