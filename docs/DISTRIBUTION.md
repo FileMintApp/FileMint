@@ -323,7 +323,11 @@ The journal persists the default Homebrew requirement before remote work and
 preserves completed application/website stages, including in older journals.
 Synchronization validates the canonical Cask through a uniquely named temporary
 Homebrew metadata tap backed by an owned local Git snapshot, then removes only
-that temporary registration. No app is installed and no existing tap is changed
+that temporary registration. The validator uses [Homebrew Cask trust](https://docs.brew.sh/Tap-Trust)
+for the single reviewed Cask before loading it. The validation process uses a
+temporary XDG configuration directory, retaining the user's Homebrew environment
+policy while discarding the temporary trust decision at cleanup.
+No app is installed and no existing tap is changed
 by validation. Local online metadata audit uses
 `brew audit --cask --online --strict --except=download,signing,rosetta,min_os,missing_verified,unnecessary_verified`
 to prevent Homebrew's online mode from implicitly downloading release payloads.

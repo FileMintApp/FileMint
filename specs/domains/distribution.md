@@ -304,6 +304,10 @@ Part of the [FileMint SPEC](../SPEC.md). This file owns the behavior below; othe
   release evidence before pushing, then read back the remote commit and Cask.
   Identical verified retries are no-ops. Development and `release-local` never
   publish a tap.
+- Validate only the canonical Cask in an owned, uniquely named local snapshot.
+  Confine Homebrew's trust for that one Cask to a disposable configuration
+  directory. Preserve existing Homebrew policy and remove the owned tap on
+  success or failure. Never disable tap trust or edit user trust records.
 - The tap's read-only validation step passes its per-job GitHub token to
   Homebrew API requests. Keep `contents: read` permissions and use the ephemeral
   Actions identity; no personal access token or Apple/Sparkle key is required.

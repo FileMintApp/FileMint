@@ -572,6 +572,13 @@ class BrewContractTests(ReleaseFixture):
             return ""
         if args[:2] == ["brew", self.fail_on]:
             raise tap.TapError(f"Fixture {self.fail_on} failed")
+        if args[:2] == ["brew", "trust"]:
+            self.assertEqual(args, ["brew", "trust", "--cask", f"{self.validation_tap}/filemint"])
+            config = Path(kwargs["env"]["XDG_CONFIG_HOME"]) / "homebrew"
+            self.assertEqual(config.parent.parent, Path(kwargs["cwd"]).parent)
+            self.assertFalse((config / "trust.json").exists())
+            (config / "trust.json").write_text("fixture")
+            return ""
         if args[:2] == ["brew", "info"]:
             self.assertEqual(args[-1], f"{self.validation_tap}/filemint")
             info = copy.deepcopy(self.info)
@@ -592,7 +599,7 @@ class BrewContractTests(ReleaseFixture):
             self.validate()
         brew_commands = [(args, kwargs) for args, kwargs in self.commands if args[0] == "brew"]
         stages = [args[1] for args, _ in brew_commands if args[1] not in ("tap", "untap")]
-        self.assertEqual(stages, ["style", "readall", "info", "audit", "livecheck"])
+        self.assertEqual(stages, ["trust", "style", "readall", "info", "audit", "livecheck"])
         self.assertEqual(self.registered, {"fixture/existing"})
         for args, kwargs in brew_commands:
             for key in ("HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_NO_ANALYTICS", "HOMEBREW_DEVELOPER",
@@ -611,6 +618,33 @@ class BrewContractTests(ReleaseFixture):
         # audit must not silently download public release archives on the owner Mac.
         self.assertEqual([arg for arg in audit if arg.startswith("--except=")],
                          ["--except=download,signing,rosetta,min_os,missing_verified,unnecessary_verified"])
+
+    def test_cask_trust_is_temporary_and_preserves_user_configuration(self):
+        config = self.checkout / "config" / "homebrew"
+        config.mkdir(parents=True)
+        (config / "trust.json").write_text("unchanged")
+        (config / "brew.env").write_text("HOMEBREW_FORBID_CASKS=1\n")
+        def validate(args, **kwargs):
+            if args[:2] == ["brew", "trust"]:
+                local = Path(kwargs["env"]["XDG_CONFIG_HOME"]) / "homebrew"
+                self.assertTrue((local / "brew.env").samefile(config / "brew.env"))
+            return self.command(args, **kwargs)
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config.parent)}), \
+             patch.object(tap, "run", side_effect=validate):
+            tap.validate_brew(self.checkout)
+        isolated = {kwargs["env"]["XDG_CONFIG_HOME"] for args, kwargs in self.commands
+                    if args[0] == "brew" and args != ["brew", "tap"]}
+        self.assertEqual(len(isolated), 1)
+        self.assertFalse(Path(isolated.pop()).exists())
+        self.assertEqual((config / "trust.json").read_text(), "unchanged")
+        self.assertEqual((config / "brew.env").read_text(), "HOMEBREW_FORBID_CASKS=1\n")
+
+    def test_trust_failure_stops_before_evaluation_and_removes_owned_tap(self):
+        self.fail_on = "trust"
+        with self.assertRaises(EVIDENCE_ERROR):
+            self.validate()
+        self.assertEqual(self.registered, {"fixture/existing"})
+        self.assertFalse(any(args[:2] == ["brew", "style"] for args, _ in self.commands))
 
     def test_unexpected_resolved_metadata_stops_before_online_audit(self):
         original = copy.deepcopy(self.info["casks"][0])

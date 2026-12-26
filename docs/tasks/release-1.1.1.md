@@ -1,8 +1,8 @@
 # FileMint 1.1.1 · 从选择素材到交付文件
 
-Status: in-progress
+Status: complete
 
-Next action: verify the replacement build on macOS 15 and 26, then finish publication and record remote results.
+Next action: None for publication. Foreground and installed-app checks remain separate.
 
 ## Objective and scope
 
@@ -42,7 +42,32 @@ Environment: macOS 27.3.1, arm64, Xcode 27.2。工作区基于 `5bd0616`。本�
 | 窗口用例 | blocked | `run.iqbko9do` 的批量重命名、模板、打开方式、文件信息和资源工具宿主均已重新编译和验签。静默模式逐项记录前台运行延后，未运行这五个程序，整体返回 2。多屏仅验证合成坐标。 |
 | 1.1.1 本机验证 | passed | `verify38.log` 通过全套离线检查，`build38.log` 通过未签名 Release 编译，核验两个 arm64 可执行文件和 1.1.1（38）元数据。与 `51f76cb` 比较网站源码、README、包配置与锁文件相同，保留该次站点验证记录。 |
 | 1.1.1 静默复核 | passed | `run.5lmaygsu` 使用新的排序属性重跑收集、跨目录操作、图片和搜索用例，无可见窗口或键盘焦点。 |
+| 发布脚本回归 | passed | `verifytap.log` 记录 Homebrew 校验修复后的 `make verify`。56 项 tap 测试包含临时信任隔离、保留用户策略，以及信任失败时停止并清理。 |
+
+## Distribution
+
+北京时间 2026 年 12 月 26 日 13:01:45，[1.1.1（38）](https://github.com/FileMintApp/FileMint/releases/tag/v1.1.1) 公开为 Latest。发布提交为 `e948c6c0f41664be61fc916e0bc63e56c1261ce4`，Release ID 为 `498050624`。公开接口确认双语正文匹配标签中的版本章节，两个在线更新源和六个公开资产地址均已就绪。
+
+- `make release-local` 在干净标签上通过离线检查、Sparkle 驱动检查、签名、沙盒权限与 arm64 验证。Apple 接受公证请求 `2471d6be-503e-41c1-82c8-d14fe832f8fe`。DMG 和 ZIP 内应用的票据已装订并验证。两个包的应用代码哈希一致。
+- [源码 CI](https://github.com/FileMintApp/FileMint/actions/runs/51898706690) 的 macOS 15、26 和汇总检查均成功。[候选验证](https://github.com/FileMintApp/FileMint/actions/runs/51899486629) 通过，未在本地下载远端安装包做字节比较。
+- 官网[构建](https://github.com/FileMintApp/FileMint/actions/runs/51900059797)生成 Pages 归档 `17893845317`，[部署](https://github.com/FileMintApp/FileMint/actions/runs/51900250393)复用同一归档。以上四次工作流均在首次尝试通过。已回读线上中英文首页与指南，核对更新文案和新锚点。
+
+| 公开安装包 | 字节 | 本地 SHA-256 |
+| --- | ---: | --- |
+| FileMint-1.1.1.dmg | 14,366,641 | `b00cf4093361ad0e0ce2d8d4104799bacf70f2760797583352f47f293b86116a` |
+| FileMint-1.1.1.zip | 12,402,391 | `fac3e5c3518a4c1f3ed6889efa28009d4748b580b06e99e2cf28508c87297cf4` |
+
+另有 `FileMint-1.1.1.dmg.sha256`、`FileMint-1.1.1.zip.sha256`、`appcast.xml` 和 `appcast-zip.xml`。
+
+### Homebrew
+
+首次同步时，本机 Homebrew 7.0.21 在 `brew info` 拒绝载入未信任的临时 Cask。修复发布脚本后，仅在临时配置中信任已核对的单个 Cask，沿用用户的 Homebrew 环境策略。使用原始 1.1.1 清单和发布记录续跑，未重建、替换安装包或重新部署官网。
+
+- `tap38.log` 记录本地样式、解析、元数据、在线审计和版本检查通过。临时 tap 已移除，未安装应用。
+- 已回读[官方 tap 提交](https://github.com/FileMintApp/homebrew-tap/commit/c08f37acd45a09a0291d380276e99978040e4a06)和 Cask，版本及 SHA-256 与上表 DMG 一致。[对应 CI](https://github.com/FileMintApp/homebrew-tap/actions/runs/51900819320) 于北京时间 13:18:24 首次尝试通过。`build/FileMint-1.1.1.publication.json` 记录 `phase=complete` 和 `homebrew.status=succeeded`。
 
 ## Handoff
 
-- 发行后记录实际的本地与远端验证结果。安装版 Finder 回调、跨系统升级与真实 SMB 服务器需独立环境。
+- 发布与官网、更新源、官方 tap 同步已完成。保留 1.1.0 的原有标签及草稿，勿将其作为稳定版发布。
+- 抽屉与快捷搜索的前台键盘行为仍未复验，多屏放置仅验证合成坐标。默认静默检查不会主动打开前台窗口。仅在用户明确要求前台验收时复测相关场景。
+- 未在本机替换已安装的应用。安装版 Finder 回调、实际升级与 Homebrew 安装、macOS 13 和 14、真实 SMB 服务器仍需独立环境验证。

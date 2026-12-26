@@ -369,6 +369,16 @@ def validate_brew(checkout):
     if token in run(["brew", "tap"], cwd=checkout, env=environment).splitlines():
         raise TapError("The unique validation tap already exists; retain it and retry")
     with tempfile.TemporaryDirectory(prefix="filemint-cask-validation-") as temporary:
+        # Homebrew persists trust in the user configuration directory. Keep
+        # the existing brew.env policy in effect without writing to trust.json
+        # in the owner's configuration.
+        xdg = environment.get("XDG_CONFIG_HOME") or environment.get("HOMEBREW_XDG_CONFIG_HOME")
+        user_config = Path(xdg).absolute() / "homebrew" if xdg else Path.home() / ".homebrew"
+        isolated = Path(temporary) / "config" / "homebrew"
+        isolated.mkdir(parents=True, mode=0o700)
+        if (user_config / "brew.env").is_file():
+            (isolated / "brew.env").symlink_to(user_config / "brew.env")
+        environment = environment | {"XDG_CONFIG_HOME": str(isolated.parent)}
         snapshot = Path(temporary) / "tap"
         (snapshot / "Casks").mkdir(parents=True)
         snapshot_cask = snapshot / "Casks/filemint.rb"
@@ -386,6 +396,7 @@ def validate_brew(checkout):
             run(["brew", "tap", "--custom-remote", token, str(snapshot)], cwd=snapshot, env=environment)
             registered = True
             named_cask = f"{token}/filemint"
+            run(["brew", "trust", "--cask", named_cask], cwd=snapshot, env=environment)
             # Run serially: Homebrew commands may update their shared Ruby tooling.
             run(["brew", "style", str(snapshot_cask)], cwd=snapshot, env=environment)
             run(["brew", "readall", "--os=all", "--arch=all", token], cwd=snapshot, env=environment)
